@@ -48,8 +48,8 @@ feat(release): add Sparkle appcast packaging
 
 1. 固定 NSGo：
    - 模块：`github.com/nsgo-dev/nsgo`
-   - 基线版本：`v0.3.4`（2026-11-26）；历史基线 commit `70cef6a4ed17f7c8428faabc9bb419ff4223745b`（2026-11-12）
-   - Go 要求：`go 1.27.3`；本机验证版本 `go1.27.4 darwin/arm64`
+   - 基线版本：`v0.4.0`（2026-11-28）；历史基线 commit `70cef6a4ed17f7c8428faabc9bb419ff4223745b`（2026-11-12）
+   - Go 要求：`go 1.27.4`；本机验证版本 `go1.27.4 darwin/arm64`
    - `go.mod` 固定稳定 tag；升级必须单独提交并跑完整兼容矩阵。
 2. 建立数据夹具（不入库）：
    - 在独立临时目录生成测试数据，不操作正式目录。

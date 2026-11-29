@@ -1,7 +1,53 @@
 # 07 · NSGo 与依赖升级记录
 
 > 本文件记录依赖升级的依据与结论，按 `AGENTS.md` §4.1 对 NSGo 新 API/新特性做官方能力评估。
-> 当前记录：**NSGo v0.2.0 → v0.3.4**（2026-11-26）。首次稳定化升级（预览伪版本 → v0.2.0）见文末「历史」小节。
+> 当前记录：**NSGo v0.3.4 → v0.4.0**（2026-11-29）。此前的升级记录保留在下方，便于追溯版本与验证依据。
+
+## 0. 本次升级（v0.3.4 → v0.4.0）
+
+### 0.1 版本变更
+
+| 依赖 | 升级前 | 升级后 | 说明 |
+| --- | --- | --- | --- |
+| `github.com/nsgo-dev/nsgo` | `v0.3.4` | **`v0.4.0`**（2026-11-28 正式版） | 稳定 tag；同步更新本地 CLI、README 与 CI |
+| `modernc.org/libc`（间接） | `v1.82.13` | **`v1.82.14`** | 最新稳定补丁版本 |
+| `golang.org/x/mod`（间接） | `v0.42.0` | **`v0.43.0`** | 随 NSGo v0.4.0 模块图升级 |
+| `go` 指令 | `1.27.3` | **`1.27.4`** | 与本机及 CI 使用的 Go 版本一致 |
+| `actions/setup-go` | `v7.0.0` | **`v7.1.0`** | CI action 最新稳定 tag；`actions/checkout` 已为最新 `v7.0.1` |
+
+使用 `go list -m -u all` 和各模块的 release tags 检查其余直接依赖；`purego`、`renameio/v2`、`go-i18n`、`nsgo-icons-kubai`、`blake3`、`x/crypto`、`x/image`、`x/text`、`lumberjack`、`sqlite` 均已是当前最新稳定版本，因此没有强制加入无实际升级的改动。`go mod tidy` 同步刷新了 NSGo v0.4.0 所需的校验和。
+
+### 0.2 v0.4.0 官方能力评估
+
+对照 NSGo v0.4.0 的 `CHANGELOG.md`、`go.mod` 与源码，确认本项目使用的 `core`、`desktop`、`nsgotest` 和 `nsgo.Component` 表面保持源码兼容，`go vet`、`go test`、`nsgo check`、`nsgo test` 与开发构建均通过。与本项目相关的变化评估如下：
+
+| v0.4.0 能力或行为 | 项目关联 | 结论 |
+| --- | --- | --- |
+| `core.CanvasNode` 增加值、状态、Hint、Live 区域、Actions 和无障碍焦点节点 | UI 由 AppKit 原生控件及 `core.Native` 桥接组成，没有使用 `CanvasNode` | 不采用；不改变现有 AppKit 可访问性语义 |
+| `core.DevKeep` / `DevKeepFunc` 与 `base.NewNav` 的开发态状态恢复 | 项目没有 NSGo 导航栈或可序列化的 NSGo UI 状态；用户设置、剪贴板和窗口状态有自己的持久化契约 | 不采用；不把开发热重启状态混入应用数据 |
+| macOS Go-only 修改时原位更新 `nsgo dev` 应用，并等待新窗口首帧后退出旧进程 | 仅影响开发工具的热重载生命周期 | 使用新版 CLI 默认行为；不需要应用源码改动 |
+| macOS 窗口 surface mount 批次合并到一个 Core Animation transaction | 可能影响原生窗口及视图提交时序 | 保持框架实现；自动检查与构建通过，窗口/面板动画和布局仍需真机回归 |
+| Quick Look 扩展、组件复制与许可证检查、更多移动/桌面端能力 | 项目没有 Quick Look 扩展或复制的 NSGo 组件，当前发布目标仅为 macOS | 不适用；不增加依赖或跨平台实现 |
+
+现有 AppKit 剪贴板桥接与自绘预览不应替换为上述不同语义的能力，因此不引入额外业务源码重构。
+
+### 0.3 验证
+
+验证使用 `go1.27.4 darwin/arm64` 与 NSGo CLI `v0.4.0`：
+
+```text
+gofmt -l $(git ls-files --cached --others --exclude-standard '*.go')
+go vet ./...
+go test ./...
+go test -race ./...
+go mod verify
+go mod tidy -diff
+nsgo check cmd/ecopaste
+nsgo test cmd/ecopaste
+nsgo build -id com.ayangweb.eco-paste.dev -output <tmp> cmd/ecopaste
+```
+
+自动检查覆盖源码、模块完整性、NSGo 检查/无头测试与开发包构建；主面板、托盘、全局快捷键、真实剪贴板读写、拖放和签名发布仍需按 `AGENTS.md` §6.2 在 macOS 真机上复核。
 
 ## 1. 升级范围（v0.2.0 → v0.3.4）
 

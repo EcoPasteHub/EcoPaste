@@ -15,13 +15,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
 
-      - uses: actions/setup-go@v7.0.0
+      - uses: actions/setup-go@v7.1.0
         with:
           go-version-file: go.mod
           cache: true
 
       - name: Install NSGo
-        run: go install github.com/nsgo-dev/nsgo/cmd/nsgo@v0.3.4
+        run: go install github.com/nsgo-dev/nsgo/cmd/nsgo@v0.4.0
 
       - name: Check formatting
         run: test -z "$(gofmt -l $(git ls-files --cached --others --exclude-standard '*.go'))"
