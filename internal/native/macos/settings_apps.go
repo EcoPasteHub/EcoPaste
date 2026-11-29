@@ -155,7 +155,8 @@ func (v *SettingsView) rebuildSourceApps(apps []SettingsApp) {
 			Size: CGSize{Width: settingsContentWidth, Height: height},
 		})
 	}
-	popupWidth := settingsAppPopupWidth()
+	options := settingsAppModeOptions()
+	popupWidth := settingsAppPopupWidthFor(options)
 	for i, app := range apps {
 		rowTop := float64(i) * settingsAppRowHeight
 		row := objc.ID(class("NSView")).Send(sel("new"))
@@ -194,10 +195,10 @@ func (v *SettingsView) rebuildSourceApps(apps []SettingsApp) {
 		popup.Send(sel("setTarget:"), settingsAppsTarget)
 		popup.Send(sel("setAction:"), sel("appModeChanged:"))
 		popup.Send(sel("setAccessibilityLabel:"), nsString(i18n.Tf(i18n.SettingsAppModeA11y, app.Name)))
-		for _, option := range settingsAppModeOptions() {
+		for _, option := range options {
 			popup.Send(sel("addItemWithTitle:"), nsString(settingsOptionText(option)))
 		}
-		popup.Send(sel("selectItemAtIndex:"), int64(settingsAppModeIndex(app.Mode)))
+		popup.Send(sel("selectItemAtIndex:"), int64(settingsAppModeIndexFor(options, app.Mode)))
 		row.Send(sel("addSubview:"), popup)
 		popup.Send(sel("release"))
 		settingsAppControls[popup] = settingsAppControl{view: v, row: i}
@@ -246,7 +247,11 @@ func (v *SettingsView) selectSourceAppMode(row int, mode string) {
 }
 
 func settingsAppModeIndex(mode string) int {
-	for i, option := range settingsAppModeOptions() {
+	return settingsAppModeIndexFor(settingsAppModeOptions(), mode)
+}
+
+func settingsAppModeIndexFor(options []settingsOption, mode string) int {
+	for i, option := range options {
 		if option.Value == mode {
 			return i
 		}
@@ -254,11 +259,11 @@ func settingsAppModeIndex(mode string) int {
 	return 0
 }
 
-// settingsAppPopupWidth reserves the width of the longest mode so the popup
-// stays right aligned when the selected title changes.
-func settingsAppPopupWidth() float64 {
+// settingsAppPopupWidthFor reserves the width of the longest mode so the
+// popup stays right aligned when the selected title changes.
+func settingsAppPopupWidthFor(options []settingsOption) float64 {
 	width := settingsPopupMinWidth
-	for _, option := range settingsAppModeOptions() {
+	for _, option := range options {
 		width = max(width, settingsPopupWidth(settingsOptionText(option)))
 	}
 	return width
