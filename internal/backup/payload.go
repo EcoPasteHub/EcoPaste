@@ -2,6 +2,7 @@ package backup
 
 import (
 	"archive/zip"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -35,21 +36,24 @@ type payloadSource struct {
 	Manifest  backupManifest
 }
 
-func writePayload(file io.Writer, src payloadSource) error {
+func writePayload(ctx context.Context, file io.Writer, src payloadSource) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	writer := zip.NewWriter(file)
 	if err := writeManifest(writer, src.Manifest); err != nil {
 		writer.Close()
 		return err
 	}
-	if err := addFile(writer, src.Database, "db/clipboard.db", true); err != nil {
+	if err := addFile(ctx, writer, src.Database, "db/clipboard.db", true); err != nil {
 		writer.Close()
 		return err
 	}
-	if err := addDir(writer, src.Resources, "resources"); err != nil {
+	if err := addDir(ctx, writer, src.Resources, "resources"); err != nil {
 		writer.Close()
 		return err
 	}
-	if err := addFile(writer, src.Settings, "config/settings.json", false); err != nil {
+	if err := addFile(ctx, writer, src.Settings, "config/settings.json", false); err != nil {
 		writer.Close()
 		return err
 	}
@@ -76,7 +80,10 @@ func writeManifest(writer *zip.Writer, manifest backupManifest) error {
 	return nil
 }
 
-func addFile(writer *zip.Writer, path, name string, required bool) error {
+func addFile(ctx context.Context, writer *zip.Writer, path, name string, required bool) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if path == "" {
 		if required {
 			return fmt.Errorf(i18n.T(i18n.BackupMissingEntry), name)
@@ -107,13 +114,13 @@ func addFile(writer *zip.Writer, path, name string, required bool) error {
 		return fmt.Errorf(i18n.T(i18n.BackupOpenSource), name, err)
 	}
 	defer file.Close()
-	if _, err := io.Copy(entry, file); err != nil {
+	if _, err := io.Copy(entry, contextReader{ctx: ctx, source: file}); err != nil {
 		return fmt.Errorf(i18n.T(i18n.BackupWriteEntry), name, err)
 	}
 	return nil
 }
 
-func addDir(writer *zip.Writer, root, prefix string) error {
+func addDir(ctx context.Context, writer *zip.Writer, root, prefix string) error {
 	if root == "" {
 		return nil
 	}
@@ -122,6 +129,9 @@ func addDir(writer *zip.Writer, root, prefix string) error {
 	}
 	var files []string
 	err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+		if canceled := ctx.Err(); canceled != nil {
+			return canceled
+		}
 		if err != nil {
 			if os.IsNotExist(err) {
 				return nil
@@ -150,7 +160,7 @@ func addDir(writer *zip.Writer, root, prefix string) error {
 		if err != nil {
 			return err
 		}
-		if err := addFile(writer, path, name, true); err != nil {
+		if err := addFile(ctx, writer, path, name, true); err != nil {
 			return err
 		}
 	}

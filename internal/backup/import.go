@@ -107,12 +107,15 @@ func readZIP(source io.ReaderAt, size int64) (*zip.Reader, error) {
 // state directory for the next launch to swap in.
 func StageImport(ctx context.Context, path, password, stateDir string) (ImportPlan, error) {
 	var plan ImportPlan
-	temp, manifest, err := extractImport(path, password, stateDir, ".import-*")
+	temp, manifest, err := extractImport(ctx, path, password, stateDir, ".import-*")
 	if err != nil {
 		return plan, err
 	}
 	defer os.RemoveAll(temp)
 	if err := validateSnapshot(ctx, temp); err != nil {
+		return plan, err
+	}
+	if err := ctx.Err(); err != nil {
 		return plan, err
 	}
 
@@ -143,7 +146,7 @@ func Merge(ctx context.Context, path, password string, target *database.DB, reso
 	if target == nil {
 		return result, errors.New(i18n.T(i18n.BackupMissingCurrentDB))
 	}
-	root, _, err := extractImport(path, password, "", ".import-*")
+	root, _, err := extractImport(ctx, path, password, "", ".import-*")
 	if err != nil {
 		return result, err
 	}
@@ -189,8 +192,11 @@ func validateSnapshot(ctx context.Context, root string) error {
 	return db.Close()
 }
 
-func extractImport(path, password, parent, pattern string) (string, backupManifest, error) {
+func extractImport(ctx context.Context, path, password, parent, pattern string) (string, backupManifest, error) {
 	var manifest backupManifest
+	if err := ctx.Err(); err != nil {
+		return "", manifest, err
+	}
 	file, err := os.Open(path)
 	if err != nil {
 		return "", manifest, fmt.Errorf(i18n.T(i18n.BackupReadFile), err)
@@ -205,12 +211,15 @@ func extractImport(path, password, parent, pattern string) (string, backupManife
 		reader, err = readPlainZIP(file)
 	} else {
 		var payload []byte
-		payload, err = readEncryptedPayload(file, password)
+		payload, err = readEncryptedPayload(ctx, file, password)
 		if err == nil {
 			reader, err = readZIP(bytes.NewReader(payload), int64(len(payload)))
 		}
 	}
 	if err != nil {
+		return "", manifest, err
+	}
+	if err := ctx.Err(); err != nil {
 		return "", manifest, err
 	}
 	manifest, err = readZIPManifest(reader)
@@ -232,7 +241,7 @@ func extractImport(path, password, parent, pattern string) (string, backupManife
 			os.RemoveAll(temp)
 		}
 	}()
-	if err := extractPayload(reader, temp); err != nil {
+	if err := extractPayload(ctx, reader, temp); err != nil {
 		return "", manifest, err
 	}
 	if _, err := os.Stat(filepath.Join(temp, "db", "clipboard.db")); err != nil {
@@ -277,8 +286,11 @@ func parseManifest(data []byte) (backupManifest, error) {
 	return manifest, nil
 }
 
-func extractPayload(reader *zip.Reader, root string) error {
+func extractPayload(ctx context.Context, reader *zip.Reader, root string) error {
 	for _, entry := range reader.File {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		name, err := safeArchiveName(entry.Name)
 		if err != nil {
 			return err
@@ -295,7 +307,7 @@ func extractPayload(reader *zip.Reader, root string) error {
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			return fmt.Errorf(i18n.T(i18n.BackupCreateImportDir), err)
 		}
-		if err := extractEntry(entry, path); err != nil {
+		if err := extractEntry(ctx, entry, path); err != nil {
 			return err
 		}
 	}
@@ -356,7 +368,7 @@ func mergeResources(ctx context.Context, src, dst string) (int, error) {
 		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 			return err
 		}
-		if err := copyMissingFile(path, target); err != nil {
+		if err := copyMissingFile(ctx, path, target); err != nil {
 			return err
 		}
 		copied++
@@ -368,7 +380,7 @@ func mergeResources(ctx context.Context, src, dst string) (int, error) {
 	return copied, nil
 }
 
-func copyMissingFile(src, dst string) error {
+func copyMissingFile(ctx context.Context, src, dst string) error {
 	input, err := os.Open(src)
 	if err != nil {
 		return err
@@ -379,16 +391,19 @@ func copyMissingFile(src, dst string) error {
 		return err
 	}
 	defer temp.Cleanup()
-	if _, err := io.Copy(temp, input); err != nil {
+	if _, err := io.Copy(temp, contextReader{ctx: ctx, source: input}); err != nil {
 		return err
 	}
 	if err := temp.Chmod(0o644); err != nil {
 		return err
 	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	return temp.CloseAtomicallyReplace()
 }
 
-func extractEntry(entry *zip.File, path string) error {
+func extractEntry(ctx context.Context, entry *zip.File, path string) error {
 	src, err := entry.Open()
 	if err != nil {
 		return fmt.Errorf(i18n.T(i18n.BackupReadEntry), entry.Name, err)
@@ -399,7 +414,7 @@ func extractEntry(entry *zip.File, path string) error {
 		return fmt.Errorf(i18n.T(i18n.BackupWriteEntry), entry.Name, err)
 	}
 	defer dst.Close()
-	if _, err := io.Copy(dst, src); err != nil {
+	if _, err := io.Copy(dst, contextReader{ctx: ctx, source: src}); err != nil {
 		return fmt.Errorf(i18n.T(i18n.BackupWriteEntry), entry.Name, err)
 	}
 	return nil

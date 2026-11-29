@@ -59,6 +59,9 @@ type ExportResult struct {
 // Export writes a consistent snapshot, resources and settings to target.
 func Export(ctx context.Context, src Source, target string, opts ExportOptions) (ExportResult, error) {
 	var result ExportResult
+	if err := ctx.Err(); err != nil {
+		return result, err
+	}
 	if src.Database == nil {
 		return result, errors.New(i18n.T(i18n.BackupMissingDatabase))
 	}
@@ -79,7 +82,7 @@ func Export(ctx context.Context, src Source, target string, opts ExportOptions) 
 	if err != nil {
 		return result, err
 	}
-	resourceBytes, err := dirSize(src.Resources)
+	resourceBytes, err := dirSize(ctx, src.Resources)
 	if err != nil {
 		return result, fmt.Errorf(i18n.T(i18n.BackupMeasureResources), err)
 	}
@@ -116,7 +119,7 @@ func Export(ctx context.Context, src Source, target string, opts ExportOptions) 
 	if err := src.Database.Snapshot(ctx, snapshot); err != nil {
 		return result, err
 	}
-	if err := writeContainer(path, work, payloadSource{
+	if err := writeContainer(ctx, path, work, payloadSource{
 		Database: snapshot, Resources: src.Resources,
 		Settings: src.Settings, Manifest: manifest,
 	}, opts); err != nil {
@@ -151,7 +154,7 @@ func NormalizePath(path string) (string, error) {
 	}
 }
 
-func writeContainer(target, work string, src payloadSource, opts ExportOptions) error {
+func writeContainer(ctx context.Context, target, work string, src payloadSource, opts ExportOptions) error {
 	parent := filepath.Dir(target)
 	// The destination may be inside Resources, so use an entry name the ZIP
 	// walker skips while the archive is still being written.
@@ -165,9 +168,9 @@ func writeContainer(target, work string, src payloadSource, opts ExportOptions) 
 
 	switch opts.Mode {
 	case ModePlain:
-		err = writePayload(temp, src)
+		err = writePayload(ctx, temp, src)
 	case ModeEncrypted:
-		err = writeEncryptedContainer(temp, filepath.Join(work, "payload.zip"), src, opts.Password)
+		err = writeEncryptedContainer(ctx, temp, filepath.Join(work, "payload.zip"), src, opts.Password)
 	default:
 		err = fmt.Errorf(i18n.T(i18n.BackupUnknownMode), opts.Mode)
 	}
@@ -180,18 +183,24 @@ func writeContainer(target, work string, src payloadSource, opts ExportOptions) 
 	if err := temp.Close(); err != nil {
 		return fmt.Errorf(i18n.T(i18n.BackupCloseFile), err)
 	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if err := os.Rename(tempName, target); err != nil {
 		return fmt.Errorf(i18n.T(i18n.BackupSaveFile), err)
 	}
 	return nil
 }
 
-func dirSize(path string) (int64, error) {
+func dirSize(ctx context.Context, path string) (int64, error) {
 	if path == "" {
 		return 0, nil
 	}
 	var total int64
 	err := filepath.WalkDir(path, func(entry string, d os.DirEntry, err error) error {
+		if canceled := ctx.Err(); canceled != nil {
+			return canceled
+		}
 		if err != nil {
 			if os.IsNotExist(err) {
 				return nil

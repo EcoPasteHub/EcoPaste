@@ -123,7 +123,7 @@ func TestExportEncryptedBackupRoundTrips(t *testing.T) {
 	if mode, err := readContainerMode(file); err != nil || mode != ModeEncrypted {
 		t.Fatalf("container mode = %q, %v", mode, err)
 	}
-	payload, err := readEncryptedPayload(file, password)
+	payload, err := readEncryptedPayload(context.Background(), file, password)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +133,7 @@ func TestExportEncryptedBackupRoundTrips(t *testing.T) {
 	if _, err := file.Seek(int64(len(magic)), io.SeekStart); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := readEncryptedPayload(file, "wrong password"); err == nil ||
+	if _, err := readEncryptedPayload(context.Background(), file, "wrong password"); err == nil ||
 		!strings.Contains(err.Error(), "密码") {
 		t.Errorf("wrong password error = %v", err)
 	}

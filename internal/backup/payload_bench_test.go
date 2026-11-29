@@ -2,6 +2,7 @@ package backup
 
 import (
 	"archive/zip"
+	"context"
 	"os"
 	"path/filepath"
 	"testing"
@@ -40,7 +41,7 @@ func BenchmarkExtractPlainBackup(b *testing.B) {
 	}
 	b.ReportAllocs()
 	for b.Loop() {
-		staged, _, err := extractImport(path, "", root, ".bench-*")
+		staged, _, err := extractImport(context.Background(), path, "", root, ".bench-*")
 		if err != nil {
 			b.Fatal(err)
 		}

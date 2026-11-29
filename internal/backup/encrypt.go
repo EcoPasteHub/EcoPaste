@@ -1,6 +1,8 @@
 package backup
 
 import (
+	"bytes"
+	"context"
 	"crypto/rand"
 	"encoding/binary"
 	"encoding/json"
@@ -31,12 +33,12 @@ type containerHeader struct {
 	Nonce []byte `json:"nonce"`
 }
 
-func writeEncryptedContainer(dst io.Writer, path string, src payloadSource, password string) error {
+func writeEncryptedContainer(ctx context.Context, dst io.Writer, path string, src payloadSource, password string) error {
 	file, err := os.Create(path)
 	if err != nil {
 		return fmt.Errorf(i18n.T(i18n.BackupCreatePayload), err)
 	}
-	err = writePayload(file, src)
+	err = writePayload(ctx, file, src)
 	closeErr := file.Close()
 	if err != nil {
 		return err
@@ -44,16 +46,25 @@ func writeEncryptedContainer(dst io.Writer, path string, src payloadSource, pass
 	if closeErr != nil {
 		return fmt.Errorf(i18n.T(i18n.BackupCloseFile), closeErr)
 	}
-	return writeEncrypted(dst, path, password)
+	return writeEncrypted(ctx, dst, path, password)
 }
 
-func writeEncrypted(dst io.Writer, payload, password string) error {
+func writeEncrypted(ctx context.Context, dst io.Writer, payload, password string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	data, err := os.ReadFile(payload)
 	if err != nil {
 		return fmt.Errorf(i18n.T(i18n.BackupReadPayload), err)
 	}
-	header, ciphertext, err := encryptPayload(data, password)
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	header, ciphertext, err := encryptPayload(ctx, data, password)
 	if err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
 		return err
 	}
 	headerBytes, err := json.Marshal(header)
@@ -69,13 +80,16 @@ func writeEncrypted(dst io.Writer, payload, password string) error {
 	if _, err := dst.Write(headerBytes); err != nil {
 		return fmt.Errorf(i18n.T(i18n.BackupWriteFile), err)
 	}
-	if _, err := dst.Write(ciphertext); err != nil {
+	if _, err := io.Copy(dst, contextReader{ctx: ctx, source: bytes.NewReader(ciphertext)}); err != nil {
 		return fmt.Errorf(i18n.T(i18n.BackupWriteFile), err)
 	}
 	return nil
 }
 
-func encryptPayload(payload []byte, password string) (*containerHeader, []byte, error) {
+func encryptPayload(ctx context.Context, payload []byte, password string) (*containerHeader, []byte, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, nil, err
+	}
 	salt := make([]byte, saltLength)
 	nonce := make([]byte, nonceLength)
 	if _, err := rand.Read(salt); err != nil {
@@ -85,6 +99,9 @@ func encryptPayload(payload []byte, password string) (*containerHeader, []byte, 
 		return nil, nil, fmt.Errorf(i18n.T(i18n.BackupGenerateNonce), err)
 	}
 	key := argon2.IDKey([]byte(password), salt, argonTimeCost, argonMemoryKiB, argonThreads, keyLength)
+	if err := ctx.Err(); err != nil {
+		return nil, nil, err
+	}
 	aead, err := chacha20poly1305.NewX(key)
 	if err != nil {
 		return nil, nil, fmt.Errorf(i18n.T(i18n.BackupInitEncrypt), err)
@@ -95,13 +112,16 @@ func encryptPayload(payload []byte, password string) (*containerHeader, []byte, 
 }
 
 // readEncryptedPayload starts immediately after the container magic.
-func readEncryptedPayload(file *os.File, password string) ([]byte, error) {
+func readEncryptedPayload(ctx context.Context, file *os.File, password string) ([]byte, error) {
 	header, err := readEncryptedHeader(file)
 	if err != nil {
 		return nil, err
 	}
 	if password == "" {
 		return nil, errors.New(i18n.T(i18n.BackupPasswordMissing))
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
 	info, err := file.Stat()
 	if err != nil {
@@ -112,10 +132,16 @@ func readEncryptedPayload(file *os.File, password string) ([]byte, error) {
 		return nil, fmt.Errorf(i18n.T(i18n.BackupReadFile), err)
 	}
 	ciphertext := make([]byte, max(0, info.Size()-offset))
-	if _, err := io.ReadFull(file, ciphertext); err != nil {
+	if _, err := io.ReadFull(contextReader{ctx: ctx, source: file}, ciphertext); err != nil {
 		return nil, fmt.Errorf(i18n.T(i18n.BackupReadFile), err)
 	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	key := argon2.IDKey([]byte(password), header.Salt, argonTimeCost, argonMemoryKiB, argonThreads, keyLength)
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	aead, err := chacha20poly1305.NewX(key)
 	if err != nil {
 		return nil, fmt.Errorf(i18n.T(i18n.BackupInitDecrypt), err)
