@@ -143,6 +143,7 @@ func panelScrollBoundsChanged(self objc.ID, _ objc.SEL, _ objc.ID) {
 		return
 	}
 	p.refreshHoverFromMouse()
+	p.showPreviewAtSelection()
 	p.checkLoadMore()
 	if p.commandHeld {
 		// The Command-digit hints are numbered from the first visible row, so a

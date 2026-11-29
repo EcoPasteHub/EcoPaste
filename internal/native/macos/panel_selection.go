@@ -53,6 +53,7 @@ func (p *Panel) syncSelection(previousID string, previousIndex int, intent selec
 	index := selectionIndex(p.rows, previousID, previousIndex, intent)
 	if index < 0 {
 		p.table.Send(sel("deselectAll:"), objc.ID(0))
+		p.showPreviewAtSelection()
 		if p.selection != "" {
 			p.selection = ""
 			p.cx.Emit("select", "")
@@ -87,6 +88,7 @@ func (p *Panel) selectRowIndex(index int, scroll bool) {
 	if scroll {
 		p.table.Send(sel("scrollRowToVisible:"), int64(index))
 	}
+	p.showPreviewAtSelection()
 }
 
 func (p *Panel) selectRow(index int) {

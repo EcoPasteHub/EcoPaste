@@ -15,10 +15,14 @@ import (
 // panel.
 const PanelComponent = "ecopaste.panel"
 
+type panelEmitter interface {
+	Emit(string, any)
+}
+
 // Panel is the AppKit content view of the clipboard panel: search, the
 // native history list and a compact footer.
 type Panel struct {
-	cx                 *core.NativeContext
+	cx                 panelEmitter
 	behavior           PanelBehavior
 	view               objc.ID
 	search             objc.ID
@@ -75,8 +79,7 @@ type Panel struct {
 	previewScroll      objc.ID
 	previewImage       objc.ID
 	previewImageSize   CGSize
-	previewRowIndex    int
-	previewReanchor    bool
+	previewAnchorHide  bool
 	drag               func(string) (DragPayload, bool)
 	dragFiles          []string
 	hoverRow           int
@@ -148,15 +151,14 @@ func NewPanel(cx *core.NativeContext) core.NativeComponent {
 	registerPanelOnce.Do(registerPanelTargets)
 
 	p := &Panel{
-		cx:              cx,
-		view:            objc.ID(panelViewClass).Send(sel("new")),
-		display:         PanelDisplay{TextMaxLines: 1, ImageMaxHeight: 32, FileMaxCount: 3},
-		behavior:        PanelBehavior{SpacePreview: true},
-		originalRow:     -1,
-		hoverRow:        -1,
-		hoveredRow:      -1,
-		previewRowIndex: -1,
-		language:        string(i18n.Current()),
+		cx:          cx,
+		view:        objc.ID(panelViewClass).Send(sel("new")),
+		display:     PanelDisplay{TextMaxLines: 1, ImageMaxHeight: 32, FileMaxCount: 3},
+		behavior:    PanelBehavior{SpacePreview: true},
+		originalRow: -1,
+		hoverRow:    -1,
+		hoveredRow:  -1,
+		language:    string(i18n.Current()),
 	}
 	p.view.Send(sel("setAutoresizesSubviews:"), false)
 

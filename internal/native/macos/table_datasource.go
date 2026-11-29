@@ -84,8 +84,14 @@ func historyTargetSelectionDidChange(_ objc.ID, _ objc.SEL, note objc.ID) {
 	}
 	row := objc.Send[int64](table, sel("selectedRow"))
 	if row >= 0 && int(row) < len(p.rows) {
+		changed := p.selection != p.rows[row].ID
 		p.selection = p.rows[row].ID
 		p.cx.Emit("select", p.selection)
+		// Programmatic selection records its ID before this callback and
+		// updates the anchor after scrollRowToVisible: has revealed the row.
+		if changed {
+			p.showPreviewAtSelection()
+		}
 	}
 	// Only the visible cards can have a live cell view. Refreshing just that
 	// window keeps a selection change O(visible rows) instead of walking the

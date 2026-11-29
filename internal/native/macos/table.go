@@ -202,6 +202,7 @@ func (p *Panel) syncTableFrame() {
 	if column := p.table.Send(sel("tableColumnWithIdentifier:"), nsString(columnIdentity)); column != 0 {
 		column.Send(sel("setWidth:"), viewport.Size.Width)
 	}
+	p.showPreviewAtSelection()
 }
 
 // historyTableContentHeight returns the height the table's rows occupy.

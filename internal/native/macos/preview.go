@@ -87,13 +87,12 @@ func registerPreviewTargets() {
 		[]objc.MethodDef{
 			{Cmd: sel("popoverDidClose:"), Fn: func(self objc.ID, _ objc.SEL, _ objc.ID) {
 				p := panelsByPopover[self]
-				// Re-anchoring to another row is not a dismissal; AppKit can
-				// transiently reconfigure the popover while it moves.
-				if p == nil || !p.previewing || p.previewReanchor {
+				// Hiding an offscreen anchor keeps the preview session open
+				// so scrolling back can restore it on the selected row.
+				if p == nil || !p.previewing || p.previewAnchorHide {
 					return
 				}
 				p.previewing = false
-				p.previewRowIndex = -1
 				p.cx.Emit("hidePreview", nil)
 				window := p.view.Send(sel("window"))
 				if window != 0 && !objc.Send[bool](window, sel("isKeyWindow")) &&
@@ -171,23 +170,10 @@ func (p *Panel) buildPreviewContent() {
 	p.previewImage.Send(sel("release"))
 }
 
-func (p *Panel) buildPreviewPopover() {
-	p.previewController = newPopoverController(p.preview)
-
-	p.previewPopover = objc.ID(class("NSPopover")).Send(sel("new"))
-	p.previewPopover.Send(sel("setBehavior:"), int64(1))
-	p.previewPopover.Send(sel("setAnimates:"), true)
-	p.previewPopover.Send(sel("setContentViewController:"), p.previewController)
-
-	p.previewDelegate = objc.ID(popoverDelegateClass).Send(sel("new"))
-	p.previewPopover.Send(sel("setDelegate:"), p.previewDelegate)
-}
-
 func (p *Panel) setPreview(content PreviewContent) {
 	if !content.Active {
 		if p.previewing {
 			p.previewing = false
-			p.previewRowIndex = -1
 			p.closePreview()
 			p.updateEmptyState()
 			p.makeSearchFirstResponder()
@@ -213,26 +199,6 @@ func (p *Panel) setPreview(content PreviewContent) {
 	p.updateEmptyState()
 }
 
-// showPreviewAtSelection shows the popover anchored to the selected row, or
-// re-anchors an already visible popover when keyboard navigation moved the
-// selection to a different row. Keeping the anchor on the current row makes
-// the preview follow the highlight instead of pointing at the previous item.
-func (p *Panel) showPreviewAtSelection() {
-	index := p.selectedIndex()
-	shown := objc.Send[bool](p.previewPopover, sel("isShown"))
-	if shown {
-		if index == p.previewRowIndex {
-			return
-		}
-		// Re-anchoring an open popover is not a dismissal; guard the close
-		// delegate in case AppKit briefly reconfigures the popover.
-		p.previewReanchor = true
-	}
-	showPopover(p.previewPopover, p.table, p.previewAnchor(), uint64(2))
-	p.previewReanchor = false
-	p.previewRowIndex = index
-}
-
 func (p *Panel) setPreviewImage(image objc.ID, width, height float64, meta string) {
 	hasImage := image != 0
 	p.previewScroll.Send(sel("setHidden:"), hasImage)
@@ -252,99 +218,6 @@ func (p *Panel) setPreviewImage(image objc.ID, width, height float64, meta strin
 		previewContentHeight(height, meta)/size.Height))
 	p.previewImageSize = CGSize{Width: size.Width * scale, Height: size.Height * scale}
 	p.previewImage.Send(sel("setImage:"), image)
-}
-
-func (p *Panel) closePreview() {
-	if p.previewPopover != 0 && objc.Send[bool](p.previewPopover, sel("isShown")) {
-		p.previewPopover.Send(sel("close"))
-	}
-}
-
-func (p *Panel) previewAnchor() CGRect {
-	if p.table == 0 {
-		return CGRect{Size: CGSize{Width: 1, Height: 1}}
-	}
-	index := p.selectedIndex()
-	if index < 0 {
-		rect := bounds(p.table)
-		return CGRect{
-			Origin: CGPoint{X: rect.Size.Width - 1, Y: rect.Size.Height / 2},
-			Size:   CGSize{Width: 1, Height: 1},
-		}
-	}
-	return objc.Send[CGRect](p.table, sel("rectOfRow:"), int64(index))
-}
-
-// previewKeyAction maps a key press to an action while the preview popover
-// is open. Space and Escape explicitly close it, Return activates the
-// selected row, and every other key reuses the list keyboard contract.
-func previewKeyAction(key uint16, flags uint64, row HistoryRow, spacePreview bool) (string, bool) {
-	switch key {
-	case keyEscape, keySpace:
-		return "hide", true
-	case keyReturn, keyEnter:
-		return "activate", true
-	}
-	return historyKeyAction(key, flags, row, spacePreview)
-}
-
-// selectedRow returns the row marked as selected, or an empty row when the
-// list has no selection.
-func (p *Panel) selectedRow() HistoryRow {
-	if index := p.selectedIndex(); index >= 0 {
-		return p.rows[index]
-	}
-	return HistoryRow{}
-}
-
-// handlePreviewKey keeps the list's keyboard contract while the popover
-// holds focus. Navigation moves the selection and refreshes the preview in
-// place instead of dismissing it; only Space, Escape, Return and the item
-// actions close the popover.
-func (p *Panel) handlePreviewKey(key uint16, flags uint64, repeat bool) bool {
-	if !p.previewing {
-		return false
-	}
-	row := p.selectedRow()
-	action, handled := previewKeyAction(key, flags, row, p.behavior.SpacePreview)
-	if !handled {
-		return false
-	}
-	switch action {
-	case "hide", "preview":
-		// A held Space auto-repeats; only the first press toggles so the
-		// popover cannot flicker open and shut.
-		if repeat && key == keySpace {
-			return true
-		}
-		p.cx.Emit("hidePreview", nil)
-	case "focusSearch":
-		p.cx.Emit("hidePreview", nil)
-		p.focusSearch()
-	case "firstRow", "lastRow", "pageUp", "pageDown", "previousRow", "nextRow":
-		before := p.selection
-		p.applyNavigation(action)
-		if p.selection != before {
-			p.cx.Emit("previewSelection", p.selection)
-		}
-	case "activate":
-		if repeat {
-			return true
-		}
-		p.cx.Emit("hidePreview", nil)
-		p.cx.Emit("activate", p.selection)
-	case "delete":
-		if repeat {
-			return true
-		}
-		if p.deleteRow(row) {
-			p.cx.Emit("hidePreview", nil)
-		}
-	default:
-		p.cx.Emit("hidePreview", nil)
-		p.cx.Emit(action, p.selection)
-	}
-	return true
 }
 
 func (p *Panel) setTextPreview(content PreviewContent) {
