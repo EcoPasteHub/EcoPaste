@@ -57,10 +57,36 @@ func TestMaskSecret(t *testing.T) {
 		{"abcdefghijkl", "abcd****ijkl"},
 		{"abcdefghijklmnopqrstuvwxyz", "abcd********wxyz"},
 		{"abcdefghijkl\nshort", "abcd****ijkl\n*****"},
+		{"\n\n", "\n\n"},
+		{"abcdefghijkl\n", "abcd****ijkl\n"},
+		{"一二三四五六七八九十", "一二三四**七八九十"},
+		{"😀😁😂😃😄😅😆😉😊😋😎😍😘😗😙😚", "😀😁😂😃********😘😗😙😚"},
+		{"\xffabc01234567xyz\xfe", "�abc********xyz�"},
+		{"abcd" + strings.Repeat("秘密", 128*1024) + "wxyz", "abcd********wxyz"},
 	}
 	for _, tt := range tests {
 		if got := MaskSecret(tt.input); got != tt.want {
 			t.Errorf("MaskSecret(%q) = %q, want %q", tt.input, got, tt.want)
 		}
 	}
+}
+
+func FuzzMaskSecret(f *testing.F) {
+	for _, text := range []string{"", "short", "abcdefghijkl", "长文本\n第二行\n", "\xffabc01234567xyz\xfe"} {
+		f.Add(text)
+	}
+	f.Fuzz(func(t *testing.T, text string) {
+		lines := strings.Split(text, "\n")
+		for i, line := range lines {
+			characters := []rune(line)
+			if len(characters) <= 8 {
+				lines[i] = strings.Repeat("*", len(characters))
+			} else {
+				lines[i] = string(characters[:4]) + strings.Repeat("*", min(len(characters)-8, 8)) + string(characters[len(characters)-4:])
+			}
+		}
+		if got, want := MaskSecret(text), strings.Join(lines, "\n"); got != want {
+			t.Fatalf("mask output differs for %d input bytes", len(text))
+		}
+	})
 }

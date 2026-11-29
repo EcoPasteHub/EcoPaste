@@ -183,3 +183,18 @@ go test ./internal/database -run '^$' -bench '^BenchmarkUpsertRepeatedRichText$'
 | 历史快捷键徽标 | Command 按住滚动时，仅在数字、徽标显隐或图标透明度变化时更新对应原生视图，避免重复触发重绘 | `3101af13` |
 
 验证通过 `make verify`、`staticcheck ./...`、`go test -race -count=1 ./...`、`go mod verify`、`go mod tidy -diff`、NSGo v0.4.0 的 `check` 和开发构建。`nsgo test` 返回 0 个测试用例，不能作为额外 UI 覆盖；原生包测试覆盖 HTML/RTF 预览和快捷键徽标状态。执行检查时使用 `go run github.com/nsgo-dev/nsgo/cmd/nsgo@v0.4.0`，没有依赖本机较旧的全局 CLI。此次没有做物理键盘/鼠标、全局快捷键、跨应用粘贴或长期 Instruments 性能测量，仍按上文的真机验证边界跟踪。
+
+## 分模块续查（2026-11-29）
+
+### 剪贴板脱敏
+
+`MaskSecret` 原先拆分全部行，再把每行完整转换为 rune 切片。现在逐行写入同一个 builder，每行只解码决定掩码长度所需的前 16 个字符和最后 4 个字符，按输出上限预分配。每行前后各 4 个字符、最多 8 个星号、空行、末尾换行及无效 UTF-8 替换规则保持不变。
+
+Apple M1 Pro，`BenchmarkMaskSecret`，200ms × 3：
+
+| 输入 | 修改前 | 修改后 |
+| --- | --- | --- |
+| `敏感text` 重复 128K 次的长行 | 2.03–2.11ms，约 3MiB，4 次分配 | 48.0–49.9µs，48B，1 次分配 |
+| 4096 行、每行 24 个 ASCII 字符 | 565–566µs，245761B，8194 次分配 | 225–247µs，106496–106502B，1 次分配 |
+
+新增中文、emoji、无效 UTF-8、长行、空行测试及与旧规则对比的 fuzz 测试。通过 `make verify`、`go build ./...`、全项目 race 检查、fuzz（最终版本 3s）、格式与 diff 检查。该变更不涉及原生视图；未进行跨应用粘贴或长期 CPU/能耗测量。上述基准只表示脱敏路径的局部收益。
