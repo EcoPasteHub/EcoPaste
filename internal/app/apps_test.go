@@ -54,6 +54,34 @@ func TestAppRegistryMergesRunningApps(t *testing.T) {
 	}
 }
 
+func TestAppRegistrySortsNamesCaseInsensitivelyAndByID(t *testing.T) {
+	registry, db, _ := testAppRegistry(t)
+	ctx := context.Background()
+	for _, app := range []database.App{
+		{ID: "com.example.z", Name: "alpha"},
+		{ID: "com.example.a", Name: "ALPHA"},
+		{ID: "com.example.m", Name: "Beta"},
+	} {
+		if err := db.EnsureApp(ctx, app.ID, app.Name, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	apps, err := registry.List(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"com.example.a", "com.example.z", "com.example.m"}
+	if len(apps) != len(want) {
+		t.Fatalf("apps = %+v", apps)
+	}
+	for i := range want {
+		if apps[i].ID != want[i] {
+			t.Errorf("apps[%d].ID = %q, want %q", i, apps[i].ID, want[i])
+		}
+	}
+}
+
 func TestAppRegistryIncludesRequiredApps(t *testing.T) {
 	registry, _, _ := testAppRegistry(t)
 	ctx := context.Background()

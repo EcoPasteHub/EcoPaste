@@ -98,9 +98,13 @@ func (r *appRegistry) List(ctx context.Context, requiredIDs []string) ([]databas
 		})
 		byID[id] = len(known) - 1
 	}
+	sortKeys := make(map[string]string, len(known))
+	for i := range known {
+		sortKeys[known[i].ID] = strings.ToLower(known[i].Name)
+	}
 	sort.SliceStable(known, func(i, j int) bool {
-		left := strings.ToLower(known[i].Name)
-		right := strings.ToLower(known[j].Name)
+		left := sortKeys[known[i].ID]
+		right := sortKeys[known[j].ID]
 		if left == right {
 			return known[i].ID < known[j].ID
 		}
