@@ -41,7 +41,11 @@ func setRowIconHintDigit(cell objc.ID, digit string) {
 	if badge == 0 {
 		return
 	}
-	badge.Send(sel("setIdentifier:"), nsString(shortcutCharacter(digit)))
+	digit = shortcutCharacter(digit)
+	if goString(badge.Send(sel("identifier"))) == digit {
+		return
+	}
+	badge.Send(sel("setIdentifier:"), nsString(digit))
 	badge.Send(sel("setNeedsDisplay:"), true)
 }
 
@@ -55,12 +59,17 @@ func applyRowIconHint(cell objc.ID, active bool) {
 		return
 	}
 	show := active && goString(badge.Send(sel("identifier"))) != ""
-	badge.Send(sel("setHidden:"), !show)
+	hidden := !show
+	if objc.Send[bool](badge, sel("isHidden")) != hidden {
+		badge.Send(sel("setHidden:"), hidden)
+	}
 	alpha := 1.0
 	if show {
 		alpha = 0
 	}
-	icon.Send(sel("setAlphaValue:"), alpha)
+	if objc.Send[float64](icon, sel("alphaValue")) != alpha {
+		icon.Send(sel("setAlphaValue:"), alpha)
+	}
 }
 
 // refreshRowHints renumbers the visible cards from the current top row and
