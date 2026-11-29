@@ -53,44 +53,57 @@ func highlightRanges(text string, tokens []string) []NSRange {
 		for i := range needle {
 			needle[i] = unicode.ToLower(needle[i])
 		}
-		for start := 0; start+len(needle) <= len(lower); start++ {
-			ok := true
-			for k := range needle {
-				if lower[start+k] != needle[k] {
-					ok = false
-					break
-				}
-			}
-			if !ok {
-				continue
-			}
-			for k := range needle {
-				matched[start+k] = true
-			}
-		}
+		markHighlightMatches(lower, needle, matched)
 	}
 
-	offsets := make([]int, len(runes)+1)
-	for i, r := range runes {
-		offsets[i+1] = offsets[i] + utf16.RuneLen(r)
-	}
 	var ranges []NSRange
-	for i := 0; i < len(matched); {
-		if !matched[i] {
-			i++
-			continue
+	var offset uint64
+	for i, character := range runes {
+		length := uint64(utf16.RuneLen(character))
+		if matched[i] {
+			if last := len(ranges) - 1; last >= 0 && ranges[last].Location+ranges[last].Length == offset {
+				ranges[last].Length += length
+			} else {
+				ranges = append(ranges, NSRange{Location: offset, Length: length})
+			}
 		}
-		j := i
-		for j < len(matched) && matched[j] {
-			j++
-		}
-		ranges = append(ranges, NSRange{
-			Location: uint64(offsets[i]),
-			Length:   uint64(offsets[j] - offsets[i]),
-		})
-		i = j
+		offset += length
 	}
 	return ranges
+}
+
+func markHighlightMatches(text, needle []rune, matched []bool) {
+	// KMP reuses the matched prefix after a mismatch, keeping long repeated
+	// queries from doing quadratic work on AppKit's main thread.
+	prefix := make([]int, len(needle))
+	for i, length := 1, 0; i < len(needle); i++ {
+		for length > 0 && needle[i] != needle[length] {
+			length = prefix[length-1]
+		}
+		if needle[i] == needle[length] {
+			length++
+		}
+		prefix[i] = length
+	}
+	length, markedEnd := 0, 0
+	for i, character := range text {
+		for length > 0 && character != needle[length] {
+			length = prefix[length-1]
+		}
+		if character == needle[length] {
+			length++
+		}
+		if length != len(needle) {
+			continue
+		}
+		end := i + 1
+		// Overlapping matches only need to mark their newly covered suffix.
+		for start := max(end-length, markedEnd); start < end; start++ {
+			matched[start] = true
+		}
+		markedEnd = end
+		length = prefix[length-1]
+	}
 }
 
 // highlightedRowString builds an attributed string that paints the matched

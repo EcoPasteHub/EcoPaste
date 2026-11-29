@@ -3,7 +3,11 @@
 package macos
 
 import (
+	"reflect"
+	"strings"
 	"testing"
+	"unicode"
+	"unicode/utf16"
 
 	"github.com/ebitengine/purego/objc"
 )
@@ -59,6 +63,24 @@ func TestHighlightRanges(t *testing.T) {
 			want:   []NSRange{{Location: 3, Length: 1}},
 		},
 		{
+			name:   "overlapping occurrences of one token",
+			text:   "ababa",
+			tokens: []string{"aba"},
+			want:   []NSRange{{Location: 0, Length: 5}},
+		},
+		{
+			name:   "case mapping changes byte width",
+			text:   "K😀𐐀k",
+			tokens: []string{"k", "𐐨"},
+			want:   []NSRange{{Location: 0, Length: 1}, {Location: 3, Length: 3}},
+		},
+		{
+			name:   "empty tokens are ignored",
+			text:   "hello",
+			tokens: []string{""},
+			want:   nil,
+		},
+		{
 			name:   "no match",
 			text:   "hello",
 			tokens: []string{"zzz"},
@@ -84,6 +106,60 @@ func TestHighlightRanges(t *testing.T) {
 			}
 		})
 	}
+}
+
+func FuzzHighlightRanges(f *testing.F) {
+	for _, test := range [][2]string{
+		{"ababa", "aba ba"}, {"K😀𐐀k", "k 𐐨"}, {"\xffabc\xfe", "�"}, {"", ""},
+		{strings.Repeat("a", 256), strings.Repeat("a", 64) + "b"},
+	} {
+		f.Add(test[0], test[1])
+	}
+	f.Fuzz(func(t *testing.T, text, query string) {
+		// Keep the original brute-force matcher as an independent oracle for
+		// Unicode offsets, adjacent runs and overlapping token coverage.
+		if len(text) > 1024 || len(query) > 256 {
+			t.Skip()
+		}
+		tokens := highlightTokens(query)
+		characters := []rune(text)
+		matched := make([]bool, len(characters))
+		for _, token := range tokens {
+			needle := []rune(token)
+			for start := 0; start+len(needle) <= len(characters); start++ {
+				match := true
+				for i, character := range needle {
+					if unicode.ToLower(characters[start+i]) != unicode.ToLower(character) {
+						match = false
+						break
+					}
+				}
+				if match {
+					for i := range needle {
+						matched[start+i] = true
+					}
+				}
+			}
+		}
+		var want []NSRange
+		for start := 0; start < len(characters); start++ {
+			if !matched[start] {
+				continue
+			}
+			end := start + 1
+			for end < len(characters) && matched[end] {
+				end++
+			}
+			want = append(want, NSRange{
+				Location: uint64(len(utf16.Encode(characters[:start]))),
+				Length:   uint64(len(utf16.Encode(characters[start:end]))),
+			})
+			start = end - 1
+		}
+		if got := highlightRanges(text, tokens); !reflect.DeepEqual(got, want) {
+			t.Fatalf("highlight ranges = %v, want %v", got, want)
+		}
+	})
 }
 
 func TestHighlightedRowStringAppliesBackgroundToMatches(t *testing.T) {
