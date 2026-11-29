@@ -26,22 +26,6 @@ func selectSettingsRowNoScroll(table objc.ID, row int) {
 	table.Send(sel("selectRowIndexes:byExtendingSelection:"), indexes, false)
 }
 
-// reloadSettingsTableRows redraws only the given rows. It leaves the scroll
-// offset and selection untouched, so toggling one row's state does not reset
-// the list's position.
-func reloadSettingsTableRows(table objc.ID, rows []int) {
-	if table == 0 || len(rows) == 0 {
-		return
-	}
-	indexes := objc.ID(class("NSMutableIndexSet")).Send(sel("alloc")).Send(sel("init"))
-	for _, row := range rows {
-		indexes.Send(sel("addIndex:"), int64(row))
-	}
-	columns := objc.ID(class("NSIndexSet")).Send(sel("indexSetWithIndex:"), int64(0))
-	table.Send(sel("reloadDataForRowIndexes:columnIndexes:"), indexes, columns)
-	indexes.Send(sel("release"))
-}
-
 // moveSelectedRow swaps the selected row with a neighbor and reports the
 // row's new index.
 func moveSelectedRow[T any](table objc.ID, rows []T, delta int) (int, bool) {
