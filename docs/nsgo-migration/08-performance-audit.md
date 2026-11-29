@@ -229,6 +229,6 @@ Apple M1 Pro，`BenchmarkHighlightRanges`，200ms × 3：
 
 将 HTML/RTF 解析、颜色适配和富文本规范化集中到 `preview_rich_text.go`，预览主文件从 618 行减至 438 行；将多个控件使用的 `NSRange` 移到公共 Objective-C 类型文件。只移动实现，保留既有解析、布局及展示行为。
 
-macOS 15 CI 中原有预览测试的锚点断言通过，但弹窗与所选行的中心相差约 88pt，符合 AppKit 改为上下展示的几何关系。原夹具在窗口右边仅留 420pt，未为弹窗原生边缘留足余量；将测试窗口放在屏幕左侧，保留原来的精确锚点和中心对齐断言，并在失败时输出实际 frame 便于复核。生产弹窗继续由 AppKit 选择有空间的边缘。
+macOS 15 CI 中原有预览测试的锚点断言通过，但弹窗与所选行的中心相差约 88pt，实际 frame 确认 AppKit 改为上下展示。进一步发现 `TestPanelPlacementStaysForEveryShow` 遗留的全局“居中”状态覆盖了夹具指定的位置，在 CI 的较小屏幕上没有足够的侧边空间。该测试现在恢复原有状态；预览夹具放在屏幕左侧，并断言实际窗口位置，防止同类泄漏再次被本机较大屏幕掩盖。保留原来的精确锚点和中心对齐断言；生产弹窗继续由 AppKit 选择有空间的边缘。
 
 本地预览测试连续 3 轮、`make verify`、全项目 race、NSGo v0.4.0 `check` / `test` / 开发构建和 diff 检查通过；`nsgo test` 为 0 个独立用例。远端 CI 结果另行核对，不能用本机通过推断 macOS 15 通过。

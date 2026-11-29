@@ -60,6 +60,10 @@ func withPreviewPanel(t *testing.T, run func(*Panel)) {
 		panel.syncTableFrame()
 		panel.previewPopover.Send(sel("setAnimates:"), false)
 		window.Send(sel("orderFront:"), objc.ID(0))
+		if frame := objc.Send[CGRect](window, sel("frame")); frame.Origin != origin {
+			t.Errorf("fixture window moved to %+v, want %+v; check leaked placement state", frame.Origin, origin)
+			return
+		}
 		panel.selectRow(0)
 		panel.setPreview(PreviewContent{Active: true, Title: "Synthetic preview", Text: "Preview body"})
 		if !objc.Send[bool](panel.previewPopover, sel("isShown")) {
