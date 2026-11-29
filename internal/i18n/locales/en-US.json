@@ -356,7 +356,10 @@
     "openSettings": "Open Settings"
   },
   "preview": {
-    "imageLabel": "Clipboard image preview"
+    "imageLabel": "Clipboard image preview",
+    "titleFiles": "File Preview",
+    "titleImage": "Image Preview",
+    "titleText": "Text Preview"
   },
   "row": {
     "favorite": "Favorite",

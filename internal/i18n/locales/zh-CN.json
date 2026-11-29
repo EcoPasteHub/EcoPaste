@@ -356,7 +356,10 @@
     "openSettings": "打开设置"
   },
   "preview": {
-    "imageLabel": "剪贴板图片预览"
+    "imageLabel": "剪贴板图片预览",
+    "titleFiles": "文件预览",
+    "titleImage": "图片预览",
+    "titleText": "文本预览"
   },
   "row": {
     "favorite": "收藏",

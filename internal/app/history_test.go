@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/EcoPasteHub/EcoPaste/internal/database"
+	"github.com/EcoPasteHub/EcoPaste/internal/i18n"
 	"github.com/EcoPasteHub/EcoPaste/internal/keystroke"
 	"github.com/EcoPasteHub/EcoPaste/internal/settings"
 	"github.com/EcoPasteHub/EcoPaste/internal/storage"
@@ -198,6 +199,9 @@ func TestPreviewRedactsSensitiveText(t *testing.T) {
 	if !preview.Enabled {
 		t.Fatal("preview was disabled")
 	}
+	if preview.Title != i18n.T(i18n.PreviewTitleText) {
+		t.Errorf("preview title = %q, want fixed text title %q", preview.Title, i18n.T(i18n.PreviewTitleText))
+	}
 	if strings.Contains(preview.Text, secret) || strings.Contains(preview.Title, secret) {
 		t.Errorf("preview leaked secret: %+v", preview)
 	}
@@ -216,6 +220,51 @@ func TestPreviewRedactsSensitiveText(t *testing.T) {
 	}
 	if preview.Enabled {
 		t.Error("preview stayed enabled after the setting was turned off")
+	}
+}
+
+func TestImagePreviewUsesFixedTitle(t *testing.T) {
+	root := t.TempDir()
+	db, err := database.Open(filepath.Join(root, "clipboard.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	store, err := settings.Open(filepath.Join(root, settings.FileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	images := storage.NewImageStore(filepath.Join(root, "resources"))
+	stored, err := images.StorePNG(testPNG(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, _, err := db.Upsert(context.Background(), &database.Item{
+		Kind:    database.KindImage,
+		Content: stored.FileName,
+		Width:   &stored.Width,
+		Height:  &stored.Height,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	model := &historyModel{
+		runtime: &clipboardRuntime{db: db, images: images},
+		store:   store,
+	}
+
+	preview, err := model.Preview(context.Background(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if preview.Title != i18n.T(i18n.PreviewTitleImage) {
+		t.Errorf("preview title = %q, want fixed image title %q", preview.Title, i18n.T(i18n.PreviewTitleImage))
+	}
+	if !strings.Contains(preview.Meta, "2 × 2") {
+		t.Errorf("image dimensions missing from metadata: %q", preview.Meta)
+	}
+	if preview.ImagePath != images.OriginPath(stored.FileName) {
+		t.Errorf("image path = %q", preview.ImagePath)
 	}
 }
 

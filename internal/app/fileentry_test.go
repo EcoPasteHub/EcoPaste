@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/EcoPasteHub/EcoPaste/internal/database"
+	"github.com/EcoPasteHub/EcoPaste/internal/i18n"
 	"github.com/EcoPasteHub/EcoPaste/internal/settings"
 )
 
@@ -95,7 +96,7 @@ func TestFilePreviewMode(t *testing.T) {
 	if preview.ImagePath != imagePath {
 		t.Errorf("image path = %q", preview.ImagePath)
 	}
-	if preview.Title != "photo.png" || !strings.Contains(preview.Meta, "图片 · ") {
+	if preview.Title != i18n.T(i18n.PreviewTitleFiles) || !strings.Contains(preview.Meta, "图片 · ") {
 		t.Errorf("preview = %+v", preview)
 	}
 }
@@ -119,7 +120,7 @@ func TestFilePreviewUnreadableImageFallsBackToText(t *testing.T) {
 	if preview.ImagePath != "" {
 		t.Errorf("unreadable image used preview path %q", preview.ImagePath)
 	}
-	if preview.Title != "photo.png" || !strings.Contains(preview.Text, imagePath) {
+	if preview.Title != i18n.T(i18n.PreviewTitleFiles) || !strings.Contains(preview.Text, imagePath) {
 		t.Errorf("preview = %+v", preview)
 	}
 }
@@ -139,7 +140,7 @@ func TestFilePreviewListMarksMissingEntries(t *testing.T) {
 	if preview.ImagePath != "" {
 		t.Errorf("multi-file preview used image path %q", preview.ImagePath)
 	}
-	if preview.Title != "2 个文件" || !strings.Contains(preview.Meta, "2 项 · 1 项已丢失") {
+	if preview.Title != i18n.T(i18n.PreviewTitleFiles) || !strings.Contains(preview.Meta, "2 项 · 1 项已丢失") {
 		t.Errorf("preview = %+v", preview)
 	}
 	for _, want := range []string{"notes.txt", textPath, "TXT · 5 B", missingPath, "已丢失"} {
@@ -160,7 +161,7 @@ func TestFilePreviewSingleNonImage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if preview.ImagePath != "" || preview.Title != "notes.txt" {
+	if preview.ImagePath != "" || preview.Title != i18n.T(i18n.PreviewTitleFiles) {
 		t.Errorf("preview = %+v", preview)
 	}
 	if !strings.Contains(preview.Text, textPath) || !strings.Contains(preview.Text, "TXT · 5 B") {

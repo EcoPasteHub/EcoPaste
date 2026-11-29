@@ -139,6 +139,9 @@ const (
 	NoteDetailPrefix = Key("note.detailPrefix")
 
 	PreviewImageLabel = Key("preview.imageLabel")
+	PreviewTitleText  = Key("preview.titleText")
+	PreviewTitleImage = Key("preview.titleImage")
+	PreviewTitleFiles = Key("preview.titleFiles")
 
 	RowPinned    = Key("row.pinned")
 	RowFavorite  = Key("row.favorite")

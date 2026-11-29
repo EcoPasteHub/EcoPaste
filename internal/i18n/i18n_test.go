@@ -91,9 +91,15 @@ func TestSetLanguageSelectsCatalog(t *testing.T) {
 	if got := T(TrayQuit); got != "Quit EcoPaste" {
 		t.Fatalf("en-US quit label = %q", got)
 	}
+	if got := T(PreviewTitleText); got != "Text Preview" {
+		t.Fatalf("en-US text preview title = %q", got)
+	}
 	SetLanguage("zh-CN")
 	if got := T(TrayQuit); got != "退出 EcoPaste" {
 		t.Fatalf("zh-CN quit label = %q", got)
+	}
+	if got := T(PreviewTitleText); got != "文本预览" {
+		t.Fatalf("zh-CN text preview title = %q", got)
 	}
 }
 

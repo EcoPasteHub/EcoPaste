@@ -37,9 +37,10 @@ func (m *historyModel) Preview(ctx context.Context, id string) (ui.HistoryPrevie
 }
 
 func (m *historyModel) fillImagePreview(preview *ui.HistoryPreview, item *database.Item) {
-	preview.Title = i18n.T(i18n.KindImage)
+	preview.Title = i18n.T(i18n.PreviewTitleImage)
+	preview.Meta = previewMeta(item, "")
 	if item.Width != nil && item.Height != nil {
-		preview.Title = i18n.Tf(i18n.ImageSizeTitle, *item.Width, *item.Height)
+		preview.Meta = previewMeta(item, i18n.Tf(i18n.ImageSizeTitle, *item.Width, *item.Height))
 	}
 	preview.ImagePath = m.runtime.images.OriginPath(item.Content)
 }
@@ -47,11 +48,7 @@ func (m *historyModel) fillImagePreview(preview *ui.HistoryPreview, item *databa
 func fillFilesPreview(preview *ui.HistoryPreview, item *database.Item) {
 	files := clipboard.DecodeFiles(item.Content)
 	entries := describeFileEntries(files, item.FileTypes, filePreviewEntryLimit)
-	if len(entries) == 1 {
-		preview.Title = entries[0].Name
-	} else {
-		preview.Title = i18n.Tf(i18n.FilesCountTitle, len(files))
-	}
+	preview.Title = i18n.T(i18n.PreviewTitleFiles)
 	preview.Meta = previewMeta(item, fileSummary(entries, len(files)))
 	preview.Text = filePreviewText(entries, len(files))
 	if len(entries) == 1 && entries[0].Exists && entries[0].IsImage {
@@ -62,10 +59,7 @@ func fillFilesPreview(preview *ui.HistoryPreview, item *database.Item) {
 }
 
 func fillTextPreview(preview *ui.HistoryPreview, item *database.Item, redact bool) {
-	preview.Title = i18n.T(i18n.KindText)
-	if item.Summary != nil {
-		preview.Title = *item.Summary
-	}
+	preview.Title = i18n.T(i18n.PreviewTitleText)
 	preview.Text = previewText(item)
 	if item.SubKind != nil && !redact {
 		switch *item.SubKind {
@@ -75,7 +69,6 @@ func fillTextPreview(preview *ui.HistoryPreview, item *database.Item, redact boo
 		}
 	}
 	if redact {
-		preview.Title = clipboard.MaskSecret(preview.Title)
 		preview.Text = clipboard.MaskSecret(preview.Text)
 	}
 }
