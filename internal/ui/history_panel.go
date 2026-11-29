@@ -66,10 +66,6 @@ func newHistoryPanel(cx *core.Scope, model HistoryModel, hide func()) *historyPa
 		i18n.Watch(cx)
 		return historyRows(p.items.Get())
 	}, nil)
-	if model != nil {
-		p.panelBehavior()
-	}
-
 	opening := HistoryOpenBehavior{Filter: "preserve", GroupID: "preserve"}
 	if model != nil {
 		opening = model.OpenBehavior()
@@ -132,20 +128,11 @@ func (p *historyPanel) start() {
 	}
 }
 
-// panelBehavior reads the current search and preview settings on every props
-// pass, so changing them in the settings window applies to the next open
-// without rebuilding the panel.
-func (p *historyPanel) panelBehavior() macos.PanelBehavior {
-	if p.model == nil {
-		return p.behavior
-	}
-	search := p.model.SearchBehavior()
-	preview := p.model.PreviewBehavior()
-	clicks := p.model.ClickBehavior()
-	p.behavior.ClearOnHide = search.ClearOnHide
-	p.behavior.SpacePreview = preview.SpaceEnabled
-	p.behavior.SingleClick = clicks.SingleClick
-	p.behavior.DoubleClick = clicks.DoubleClick
+func (p *historyPanel) panelBehavior(options HistoryPanelOptions) macos.PanelBehavior {
+	p.behavior.ClearOnHide = options.Search.ClearOnHide
+	p.behavior.SpacePreview = options.Preview.SpaceEnabled
+	p.behavior.SingleClick = options.Click.SingleClick
+	p.behavior.DoubleClick = options.Click.DoubleClick
 	return p.behavior
 }
 
@@ -156,10 +143,12 @@ func (p *historyPanel) node() core.Node {
 		Style:     core.Style{Width: core.Pct(100), Height: core.Pct(100)},
 		PropsFunc: func() map[string]any {
 			language := i18n.Watch(p.cx)
-			behavior := p.panelBehavior()
+			behavior := p.behavior
 			display := macos.PanelDisplay{TextMaxLines: 1, ImageMaxHeight: 32, FileMaxCount: 3}
 			if p.model != nil {
-				density := p.model.Display()
+				options := p.model.PanelOptions()
+				behavior = p.panelBehavior(options)
+				density := options.Display
 				display = macos.PanelDisplay{
 					TextMaxLines:   density.TextMaxLines,
 					ImageMaxHeight: density.ImageMaxHeight,

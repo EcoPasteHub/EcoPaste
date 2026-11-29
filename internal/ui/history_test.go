@@ -209,13 +209,16 @@ type behaviorModel struct {
 	preview HistoryPreviewBehavior
 }
 
-func (m *behaviorModel) SearchBehavior() HistorySearchBehavior   { return m.search }
-func (m *behaviorModel) PreviewBehavior() HistoryPreviewBehavior { return m.preview }
-func (m *behaviorModel) ClickBehavior() HistoryClickBehavior     { return HistoryClickBehavior{} }
+func (m *behaviorModel) PanelOptions() HistoryPanelOptions {
+	return HistoryPanelOptions{
+		Search:  m.search,
+		Preview: m.preview,
+		Display: HistoryDisplay{},
+	}
+}
 func (m *behaviorModel) OpenBehavior() HistoryOpenBehavior {
 	return HistoryOpenBehavior{Filter: "preserve", GroupID: "preserve"}
 }
-func (m *behaviorModel) Display() HistoryDisplay { return HistoryDisplay{} }
 
 func TestPanelBehaviorFollowsSettingsOnEveryPropsPass(t *testing.T) {
 	cx := core.NewRoot(core.RootOptions{Post: func(fn func()) { fn() }})

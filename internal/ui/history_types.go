@@ -80,6 +80,15 @@ type HistoryClickBehavior struct {
 	DoubleClick bool
 }
 
+// HistoryPanelOptions contains the settings read whenever the panel props are
+// refreshed, so the app model can return them from one settings snapshot.
+type HistoryPanelOptions struct {
+	Search  HistorySearchBehavior
+	Preview HistoryPreviewBehavior
+	Click   HistoryClickBehavior
+	Display HistoryDisplay
+}
+
 // HistoryDisplay is the list density and note-hover behavior taken from
 // clipboard settings.
 type HistoryDisplay struct {
@@ -124,10 +133,7 @@ type HistoryModel interface {
 	DeleteGroup(context.Context, string) (bool, error)
 	MoveToGroup(context.Context, string, string) error
 	ClearHistory(context.Context) error
-	SearchBehavior() HistorySearchBehavior
-	PreviewBehavior() HistoryPreviewBehavior
-	ClickBehavior() HistoryClickBehavior
-	Display() HistoryDisplay
+	PanelOptions() HistoryPanelOptions
 	OpenBehavior() HistoryOpenBehavior
 	OpenSettings(tab string)
 	Updates() <-chan struct{}

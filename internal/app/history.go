@@ -135,27 +135,18 @@ func (m *historyModel) copyItem(ctx context.Context, id string, forcePlain bool)
 
 func (m *historyModel) Updates() <-chan struct{} { return m.runtime.changed }
 
-func (m *historyModel) SearchBehavior() ui.HistorySearchBehavior {
-	search := m.clipboardConfig().Search
-	return ui.HistorySearchBehavior{ClearOnHide: search.ClearOnHide}
-}
-
-func (m *historyModel) PreviewBehavior() ui.HistoryPreviewBehavior {
-	return ui.HistoryPreviewBehavior{SpaceEnabled: m.clipboardConfig().Preview.SpaceEnabled}
-}
-
-func (m *historyModel) ClickBehavior() ui.HistoryClickBehavior {
-	mode := m.clipboardConfig().Content.AutoPaste
-	return ui.HistoryClickBehavior{
-		SingleClick: mode == settings.AutoPasteSingleClickCopy || mode == settings.AutoPasteSingleClickPaste,
-		DoubleClick: mode == settings.AutoPasteDoubleClickCopy || mode == settings.AutoPasteDoubleClickPaste,
+func (m *historyModel) PanelOptions() ui.HistoryPanelOptions {
+	cfg := m.clipboardConfig()
+	mode := cfg.Content.AutoPaste
+	return ui.HistoryPanelOptions{
+		Search:  ui.HistorySearchBehavior{ClearOnHide: cfg.Search.ClearOnHide},
+		Preview: ui.HistoryPreviewBehavior{SpaceEnabled: cfg.Preview.SpaceEnabled},
+		Click: ui.HistoryClickBehavior{
+			SingleClick: mode == settings.AutoPasteSingleClickCopy || mode == settings.AutoPasteSingleClickPaste,
+			DoubleClick: mode == settings.AutoPasteDoubleClickCopy || mode == settings.AutoPasteDoubleClickPaste,
+		},
+		Display: displayOf(cfg),
 	}
-}
-
-// Display reports the clamped list density, so a hand-edited settings
-// file cannot produce rows without text.
-func (m *historyModel) Display() ui.HistoryDisplay {
-	return displayOf(m.clipboardConfig())
 }
 
 func displayOf(cfg settings.Clipboard) ui.HistoryDisplay {
