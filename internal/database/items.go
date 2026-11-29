@@ -398,16 +398,18 @@ func scanItemRow(row scanner, withAppName bool) (*Item, error) {
 		note, appName, appIcon         sql.NullString
 		createdAt, updatedAt           string
 	)
-	dest := []any{
+	dest := [...]any{
 		&item.ID, &item.Kind, &subKind, &groupID, &sourceAppID, &item.Content,
 		&item.ContentHash, &searchText, &summary, &fileTypes, &size, &width,
 		&height, &item.UseCount, &item.IsFavorite, &item.IsPinned, &item.IsSensitive,
 		&note, &createdAt, &updatedAt,
+		&appName, &appIcon,
 	}
+	columnCount := len(dest) - 2
 	if withAppName {
-		dest = append(dest, &appName, &appIcon)
+		columnCount = len(dest)
 	}
-	if err := row.Scan(dest...); err != nil {
+	if err := row.Scan(dest[:columnCount]...); err != nil {
 		return nil, err
 	}
 	if subKind.Valid {
