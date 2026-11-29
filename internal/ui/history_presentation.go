@@ -92,9 +92,12 @@ func historyRowTitlePreview(item HistoryItem) (string, string) {
 	if item.Kind != "text" || title == "" || strings.TrimSpace(item.Note) != "" {
 		return title, ""
 	}
-	lines := strings.Split(title, "\n")
-	headline := strings.TrimSpace(lines[0])
-	body := strings.TrimSpace(strings.Join(lines[1:], "\n"))
+	lineBreak := strings.IndexByte(title, '\n')
+	if lineBreak < 0 {
+		return title, ""
+	}
+	headline := strings.TrimSpace(title[:lineBreak])
+	body := strings.TrimSpace(title[lineBreak+1:])
 	if body == "" {
 		return title, ""
 	}

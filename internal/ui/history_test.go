@@ -72,6 +72,38 @@ func TestHistoryRowSplitsTextPreview(t *testing.T) {
 	}
 }
 
+func TestHistoryRowTitlePreviewSpacing(t *testing.T) {
+	cases := []struct {
+		name, title, wantTitle, wantPreview string
+	}{
+		{"leading whitespace", " \n body ", "body", ""},
+		{"blank body", "first\n \n", "first", ""},
+		{"trimmed body", " first \n second ", "first", "second"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			gotTitle, gotPreview := historyRowTitlePreview(HistoryItem{Kind: "text", Title: tc.title})
+			if gotTitle != tc.wantTitle || gotPreview != tc.wantPreview {
+				t.Errorf("historyRowTitlePreview() = %q, %q; want %q, %q",
+					gotTitle, gotPreview, tc.wantTitle, tc.wantPreview)
+			}
+		})
+	}
+}
+
+func BenchmarkHistoryRowTitlePreview(b *testing.B) {
+	items := []HistoryItem{
+		{Kind: "text", Title: "A short copied title"},
+		{Kind: "text", Title: "A headline\nwith a preview body\nand another line"},
+	}
+	b.ReportAllocs()
+	for range b.N {
+		for _, item := range items {
+			historyRowTitlePreview(item)
+		}
+	}
+}
+
 func TestFileTitleLimitsNames(t *testing.T) {
 	got := FileTitle([]string{"/tmp/a.txt", "/tmp/b.txt", "/tmp/c.txt"}, 2)
 	if got != "a.txt、b.txt 等 3 个" {
