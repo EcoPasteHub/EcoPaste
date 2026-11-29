@@ -101,6 +101,14 @@ func TestStyledPreviewHTMLUsesSystemTypography(t *testing.T) {
 	}
 }
 
+func TestStyledPreviewHTMLFindsMixedCaseHeadClose(t *testing.T) {
+	text := `<HTML><HEAD><title>Preview</title></HEAD><BODY>body</BODY></HTML>`
+	got := styledPreviewHTML(text)
+	if !strings.Contains(got, previewHTMLStyle+`</HEAD>`) {
+		t.Fatalf("preview style was not inserted before case-insensitive head close: %q", got)
+	}
+}
+
 func TestAttributedPreviewKeepsNativeDefaultFont(t *testing.T) {
 	attr := attributedPreview("<p>Hello <b>world</b></p>", "html")
 	if attr == 0 {

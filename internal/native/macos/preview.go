@@ -357,11 +357,29 @@ func htmlPreview(text string) objc.ID {
 // styledPreviewHTML supplies native typography defaults only. Clipboard
 // markup keeps its own inline families, sizes, emphasis and lists.
 func styledPreviewHTML(text string) string {
-	lower := strings.ToLower(text)
-	if end := strings.Index(lower, "</head>"); end >= 0 {
+	if end := indexHTMLHeadClose(text); end >= 0 {
 		return text[:end] + previewHTMLStyle + text[end:]
 	}
 	return previewHTMLStyle + text
+}
+
+func indexHTMLHeadClose(text string) int {
+	const closingTag = "</head>"
+	for start := 0; start+len(closingTag) <= len(text); start++ {
+		for offset := range closingTag {
+			value := text[start+offset]
+			if value >= 'A' && value <= 'Z' {
+				value += 'a' - 'A'
+			}
+			if value != closingTag[offset] {
+				break
+			}
+			if offset == len(closingTag)-1 {
+				return start
+			}
+		}
+	}
+	return -1
 }
 
 type NSRange struct {
