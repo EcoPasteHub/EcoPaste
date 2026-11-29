@@ -2,6 +2,7 @@ package settings
 
 import (
 	"runtime"
+	"slices"
 	"sort"
 )
 
@@ -237,20 +238,16 @@ func IsCaptureKind(value CaptureKind) bool {
 // then appends any missing defaults so every supported kind remains
 // reachable.
 func NormalizeCaptureOrder(order []CaptureKind) []CaptureKind {
-	seen := map[CaptureKind]struct{}{}
-	normalized := make([]CaptureKind, 0, len(DefaultCaptureOrder()))
+	defaults := DefaultCaptureOrder()
+	normalized := make([]CaptureKind, 0, len(defaults))
 	for _, kind := range order {
-		if !IsCaptureKind(kind) {
+		if !IsCaptureKind(kind) || slices.Contains(normalized, kind) {
 			continue
 		}
-		if _, ok := seen[kind]; ok {
-			continue
-		}
-		seen[kind] = struct{}{}
 		normalized = append(normalized, kind)
 	}
-	for _, kind := range DefaultCaptureOrder() {
-		if _, ok := seen[kind]; ok {
+	for _, kind := range defaults {
+		if slices.Contains(normalized, kind) {
 			continue
 		}
 		normalized = append(normalized, kind)
