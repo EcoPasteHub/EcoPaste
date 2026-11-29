@@ -25,6 +25,11 @@ type CGRect struct {
 	Size   CGSize
 }
 
+type NSRange struct {
+	Location uint64
+	Length   uint64
+}
+
 var (
 	sel = objc.RegisterName
 

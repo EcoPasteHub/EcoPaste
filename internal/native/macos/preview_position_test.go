@@ -33,7 +33,9 @@ func withPreviewPanel(t *testing.T, run func(*Panel)) {
 		screen := objc.ID(class("NSScreen")).Send(sel("mainScreen"))
 		visible := objc.Send[CGRect](screen, sel("visibleFrame"))
 		origin := CGPoint{
-			X: visible.Origin.X + math.Max(24, visible.Size.Width-840),
+			// Reserve room for AppKit's popover chrome as well as its body.
+			// A cramped right edge can make AppKit choose a vertical arrow.
+			X: visible.Origin.X + 24,
 			Y: visible.Origin.Y + math.Max(24, (visible.Size.Height-560)/2),
 		}
 		window := objc.ID(class("NSWindow")).Send(sel("alloc")).Send(
@@ -88,7 +90,7 @@ func assertPreviewPointsAtSelection(t *testing.T, panel *Panel) {
 	want := rowOnScreen.Origin.Y + rowOnScreen.Size.Height/2
 	got := frame.Origin.Y + frame.Size.Height/2
 	if math.Abs(got-want) > 2 {
-		t.Errorf("popover center y = %.1f, selected row center y = %.1f", got, want)
+		t.Errorf("popover center y = %.1f, selected row center y = %.1f (popover frame = %+v, row = %+v)", got, want, frame, rowOnScreen)
 	}
 }
 
