@@ -35,8 +35,9 @@ func withPreviewPanel(t *testing.T, run func(*Panel)) {
 		origin := CGPoint{
 			// Reserve room for AppKit's popover chrome as well as its body.
 			// A cramped right edge can make AppKit choose a vertical arrow.
-			X: visible.Origin.X + 24,
-			Y: visible.Origin.Y + math.Max(24, (visible.Size.Height-560)/2),
+			X: math.Floor(visible.Origin.X + 24),
+			// Integral points avoid backing-scale rounding on non-Retina CI.
+			Y: math.Floor(visible.Origin.Y + math.Max(24, (visible.Size.Height-560)/2)),
 		}
 		window := objc.ID(class("NSWindow")).Send(sel("alloc")).Send(
 			sel("initWithContentRect:styleMask:backing:defer:"),
