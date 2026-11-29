@@ -185,13 +185,14 @@ func (p *Panel) setPreview(content PreviewContent) {
 	p.previewTitle.Send(sel("setStringValue:"), nsString(content.Title))
 	p.previewMeta.Send(sel("setStringValue:"), nsString(content.Meta))
 
+	text := attributedPreview(content.RichText, content.RichFormat)
 	image := objc.ID(0)
 	if content.ImagePath != "" {
 		image = loadImage(content.ImagePath)
 	}
-	width, height := previewSize(content, image, p.maxPreviewHeight())
+	width, height := previewSizeWithAttributedText(content, image, p.maxPreviewHeight(), text)
 	setPopoverContentSize(p.previewPopover, p.preview, width, height)
-	p.setTextPreview(content)
+	p.setTextPreview(content, text)
 	p.setPreviewImage(image, width, height, content.Meta)
 	layoutPreview(p, content, width, height)
 	p.showPreviewAtSelection()
@@ -220,8 +221,8 @@ func (p *Panel) setPreviewImage(image objc.ID, width, height float64, meta strin
 	p.previewImage.Send(sel("setImage:"), image)
 }
 
-func (p *Panel) setTextPreview(content PreviewContent) {
-	if attr := attributedPreview(content.RichText, content.RichFormat); attr != 0 {
+func (p *Panel) setTextPreview(content PreviewContent, attr objc.ID) {
+	if attr != 0 {
 		if storage := p.previewText.Send(sel("textStorage")); storage != 0 {
 			storage.Send(sel("setAttributedString:"), attr)
 			p.previewText.Send(sel("scrollRangeToVisible:"), NSRange{})
@@ -245,13 +246,13 @@ func (p *Panel) setTextPreview(content PreviewContent) {
 	attributes.Send(sel("setObject:forKey:"), objc.ID(classNSColor).Send(sel("labelColor")), nsString("NSColor"))
 	attributes.Send(sel("setObject:forKey:"), paragraph, nsString("NSParagraphStyle"))
 	paragraph.Send(sel("release"))
-	attr := objc.ID(class("NSAttributedString")).Send(sel("alloc")).
+	plainText := objc.ID(class("NSAttributedString")).Send(sel("alloc")).
 		Send(sel("initWithString:attributes:"), nsString(content.Text), attributes)
-	if attr != 0 {
+	if plainText != 0 {
 		if storage := p.previewText.Send(sel("textStorage")); storage != 0 {
-			storage.Send(sel("setAttributedString:"), attr)
+			storage.Send(sel("setAttributedString:"), plainText)
 		}
-		attr.Send(sel("release"))
+		plainText.Send(sel("release"))
 	}
 	p.previewText.Send(sel("scrollRangeToVisible:"), NSRange{})
 }
@@ -322,7 +323,8 @@ func attributedPreview(text, format string) objc.ID {
 	case "rtf":
 		data := nsData([]byte(text))
 		return objc.ID(class("NSAttributedString")).Send(sel("alloc")).
-			Send(sel("initWithRTF:documentAttributes:"), data, objc.ID(0))
+			Send(sel("initWithRTF:documentAttributes:"), data, objc.ID(0)).
+			Send(sel("autorelease"))
 	default:
 		return 0
 	}
@@ -502,6 +504,11 @@ func (p *Panel) maxPreviewHeight() float64 {
 }
 
 func previewSize(content PreviewContent, image objc.ID, maxHeight float64) (float64, float64) {
+	text := attributedPreview(content.RichText, content.RichFormat)
+	return previewSizeWithAttributedText(content, image, maxHeight, text)
+}
+
+func previewSizeWithAttributedText(content PreviewContent, image objc.ID, maxHeight float64, text objc.ID) (float64, float64) {
 	if maxHeight < previewMinHeight {
 		maxHeight = previewMinHeight
 	}
@@ -517,14 +524,14 @@ func previewSize(content PreviewContent, image objc.ID, maxHeight float64) (floa
 			return width, height
 		}
 	}
-	bodyHeight := previewTextHeight(content)
+	bodyHeight := previewTextHeight(content, text)
 	return previewWidth, clampFloat(chrome+bodyHeight, previewMinHeight, maxHeight)
 }
 
-func previewTextHeight(content PreviewContent) float64 {
+func previewTextHeight(content PreviewContent, text objc.ID) float64 {
 	width := previewWidth - 2*previewPadding
-	if attr := attributedPreview(content.RichText, content.RichFormat); attr != 0 {
-		rect := objc.Send[CGRect](attr, sel("boundingRectWithSize:options:"),
+	if text != 0 {
+		rect := objc.Send[CGRect](text, sel("boundingRectWithSize:options:"),
 			CGSize{Width: width, Height: 10000}, uint64(3))
 		return rect.Size.Height + 2*previewTextInset
 	}

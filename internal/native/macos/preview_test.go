@@ -27,6 +27,42 @@ func TestAttributedPreview(t *testing.T) {
 	}
 }
 
+func TestSetPreviewRendersSharedRichText(t *testing.T) {
+	onMain(func() {
+		pool := objc.ID(class("NSAutoreleasePool")).Send(sel("new"))
+		defer pool.Send(sel("drain"))
+		panel := NewPanel(nil).(*Panel)
+		defer panel.Close()
+
+		cases := []struct {
+			content PreviewContent
+			want    string
+		}{
+			{
+				content: PreviewContent{
+					Active: true, Kind: "text", Title: "HTML", Text: "fallback",
+					RichText: "<p>Rich <b>HTML</b></p>", RichFormat: "html",
+				},
+				want: "Rich HTML",
+			},
+			{
+				content: PreviewContent{
+					Active: true, Kind: "text", Title: "RTF", Text: "fallback",
+					RichText: `{\rtf1\ansi Rich \b RTF\b0}`, RichFormat: "rtf",
+				},
+				want: "Rich RTF",
+			},
+		}
+		for _, test := range cases {
+			panel.setPreview(test.content)
+			storage := panel.previewText.Send(sel("textStorage"))
+			if got := strings.TrimSpace(goString(storage.Send(sel("string")))); got != test.want {
+				t.Errorf("preview text = %q, want %q", got, test.want)
+			}
+		}
+	})
+}
+
 func TestNormalizePreviewHTMLFlattensListParagraphs(t *testing.T) {
 	input := `<ol start="1"><li><p>first</p></li><li><p>second</p></li></ol>`
 	want := `<ol start="1"><li>first</li><li>second</li></ol>`
