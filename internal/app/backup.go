@@ -127,12 +127,39 @@ func runBackupImport(app *core.Scope, runtime *clipboardRuntime, path string, st
 		i18n.T(i18n.BackupOverwriteBody), i18n.T(i18n.BackupOverwriteConfirm)) {
 		return
 	}
-	if _, err := backup.StageImport(context.Background(), path, password, runtime.paths.State); err != nil {
-		slog.Error("stage backup import", "module", "app.backup", "error", err)
-		macos.ShowMessage(i18n.T(i18n.BackupImportFailed), err.Error())
+	runBackupOverwrite(app, runtime, path, password)
+}
+
+func runBackupOverwrite(app *core.Scope, runtime *clipboardRuntime, path, password string) {
+	// Staging replaces one shared pending directory; keep repeated requests
+	// from racing while the graph remains responsive during extraction.
+	if !runtime.backupOverwritePending.CompareAndSwap(false, true) {
 		return
 	}
-	desktop.Restart(app)
+	parent := runtime.ctx
+	go func() {
+		_, err := runWithTimeoutValue(runtime, 10*time.Minute, func(ctx context.Context, rt *clipboardRuntime) (backup.ImportPlan, error) {
+			return backup.StageImport(ctx, path, password, rt.paths.State)
+		})
+		if parent.Err() != nil {
+			runtime.backupOverwritePending.Store(false)
+			return
+		}
+		if err != nil {
+			slog.Error("stage backup import", "module", "app.backup", "error", err)
+		}
+		app.Post(func() {
+			defer runtime.backupOverwritePending.Store(false)
+			if parent.Err() != nil {
+				return
+			}
+			if err != nil {
+				macos.ShowMessage(i18n.T(i18n.BackupImportFailed), err.Error())
+				return
+			}
+			desktop.Restart(app)
+		})
+	}()
 }
 
 func runBackupMerge(app *core.Scope, runtime *clipboardRuntime, path, password string, store *settings.Store, reloadHotkeys func() error) {

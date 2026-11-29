@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"path/filepath"
+	"sync/atomic"
 	"time"
 
 	"github.com/EcoPasteHub/EcoPaste/internal/clipboard"
@@ -27,6 +28,8 @@ type clipboardRuntime struct {
 	apps          *appRegistry
 	watcher       *clipboard.Watcher
 	changed       chan struct{}
+
+	backupOverwritePending atomic.Bool
 }
 
 func (r *clipboardRuntime) Signal() {
