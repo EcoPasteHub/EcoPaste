@@ -171,3 +171,15 @@ go test ./internal/database -run '^$' -bench '^BenchmarkUpsertRepeatedRichText$'
 去重试过合并为一条 `UPDATE … RETURNING`，同一富文本夹具上的耗时约为 333–341 µs。最终保留 ID 查询加更新的两步写法。加密备份保留整段认证的容器契约，因此密文读取仍需与备份大小成比例的内存。Go 依赖清单与 `go mod tidy -diff` 的输出一致。
 
 验证通过 `git diff --check`、`gofmt`、`go vet`、`staticcheck`、`go test -count=1 ./...`、`go test -race -count=1 ./...`、`nsgo check` 和开发包构建。`nsgo test` 未发现独立用例。使用独立 `ECOPASTE_HOME` 的开发包验证设置七个分类、窗口自适应、数字设置保存及重开，以及历史面板首次加载、分类空状态和搜索从零条到一条的切换。预览数据、页脚错误态和备份往返由自动化测试覆盖。本轮未完成物理全局热键、实际拖放与跨应用粘贴的真机回归，也没有测量整应用长期 CPU 或能耗。
+
+## 全项目复查补充（2026-11-29）
+
+在上述复查后新增的来源应用设置、快捷键徽标、预览定位与设置控件路径上继续检查，并运行静态分析与生命周期相关测试。只修改能够由当前代码路径和自动化用例确认的重复工作或死代码：
+
+| 模块 | 调整 | 提交 |
+| --- | --- | --- |
+| 设置列表 | 删除 `staticcheck` 报告且无调用方的 `reloadSettingsTableRows`；现有排序、选择和列表重排逻辑不变 | `d92c207e` |
+| 预览 | HTML/RTF 富文本只解析一次，将同一 attributed string 用于高度测量与文本视图，并让 RTF 对象进入自动释放池；新增 HTML/RTF 预览集成测试 | `fad5b546` |
+| 历史快捷键徽标 | Command 按住滚动时，仅在数字、徽标显隐或图标透明度变化时更新对应原生视图，避免重复触发重绘 | `3101af13` |
+
+验证通过 `make verify`、`staticcheck ./...`、`go test -race -count=1 ./...`、`go mod verify`、`go mod tidy -diff`、NSGo v0.4.0 的 `check` 和开发构建。`nsgo test` 返回 0 个测试用例，不能作为额外 UI 覆盖；原生包测试覆盖 HTML/RTF 预览和快捷键徽标状态。执行检查时使用 `go run github.com/nsgo-dev/nsgo/cmd/nsgo@v0.4.0`，没有依赖本机较旧的全局 CLI。此次没有做物理键盘/鼠标、全局快捷键、跨应用粘贴或长期 Instruments 性能测量，仍按上文的真机验证边界跟踪。
