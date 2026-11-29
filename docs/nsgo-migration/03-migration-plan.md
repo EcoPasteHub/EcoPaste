@@ -2,13 +2,13 @@
 
 > 目标：以 Go + NSGo + AppKit 实现 EcoPaste 2.0.0。旧工程仅供参考；2.0.0 是兼容性基线。
 > 当前范围：macOS。Windows/Linux 不进入新架构的实现与验收。
-> 旧工程已移出仓库；下文旧代码路径均指 `legacy/backend/...`、`legacy/frontend/...` 保留部分或 git history。
+> 下文旧代码路径均相对于 [pre-refactor-tauri-v2](https://github.com/EcoPasteHub/EcoPaste/tree/pre-refactor-tauri-v2) 历史分支；当前工作区不再保留旧栈源码。
 
 ## 1. 执行原则
 
 1. **按新项目交付。** 应用不迁移、导入或清理低于 2.0.0 的数据，用户自行清理旧配置与目录。
 2. **单运行时目标。** 长期架构只保留 Go 进程；不采用 Rust sidecar、Rust staticlib + cgo、或 Tauri 内嵌 NSGo。
-3. **归档可回退。** 旧完整工程已移出仓库；迁移期以 `legacy/` 参考代码、迁移文档和 git history 作为回退依据，不在仓库维护双栈构建。
+3. **历史可查阅。** 旧工程统一从上述历史分支和 git history 查阅；当前分支只维护 Go/NSGo 构建。
 4. **UI 原生优先。** NSGo 负责窗口结构、状态、布局和事件编排；可见控件与系统交互优先使用 AppKit。
 5. **一次只切一条主路径。** 每个阶段必须能独立运行和验证，不允许“全部写完再联调”。
 6. **不提前抽象。** 只为当前 macOS 需求定义接口；未来平台适配在真正需要时再引入。
@@ -65,7 +65,7 @@ feat(release): add Sparkle appcast packaging
    - 备份 round-trip 测试。
    - 设置 JSON patch/merge 测试。
 5. 记录旧版构建基线（仅归档保留，当前仓库不执行）：
-   - 旧工程构建结果见归档与 git history；当前仓库只保留参考代码。
+   - 旧工程构建配置见历史分支与 git history；当前工作区不保留旧栈源码。
    - 不为了跑旧检查恢复可运行的 `package.json`、`Cargo.toml` 或 `src-tauri/`。
 
 ### 退出条件
@@ -309,7 +309,7 @@ internal/native/macos/
    - `nsgo build` 生成 `.app` / `.dmg`。
    - 应用图标由 `cmd/ecopaste/assets/Icon.png` 生成 `AppIcon.icns`，同步用于 Dock、设置侧栏、关于窗口与 DMG。
    - Developer ID 签名、公证、Sparkle 签名。
-   - GitHub Actions 增加 macOS Go/NSGo 流水线，不破坏旧流水线。
+   - GitHub Actions 维护 macOS Go/NSGo 流水线；旧流水线仅在历史分支保留。
 
 ### 退出条件
 
@@ -327,10 +327,10 @@ internal/native/macos/
    - 至少一周日常使用，覆盖复制、搜索、粘贴、分组、清理、备份、更新。
 4. 发布 beta：
    - 独立下载入口，不替换 stable。
-5. 退役条件满足后：
-   - 确认旧工程归档完整，仓库内不再恢复 Tauri 构建。
-   - 按条件删除 `legacy/`。
-   - 更新 README、release 文档和 AGENTS.md。
+5. 完成迁移与发布验收：
+   - 旧栈参考已于 2026-11-29 按用户决定从当前工作区删除，统一从 `pre-refactor-tauri-v2` 历史分支查阅。
+   - 清理目录不代表以下切换门槛通过；剩余功能与发布验收继续按清单推进。
+   - 按实际验收结果更新 README、release 文档和 AGENTS.md。
 
 ### 切换门槛
 
@@ -377,7 +377,7 @@ nsgo test
 nsgo build
 ```
 
-`legacy/` 不参与自动检查；不要为了跑旧前端或 Rust 检查恢复旧工程。
+旧栈不参与自动检查；不要为了跑旧前端或 Rust 检查恢复旧工程。
 
 ## 12. 停止条件与回滚
 

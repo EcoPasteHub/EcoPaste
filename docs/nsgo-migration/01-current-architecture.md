@@ -2,7 +2,7 @@
 
 > 快照范围：迁移前 `master` 工作区，`package.json` 1.1.0，Tauri v2，Rust 侧约 22,580 行，前端约 20,687 行。
 > 本文只描述代码中已经存在的行为，不把 README 或设计意图当成已实现能力。
-> 当前仓库只保留 `legacy/backend/` 剪贴板核心与 `legacy/frontend/` UI 参考；文中 `src-tauri/...` 对应 `legacy/backend/...`，`src/...` 对应 `legacy/frontend/...`，未保留模块仅作历史描述。
+> 本文描述迁移前架构；旧代码路径均相对于 [pre-refactor-tauri-v2](https://github.com/EcoPasteHub/EcoPaste/tree/pre-refactor-tauri-v2) 历史分支，当前工作区不再保留旧栈源码。
 > 历史快照中的数据格式和验收要求仅供参考；2.0.0 不兼容这些格式，当前规则见 [AGENTS.md](../../AGENTS.md#51-版本兼容策略)。
 
 ## 1. 总体结构
@@ -96,7 +96,7 @@ EcoPaste 当前是典型的 Tauri v2 双进程/多 WebView 结构：
 | --- | --- | --- |
 | `package.json`、`pnpm-lock.yaml`、`pnpm-workspace.yaml` | 前端依赖与脚本 | 已归档；Go 应用使用 `go.mod` |
 | `vite.config.ts`、`uno.config.ts`、`tsconfig*.json` | 前端构建 | 已归档 |
-| `src-tauri/Cargo.toml`、`Cargo.lock`、`build.rs`、`rust-toolchain.toml` | Rust/Tauri 构建 | 已归档；仅保留 `legacy/` 参考代码 |
+| `src-tauri/Cargo.toml`、`Cargo.lock`、`build.rs`、`rust-toolchain.toml` | Rust/Tauri 构建 | 仅在历史分支保留 |
 | `src-tauri/tauri*.conf.json`、`capabilities/` | Tauri 窗口、打包、权限、文件关联 | 需求参考；由 `nsgo.yaml`/AppKit 替代 |
 | `.github/workflows/` | PR 检查、release、nightly | 已归档；后续新建 Go/NSGo 流水线 |
 | `.release-it.ts`、`CHANGELOG*.md` | 版本与变更日志 | 已归档；新发布流程另建 |

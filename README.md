@@ -14,11 +14,9 @@ EcoPaste **2.0.0** 使用 **Go + NSGo + AppKit** 全新开发，旧 Tauri 项目
 | `internal/storage/` | 数据目录与 storage 锚点 |
 | `internal/settings/` | `settings.json` 模型、patch 与持久化 |
 | `docs/nsgo-migration/` | 迁移分析、目标架构、阶段计划、功能对照、风险与清理记录 |
-| `legacy/backend/` | 旧剪贴板核心参考代码，不参与构建 |
-| `legacy/frontend/` | 旧 React UI 参考，不参与构建 |
 | `AGENTS.md` | 项目长期开发规范 |
 
-旧版完整工程与 Tauri 外壳已移出仓库；剪贴板核心和前端 UI 以 `legacy/` 参考保留，归档位置见 `docs/nsgo-migration/06-cleanup-report.md`。
+旧栈源码统一在 [pre-refactor-tauri-v2](https://github.com/EcoPasteHub/EcoPaste/tree/pre-refactor-tauri-v2) 历史分支查阅，当前分支不再保留副本。清理记录见 `docs/nsgo-migration/06-cleanup-report.md`。
 
 ## 目标
 

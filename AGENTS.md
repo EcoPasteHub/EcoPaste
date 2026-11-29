@@ -9,9 +9,9 @@
 EcoPaste 2.0.0 是使用 **Go + NSGo + AppKit** 开发的全新 macOS 项目。旧 Tauri/Rust/React 项目仅作功能与实现参考。
 
 - **当前只支持 macOS。** 新架构不新增 Windows/Linux 代码、依赖、构建产物或兼容承诺。
-- 仓库不再保留旧版可运行工程；只保留 `legacy/backend/` 剪贴板核心与 `legacy/frontend/` UI 参考。
-- `legacy/` 不参与构建，不要求编译通过；不要为了让它编译而恢复 `src/`、`src-tauri/`、Cargo/Tauri 配置。
-- 旧行为可从 git history、迁移文档和 `legacy/` 查阅，不能作为兼容要求。
+- 仓库不保留旧栈源码；需要参考旧实现时查阅 [pre-refactor-tauri-v2](https://github.com/EcoPasteHub/EcoPaste/tree/pre-refactor-tauri-v2)。
+- 不恢复 `legacy/`、`src/`、`src-tauri/` 或 Cargo/Tauri 配置。
+- 旧行为可从上述历史分支、git history 和迁移文档查阅，不能作为兼容要求。
 - 当前工作以模块化实现和持续交付为主；按垂直切片推进，不进行一次性大重写。
 - 功能是否完成以 `docs/nsgo-migration/04-feature-parity-checklist.md` 为准，不以“代码看起来写完了”为准。
 - 当前阶段验收标准：EcoPaste 能在 macOS 正常构建和运行，核心剪贴板功能完整，UI 与系统交互尽可能符合 macOS 原生体验。
@@ -96,7 +96,6 @@ refactor(settings): isolate JSON patch merging
 
 ```text
 docs/nsgo-migration/       # 迁移分析、计划与验收文档
-legacy/                    # 旧剪贴板核心与前端 UI 参考，不参与构建
 cmd/ecopaste/              # 入口与 wiring
 internal/app/              # 应用编排、窗口生命周期、服务组装
 internal/ui/               # NSGo 视图：布局、状态、事件转发
@@ -133,17 +132,16 @@ internal/i18n/             # 文案目录
 
 ### 2.4 旧栈代码
 
-- `legacy/` 只作为功能与实现参考，不是构建目标。
-- `legacy/frontend/` 只用于对照页面、组件、文案、样式和交互；不要恢复 WebView/Tauri 构建。
-- 不在 `legacy/` 上新增功能或修复旧 bug；迁移中的新实现写 Go/NSGo。
-- 需要查旧行为时，先读 `legacy/README.md` 的保留范围和数据契约文档。
+- 旧栈源码统一从 `pre-refactor-tauri-v2` 历史分支查阅，不在当前分支维护副本。
+- 旧前端仅用于对照页面、组件、文案、样式和交互；不要恢复 WebView/Tauri 构建。
+- 新功能与修复使用 Go/NSGo；数据契约以当前实现和迁移文档为准。
 
 ## 3. macOS UI 规范
 
 ### 3.1 原生优先
 
 - **优先使用 AppKit 原生控件和系统能力。**
-- 页面布局、文案、状态和交互顺序可参考 `legacy/frontend/`，但实现必须用 AppKit。
+- 页面布局、文案、状态和交互顺序可参考历史分支中的 `src/`，但实现必须用 AppKit。
 - NSGo 负责应用结构、状态、布局和事件编排；不要用 NSGo 通用 UI 组件替代 AppKit 控件。
 - 不使用 WebView、React、Ant Design、UnoCSS 或 CSS 实现新 UI。
 - 能用系统控件表达时，不自定义绘制；自定义视图只用于系统控件无法满足的卡片/预览等场景。
@@ -308,7 +306,7 @@ nsgo test
 nsgo build
 ```
 
-`legacy/` 不参与自动检查；不要为了跑旧检查而恢复旧前端或 Tauri 工程。
+旧栈不参与自动检查；不要为了跑旧检查而恢复旧前端或 Tauri 工程。
 
 ### 6.2 手工验收
 
@@ -334,9 +332,9 @@ nsgo build
 
 - 按 `docs/nsgo-migration/03-migration-plan.md` 的阶段推进，一次只做一个垂直切片。
 - 先数据契约，再剪贴板管线，再 UI，再发布链路。
-- UI 迁移先对照 `legacy/frontend/src/pages` 与 `components`，再按 parity 清单逐项验收。
-- 旧工程已移出仓库；新栈使用独立 bundle id 与数据目录。
-- `legacy/` 只在参考价值消失后删除；删除前确认迁移文档不再依赖对应实现。
+- UI 需要对照旧实现时，查阅历史分支中的 `src/pages/` 与 `src/components/`，再按 parity 清单逐项验收。
+- 旧栈仅在历史分支保留；新栈使用独立 bundle id 与数据目录。
+- 本地旧栈参考已于 2026-11-29 删除；删除不代表 parity 或发布验收通过，未完成项继续按清单跟踪。
 - 不为了迁移而盲目推翻已有业务逻辑；能复用规则、文案、数据结构的先复用。
 - 不新增 Windows/Linux 抽象；未来平台适配单独立项。
 - 迁移中发现的隐藏耦合、行为差异和临时方案，记录到 `05-risk-register.md` 或对应任务。

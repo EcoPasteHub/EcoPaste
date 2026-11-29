@@ -171,7 +171,7 @@ NSGo 是一个 **Go 原生 UI 引擎**，不是 Tauri 的前端替代品：
 - `resources/` 资源根。
 - `nsgo.yaml` 的 `file_types` 文件关联。
 
-现有 GitHub Actions 的 release/nightly 需要改为 Go/NSGo 构建矩阵；Windows 构建可以先保留旧流水线，macOS 新流水线独立。
+当前只维护 macOS Go/NSGo CI；旧 release/nightly 与 Windows 流水线仅在 [pre-refactor-tauri-v2](https://github.com/EcoPasteHub/EcoPaste/tree/pre-refactor-tauri-v2) 历史分支保留，不接入当前构建。
 
 ## 4. 必须自建或补桥的能力
 
@@ -341,7 +341,6 @@ internal/tray/                # tray model / menu
 internal/shortcut/            # hotkey registration / recording
 internal/update/              # Sparkle/appcast integration
 internal/i18n/                # Go catalogs
-internal/legacy/              # optional reference, not compiled
 ```
 
 ### 7.2 依赖方向

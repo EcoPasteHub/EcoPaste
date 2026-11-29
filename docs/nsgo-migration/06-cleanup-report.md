@@ -1,181 +1,68 @@
 # 06 · 清理报告
 
-> 日期：2026-11-13
+> 初次清理：2026-11-13；旧栈参考目录删除：2026-11-29
 > 分支：`refactor/nsgo-migration`
-> 目标：仓库保留迁移文档、`legacy/` 剪贴板核心与前端 UI 参考、一份 `AGENTS.md`，不保留可运行的旧工程。
+> 目标：当前工作区只维护 Go + NSGo + AppKit，旧实现统一从历史分支查阅。
 
-## 1. 最终保留结构
+## 1. 旧实现参考入口
 
-```text
-EcoPaste/
-  AGENTS.md
-  README.md
-  LICENSE
-  .gitattributes
-  .gitignore
-  docs/nsgo-migration/
-  legacy/
-    README.md
-    backend/
-      src/clipboard/
-      src/db/
-      src/settings/
-      src/backup/
-      src/keystroke/
-      src/core/{error.rs,paths.rs,mod.rs}
-      src/commands/clipboard.rs
-      migrations/0001_init.sql
-    frontend/
-      README.md
-      src/
-      public/
-      index.html
-      package.json
-      uno.config.ts
-      vite.config.ts
-      tsconfig.json
-      tsconfig.node.json
-      biome.json
-```
+旧 Tauri/Rust/React 工程统一查阅 [pre-refactor-tauri-v2](https://github.com/EcoPasteHub/EcoPaste/tree/pre-refactor-tauri-v2)。
 
-## 2. 剪贴板核心参考
+2026-11-29 通过 `git ls-remote` 确认该分支存在，指向 `5139d30b0f4c1309356a9b308c05092f1038bc9b`。需要复核本次清理依据时可使用该提交；日常查阅使用上述分支入口。
 
-`legacy/backend/` 只保留与剪贴板行为、数据契约、设置和备份直接相关的代码：
-
-| 模块 | 保留原因 |
+| 历史分支路径 | 参考内容 |
 | --- | --- |
-| `clipboard/` | 监听、读取/写回、类型识别、去重、回环抑制、来源应用、图片/文件存储、清理、敏感内容 |
-| `db/` | SQLite 模型、FTS5 查询、分组、来源应用、文件图标 |
-| `settings/` | 设置模型、默认值、patch/merge、原子持久化 |
-| `backup/` | `.ecopastebak` 明文/加密容器与导入导出规则 |
-| `keystroke/` | macOS 模拟粘贴 |
-| `core/{error,paths}` | 错误类型与数据目录解析 |
-| `commands/clipboard.rs` | 命令层补字段、可用动作、条目操作行为 |
-| `migrations/0001_init.sql` | 已发布 SQLite schema、FTS5 和触发器 |
+| `src-tauri/src/clipboard/` | 监听、读取/写回、去重、回环抑制、来源应用、资源存储与敏感内容 |
+| `src-tauri/src/db/` | SQLite 模型、全文搜索、分组与图标缓存 |
+| `src-tauri/src/settings/` | 设置模型、默认值、patch/merge 与持久化 |
+| `src-tauri/src/backup/` | 旧备份容器与导入导出规则 |
+| `src-tauri/src/keystroke/` | 模拟粘贴 |
+| `src-tauri/migrations/` | 旧数据库定义 |
+| `src/pages/`、`src/components/` | 页面、卡片、快捷键提示与弹窗等 UI 参考 |
+| `src/hooks/`、`src/stores/` | 键盘导航、窗口生命周期与状态划分 |
+| `src/locales/`、`src/styles/`、`src/unocss/` | 文案、颜色、间距与主题参考 |
+| `.github/workflows/` | 旧构建与发布流程参考 |
 
-这部分不参与构建，不要求编译通过；它引用的窗口、菜单、i18n、托盘等模块已移出。
+这些路径不属于当前工作区。旧行为和数据格式仅供参考，2.0.0 的契约以当前 Go 实现与功能清单为准。
 
-## 3. 前端 UI 参考
+## 2. 清理记录
 
-`legacy/frontend/` 恢复旧 React 前端，用于对照布局、组件、交互状态、文案和视觉细节。
+### 2026-11-13：移出旧工程
 
-| 内容 | 用途 |
+- 移除可运行的 Tauri 外壳、Cargo/Tauri 配置、旧构建与发布脚本。
+- 当时在 `legacy/backend/` 保留剪贴板核心、数据库、设置和备份等参考代码，在 `legacy/frontend/` 保留 React UI 参考；均不参与构建。
+- 移除旧 AI 工具目录，统一使用根目录 `AGENTS.md`。
+- 当时记录的临时归档 `/tmp/ecopaste-legacy-20261113-123221` 现已不存在，不再作为参考或恢复入口。
+
+### 2026-11-29：删除本地旧栈参考
+
+按用户决定，整体删除 `legacy/`，需要旧实现时直接查阅 `pre-refactor-tauri-v2` 历史分支。
+
+- Go 代码、测试、Makefile、CI 与 NSGo 打包配置均未发现对该目录的读取或资源依赖。
+- 删除对应的 `.gitignore` 构建产物规则。
+- 更新 README、AGENTS.md 与迁移文档，将旧代码路径解释为历史分支路径。
+- 核心功能和主要 UI 已有新实现；继续保留本地旧栈副本不再是迁移或验收的必要条件。
+
+此决定替代原先“P0/P1 全部通过后才删除本地参考目录”的清理条件。**目录删除不表示功能或发布验收完成**：多屏、正式更新、登录自启、崩溃日志、正式包身份及快捷键徽标视觉等未完成项，继续按 `04-feature-parity-checklist.md` 的原状态跟踪。
+
+## 3. 当前维护范围
+
+| 路径 | 内容 |
 | --- | --- |
-| `src/pages/Clipboard`、`Preview`、`Preference`、`Onboarding`、`Update` | 页面结构与交互流程参考 |
-| `src/components/` | 卡片、列表、快捷键录制、分组图标、弹窗等视觉参考 |
-| `src/hooks/` | 分页缓存、键盘导航、窗口生命周期、主题等行为参考 |
-| `src/stores/` | UI 状态划分参考 |
-| `src/commands/`、`src/constants/`、`src/types/` | 命令、事件与 DTO 契约参考 |
-| `src/locales/`、`src/i18n/` | zh-CN / en-US 文案来源 |
-| `src/styles/`、`src/unocss/` | 颜色、字号、间距、主题 token 参考 |
-| `public/` | 旧版图标、Logo 与插画资源 |
-| `package.json`、`vite.config.ts`、`uno.config.ts`、`tsconfig*.json`、`biome.json` | 依赖、别名、构建与样式配置参考 |
-
-前端参考同样不接入构建：
-
-- 不执行 `pnpm install` / `pnpm dev`。
-- 不把 `legacy/frontend/src` 移回根目录。
-- 不恢复 Tauri 命令、事件和 WebView API；UI 实现改用 NSGo + AppKit。
-- 旧前端只有参考价值，不作为“第二套可运行应用”。
-
-## 4. 已移出的内容
-
-完整旧工程归档于：
-
-```text
-/tmp/ecopaste-legacy-20261113-123221
-```
-
-确认无需回退后可手动删除该归档目录。
-
-### 4.1 AI 工具与协作目录
-
-```text
-.trellis/
-.agents/
-.claude/
-.codex/
-.cursor/
-.gemini/
-.kiro/
-.opencode/
-.vscode/
-```
-
-仓库内不再保留 Trellis 任务、规范、hooks、skills 或其它 AI 工具入口。AI 规则只保留根目录 `AGENTS.md`。
-`.github/` 下的 Trellis agents/skills 与旧 CI workflows 已移除；现在只保留新的 macOS Go/NSGo CI，不恢复旧发布流水线。
-
-### 4.2 旧 Tauri 外壳与平台代码
-
-从旧 `src-tauri/` 中移出的部分包括：
-
-```text
-Cargo.toml / Cargo.lock / build.rs
-tauri.conf.json / capabilities / icons / assets
-lib.rs / main.rs
-window / menu / tray / shortcut / autostart / update
-i18n / drag_out / keyboard / mouse / admin.rs
-commands 的其余文件
-clipboard/db/settings/backup/keystroke 之外的模块
-```
-
-### 4.3 构建、发布与旧文档
-
-```text
-scripts/
-pnpm-lock.yaml
-pnpm-workspace.yaml
-rust-toolchain.toml
-.release-it.ts
-lint-staged.config.ts
-simple-git-hooks.json
-.commitlintrc
-CHANGELOG.md
-CHANGELOG.zh-CN.md
-CONTRIBUTING.md
-CONTRIBUTING.zh-CN.md
-README.zh-CN.md
-```
-
-`README.md` 已重写为当前迁移状态；`LICENSE` 保留。
-
-## 5. 保留的根文件
-
-| 文件 | 原因 |
-| --- | --- |
+| `cmd/ecopaste/` | Go 入口、NSGo 配置与应用图标 |
+| `internal/` | 应用编排、业务模块、AppKit 桥接与测试 |
+| `docs/nsgo-migration/` | 架构、阶段计划、功能清单、风险及验证记录 |
+| `.github/workflows/` | macOS Go/NSGo CI |
 | `AGENTS.md` | 唯一 AI 开发规范 |
-| `README.md` | 当前仓库说明与迁移入口 |
-| `LICENSE` | Apache-2.0 许可 |
-| `.gitignore` | 忽略构建产物与本地文件 |
-| `.gitattributes` | 统一文本换行与二进制标记 |
-| `docs/nsgo-migration/` | 迁移分析、计划、清单、风险和本报告 |
-| `legacy/backend/` | 剪贴板与数据契约参考 |
-| `legacy/frontend/` | UI 与交互参考 |
+| `README.md`、`LICENSE`、`Makefile`、`go.mod`、`go.sum`、`.gitignore`、`.gitattributes` | 项目说明、许可、构建、依赖与仓库配置 |
 
-## 6. 为什么没有保留可运行的旧应用
+不恢复旧 Tauri 构建，不在当前分支维护双栈工程。后续迁移工作继续在 `refactor/nsgo-migration` 分支推进。
 
-- 旧版完整源码、构建配置和发布链路已归档，需要时可以从 `/tmp` 或 git history 恢复。
-- 保留半套 Tauri 工程会制造“仓库里有两套架构”的歧义，也会让 CI、依赖和构建命令重新膨胀。
-- 前端只作为静态参考，不能直接运行；新 UI 必须用 NSGo + AppKit 重写。
-- 后续全部迁移工作只在 `refactor/nsgo-migration` 分支推进，不再为每个 Phase 开分支。
+## 4. 清理验证
 
-## 7. 后续删除 `legacy/` 的条件
-
-- `04-feature-parity-checklist.md` 中 P0/P1 项全部通过。
-- Go/NSGo 实现已覆盖剪贴板采集、写回、去重、回环、搜索、分组、收藏/置顶/备注、备份。
-- AppKit UI 已覆盖前端参考中的页面、状态和交互。
-- 当前版本的数据与备份往返测试通过。
-- 迁移文档不再需要引用对应旧实现。
-
-满足后再整体删除 `legacy/`，不要逐文件零散删除。
-
-## 8. 验证
-
-清理后检查：
-
-- 仓库根目录不存在 `.trellis/`、`.agents/`、`.claude/`、`.codex/`、`.cursor/`、`.gemini/`、`.kiro/`、`.opencode/`。
-- 仓库根目录不存在 `src/`、`public/`、`package.json`、`src-tauri/`。
-- `legacy/backend/` 只包含剪贴板核心参考文件。
-- `legacy/frontend/` 只包含 UI 参考文件，且没有 `node_modules`、`dist`。
-- `AGENTS.md` 是唯一 AI 指令文件，且不再引用 Trellis。
-- `docs/nsgo-migration/` 保留完整迁移计划与路径说明。
+- 确认当前工作区不存在 `legacy/`。
+- 检查代码、测试、构建配置及文档，不再依赖已删除的本地旧栈路径。
+- 确认历史分支可查阅，文档不再要求访问临时归档。
+- `make verify check build-dev` 通过：Go 格式检查、`go vet ./...`、`go test ./...`、`nsgo check cmd/ecopaste` 与独立开发身份构建全部成功。本机 NSGo CLI 输出版本为 v0.3.4，Go module 依赖仍为 v0.4.0，本次未调整工具链或依赖。
+- `git diff --check` 通过；删除的 198 个文件全部位于 `legacy/`，没有修改 Go 源码，P0/P1/P2 功能验收状态保持不变。
+- 本次只清理参考源码及文档，不替代功能清单中尚未完成的真机与发布验收。

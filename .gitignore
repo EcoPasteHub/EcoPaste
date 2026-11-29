@@ -11,9 +11,3 @@ coverage.out
 # Local editor settings
 .idea/
 .vscode/
-
-# Legacy reference build artifacts
-legacy/frontend/node_modules/
-legacy/frontend/dist/
-legacy/frontend/.vite/
-legacy/backend/target/
