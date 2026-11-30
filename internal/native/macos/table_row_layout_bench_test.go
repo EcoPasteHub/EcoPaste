@@ -1,0 +1,56 @@
+//go:build darwin
+
+package macos
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/ebitengine/purego/objc"
+)
+
+var benchmarkHistoryRowHeight float64
+
+func BenchmarkHistoryRowHeight(b *testing.B) {
+	display := PanelDisplay{TextMaxLines: 3, ImageMaxHeight: 64, ShowOriginal: true}
+	for _, test := range []struct {
+		name string
+		row  HistoryRow
+	}{
+		{"text", HistoryRow{Title: "clipboard headline", Preview: strings.Repeat("正文 content ", 24)}},
+		{"hover_note", HistoryRow{Title: "clipboard headline", Preview: strings.Repeat("正文 content ", 24), Note: "备注内容"}},
+	} {
+		b.Run(test.name, func(b *testing.B) {
+			b.ReportAllocs()
+			onMain(func() {
+				for b.Loop() {
+					pool := objc.ID(class("NSAutoreleasePool")).Send(sel("new"))
+					benchmarkHistoryRowHeight = historyRowHeight(test.row, display, 420)
+					pool.Send(sel("drain"))
+				}
+			})
+		})
+	}
+}
+
+func BenchmarkLayoutHistoryRowText(b *testing.B) {
+	b.ReportAllocs()
+	onMain(func() {
+		pool := objc.ID(class("NSAutoreleasePool")).Send(sel("new"))
+		defer pool.Send(sel("drain"))
+		if err := registerHistoryRowViews(); err != nil {
+			b.Error(err)
+			return
+		}
+		cell := newHistoryRow()
+		storeRowLayout(cell, &rowLayout{
+			titleText: "clipboard headline", previewText: strings.Repeat("正文 content ", 24),
+			hasPreview: true, titleMax: 1, previewMax: 2,
+		})
+		for b.Loop() {
+			iteration := objc.ID(class("NSAutoreleasePool")).Send(sel("new"))
+			layoutHistoryRow(cell, CGSize{Width: 420, Height: 100})
+			iteration.Send(sel("drain"))
+		}
+	})
+}
