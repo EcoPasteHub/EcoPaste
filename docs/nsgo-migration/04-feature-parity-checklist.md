@@ -38,7 +38,7 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | D-01 | P0 | SQLite 主库 | `db/init.rs`、`db/path.rs` | `modernc.org/sqlite`；空库初始化，时间统一写为定长 UTC | 已通过 | `go test ./internal/database` 覆盖新库创建与仓储操作 |
 | D-02 | P0 | Schema 版本 | 历史 SQLx 仅供参考 | SQLite `user_version=1`；拒绝未标记的现存 schema | 已通过 | `TestImportRejectsUnsupportedBackupBeforeChangingLocalData` 验证旧快照拒绝 |
-| D-03 | P0 | 全文搜索 | FTS5 trigram | 同 FTS 表与触发器 | 已通过 | `TestSearchUsesFTSAndLikeFallback` |
+| D-03 | P0 | 全文搜索 | FTS5 trigram | FTS 表与触发器；仅索引值变化时重建该行 | 已通过 | `TestSearchUsesFTSAndLikeFallback`、`TestMetadataUpdatesDoNotRewriteSearchIndex`、`TestSearchIndexTracksIndexedValuesAndRowID`；覆盖 FTS 完整性 |
 | D-04 | P0 | 短词搜索 | `LIKE` 兜底 | 1–2 字符走 `LIKE` | 已通过 | 中文单字、英文双字测试 |
 | D-05 | P0 | 历史筛选 | `db/items.rs` | kind/group/favorite/pinned/keyword | 已通过 | 仓储层 `Query` 已覆盖；原生分类/自定义分组筛选真机通过 |
 | D-06 | P0 | 排序 | `settings.clipboard.content.sort` | 置顶优先，再按时间/使用次数 | 已通过 | `TestPagePaginationAndPinnedFirst` |
@@ -302,6 +302,8 @@
 同日来源应用列表续查：D-25 对已有图标的应用跳过无用 bundle 路径查询；`TestAppRegistrySkipsRequiredPathsForResolvedIcons`、`TestAppRegistryKeepsRequiredPathFallbacks` 验证查询次数、缺图标回退、排序与数据库内容。Go 检查、构建、应用包 race 和静态分析通过，来源应用规则与显示语义不变。
 
 同日列表选择刷新续查：U-01 / U-07 只为选中状态变化的可见 cell 重建文字与搜索高亮；查询/内容/备注刷新及 cell 复用仍无条件填充，深浅色外观回调独立刷新高亮。`TestHistorySelectionOnlyUpdatesChangedCells`、`TestHistoryRowRefillRefreshesUnchangedSelection`、`TestHistoryRowAppearanceRefreshesHighlight` 验证原生选择事件、未变行不重建、复用和局部外观往返。全项目 Go/race、静态分析、NSGo 检查与独立开发包构建通过；未将原生自动化用例计为物理键鼠或完整主题流程的人工验收，功能状态不变。
+
+同日全文索引续查：D-03 / C-11 的重复采集和元数据更新不再重建未变的全文索引。`TestOpenUpdatesSearchTriggerWithoutChangingData`、`TestOpenSnapshotDoesNotUpdateSearchTrigger`、`TestSearchTriggerReplacementRollsBackOnError` 验证当前格式主库的触发器维护、数据不变、重开幂等、备份只读及失败回滚；全项目 Go/race 与构建通过。数据库版本、搜索语义及功能状态不变，基准与验证边界见性能排查文档。
 
 ## 12. 验收记录规则
 

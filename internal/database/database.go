@@ -4,10 +4,12 @@ import (
 	"context"
 	"database/sql"
 	_ "embed"
+	"errors"
 	"fmt"
 	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -15,6 +17,9 @@ import (
 
 //go:embed schema.sql
 var schema string
+
+//go:embed search_update.sql
+var searchUpdateTrigger string
 
 // DB owns the SQLite connection. One connection serializes writes, which
 // keeps the watcher, cleanup and UI on a single writer without lock
@@ -119,27 +124,52 @@ func (d *DB) ensureSchema(ctx context.Context) error {
 	if err := tx.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
 		return fmt.Errorf("read database schema version: %w", err)
 	}
-	if version == schemaVersion {
-		return nil
-	}
-	if version != 0 {
+	if version != 0 && version != schemaVersion {
 		return fmt.Errorf("unsupported database schema version: %d", version)
 	}
-	var hasSchema bool
-	if err := tx.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM sqlite_schema)").Scan(&hasSchema); err != nil {
-		return fmt.Errorf("inspect database schema: %w", err)
+	if version == 0 {
+		var hasSchema bool
+		if err := tx.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM sqlite_schema)").Scan(&hasSchema); err != nil {
+			return fmt.Errorf("inspect database schema: %w", err)
+		}
+		if hasSchema {
+			return fmt.Errorf("database schema has no version")
+		}
+		if _, err := tx.ExecContext(ctx, schema); err != nil {
+			return fmt.Errorf("create database schema: %w", err)
+		}
+		if _, err := tx.ExecContext(ctx, fmt.Sprintf("PRAGMA user_version = %d", schemaVersion)); err != nil {
+			return fmt.Errorf("set database schema version: %w", err)
+		}
 	}
-	if hasSchema {
-		return fmt.Errorf("database schema has no version")
-	}
-	if _, err := tx.ExecContext(ctx, schema); err != nil {
-		return fmt.Errorf("create database schema: %w", err)
-	}
-	if _, err := tx.ExecContext(ctx, fmt.Sprintf("PRAGMA user_version = %d", schemaVersion)); err != nil {
-		return fmt.Errorf("set database schema version: %w", err)
+	if err := ensureSearchUpdateTrigger(ctx, tx); err != nil {
+		return err
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("commit database schema: %w", err)
+	}
+	return nil
+}
+
+func ensureSearchUpdateTrigger(ctx context.Context, tx *sql.Tx) error {
+	var current string
+	err := tx.QueryRowContext(ctx,
+		"SELECT sql FROM sqlite_schema WHERE type = 'trigger' AND name = 'clipboard_items_au'").Scan(&current)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return fmt.Errorf("read clipboard search trigger: %w", err)
+	}
+	// SQLite stores CREATE statements without the final semicolon. Keep the
+	// shared definition current without rewriting it on every application start.
+	if err == nil {
+		if current == strings.TrimSuffix(strings.TrimSpace(searchUpdateTrigger), ";") {
+			return nil
+		}
+		if _, err := tx.ExecContext(ctx, "DROP TRIGGER clipboard_items_au"); err != nil {
+			return fmt.Errorf("replace clipboard search trigger: %w", err)
+		}
+	}
+	if _, err := tx.ExecContext(ctx, searchUpdateTrigger); err != nil {
+		return fmt.Errorf("create clipboard search trigger: %w", err)
 	}
 	return nil
 }

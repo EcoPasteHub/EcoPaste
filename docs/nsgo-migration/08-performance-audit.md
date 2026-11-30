@@ -300,3 +300,25 @@ go test ./internal/storage -run '^TestDownscalePNG' -bench '^BenchmarkDownscaleP
 试验后未保留的改动包括：日志正则前置匹配会让含敏感信息的输入重复扫描，通用索引替换又会增加密集匹配时的分配；备份合并元数据语句预编译在本机夹具上更慢；图片摘要改用一次性哈希仅减少很小分配且无稳定耗时收益；资源流式导出会改变 ZIP 条目顺序。没有把这些局部或不确定收益带入生产实现。
 
 前三个模块的 macOS 15 CI 均已通过：历史行测量 `46348059186` / `46348066134`，图标存储 `46348744765` / `46348750338`，来源应用列表 `46349410356` / `46349415256`；均执行格式、vet、Go 测试、NSGo 检查和开发包构建。
+
+### 全文索引的元数据更新
+
+`clipboard_items_au` 原先在每次 UPDATE 后删除并重建该行的 FTS5 trigram 索引，重复复制、收藏、置顶、分组和保存相同备注也会重新分词完整搜索文本。现在仅当 `rowid`、`search_text` 或 `note` 实际变化时同步索引，保留 NULL 与空字符串的区别，以及 `rowid` / `oid` / `_rowid_` 更新的原有行为。
+
+UPDATE 触发器的唯一来源为 `internal/database/search_update.sql`。打开当前 `user_version=1` 数据库时，在初始化事务内核对该触发器定义，仅在缺失或不同时替换；失败整体回滚，连续重开不会再次改写 schema。表、历史内容、索引数据和数据库版本不变，不加入其他版本的数据迁移。`OpenSnapshot` 继续只读，不修改备份中的触发器。
+
+Apple M1 Pro，真实文件数据库、256KiB 搜索文本，`BenchmarkMetadataUpdateLargeText`，300ms × 3：
+
+| 操作 | 修改前 | 修改后 |
+| --- | --- | --- |
+| 重复采集 `Upsert` | 13.34–13.56ms | 0.839–1.123ms |
+| 收藏切换 | 13.12–13.20ms | 0.769–0.945ms |
+| 保存相同备注 | 13.20–13.27ms | 102.5–103.0µs |
+
+Go 分配保持不变，收益来自跳过 SQLite 分词及 FTS 影子表写入，不推算整应用 CPU 或能耗。复现命令：
+
+```sh
+go test ./internal/database -run '^$' -bench '^BenchmarkMetadataUpdateLargeText$' -benchmem -benchtime=300ms -count=3
+```
+
+`search_update_test.go` 以 SQLite `total_changes()` 确认元数据和同值更新只写历史行，覆盖备注/搜索文本更新与清空、行号别名、FTS 与外部内容的完整性检查、已有同格式数据库重开、幂等、只读快照及替换失败回滚。通过 `CGO_ENABLED=0 make verify`、`CGO_ENABLED=0 go build ./...`、全项目 race 与 diff 检查。仅使用临时数据库，没有操作真实用户数据；本模块未做物理复制/粘贴或长期 Instruments 测量。
