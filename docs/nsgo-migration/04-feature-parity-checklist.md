@@ -301,6 +301,8 @@
 
 同日来源应用列表续查：D-25 对已有图标的应用跳过无用 bundle 路径查询；`TestAppRegistrySkipsRequiredPathsForResolvedIcons`、`TestAppRegistryKeepsRequiredPathFallbacks` 验证查询次数、缺图标回退、排序与数据库内容。Go 检查、构建、应用包 race 和静态分析通过，来源应用规则与显示语义不变。
 
+同日列表选择刷新续查：U-01 / U-07 只为选中状态变化的可见 cell 重建文字与搜索高亮；查询/内容/备注刷新及 cell 复用仍无条件填充，深浅色外观回调独立刷新高亮。`TestHistorySelectionOnlyUpdatesChangedCells`、`TestHistoryRowRefillRefreshesUnchangedSelection`、`TestHistoryRowAppearanceRefreshesHighlight` 验证原生选择事件、未变行不重建、复用和局部外观往返。全项目 Go/race、静态分析、NSGo 检查与独立开发包构建通过；未将原生自动化用例计为物理键鼠或完整主题流程的人工验收，功能状态不变。
+
 ## 12. 验收记录规则
 
 - 每完成一项，把状态改为 `已通过`，并在验证列补充实际命令、截图路径或手动步骤编号。

@@ -104,6 +104,9 @@ func historyTargetSelectionDidChange(_ objc.ID, _ objc.SEL, note objc.ID) {
 		cell := table.Send(sel("viewAtColumn:row:makeIfNecessary:"), int64(0), int64(index), false)
 		if cell != 0 {
 			selected := int64(index) == row
+			if historyRowSelected(cell) == selected {
+				continue
+			}
 			applyHistoryRowText(cell, selected)
 			setHistoryRowSelected(cell, selected)
 		}

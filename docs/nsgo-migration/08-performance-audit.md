@@ -284,3 +284,19 @@ go test ./internal/storage -run '^TestDownscalePNG' -bench '^BenchmarkDownscaleP
 计数桩回归中，已有图标的历史/运行中应用及重复 ID 从 4 次路径查询降为 0 次；新增且成功获取图标的重复 ID 从 2 次降为 1 次。缺失图标、无法解析路径的重复 ID 仍走原有回退，应用名称、大小写无关排序、去重和数据库内容保持不变。本项只断言取消了无效原生调用，不将调用次数换算为界面耗时。
 
 通过 `TestAppRegistry*`、`CGO_ENABLED=0 make verify`、`CGO_ENABLED=0 go build ./...`、应用包 race、`staticcheck ./...` 和 diff 检查。没有更改设置界面结构或应用处理规则，未操作真实应用配置。
+
+### 历史列表选择刷新
+
+选择回调原先为每个可见 cell 重建文字和搜索高亮，即使其选中状态没有变化。现在只刷新状态变化的 cell，仍遍历同一可见范围并保留原有 `select` 事件与预览处理；内容、查询、备注/原文和 cell 复用仍由 `fillHistoryRow` 无条件刷新，不增加内容缓存。外观变化回调显式按当前选中状态重建文字与高亮，避免固定 sRGB 高亮颜色依赖后续选择回调才能更新。
+
+新增 `TestHistorySelectionOnlyUpdatesChangedCells`，在真实原生表格中切换选择并重复发送通知，验证未变行的 attributed-string 标记保留、旧/新选中行颜色与高亮正确、选中 ID 和事件序列不变。`TestHistoryRowRefillRefreshesUnchangedSelection` 覆盖 query reload、内容更新、备注/原文切换及 cell 复用；`TestHistoryRowAppearanceRefreshesHighlight` 在 cell 局部 Aqua / DarkAqua 往返并调用外观回调，验证选中和未选中状态的高亮前景/背景，不修改应用全局主题。基线标记和深色高亮断言均能暴露原有问题；修改后三项定向回归连续 5 轮通过。不将消除的富文本重建次数推算为整应用速度或能耗收益。
+
+通过 `CGO_ENABLED=0 make verify`、`CGO_ENABLED=0 go build ./...`、`go test -race -count=1 ./...`、staticcheck v0.8.2、NSGo v0.4.0 `check` / `test` / 独立开发身份构建、`go mod tidy -diff`、`go mod verify` 和 diff 检查。`nsgo test` 仍为 0 个独立用例。原生测试实际操作了 AppKit 控件，但未替代物理键鼠、跨应用粘贴、多屏、完整主题切换流程或长期 Instruments 验收。
+
+### 本轮其余排查与保留项
+
+并行复核数据库/存储/备份、应用编排/剪贴板/设置/日志/更新/菜单/快捷键以及原生 UI 的重复计算、定时任务 owner、退出路径和模块边界。依赖清单与 tidy 输出一致，静态分析未发现需要清理的未使用代码；未发现超过 600 行且不属于纯数据等例外的生产 Go 文件。本轮不为形式拆分已清晰的模块，也不调整采样、清理和交互过渡的既有时序。
+
+试验后未保留的改动包括：日志正则前置匹配会让含敏感信息的输入重复扫描，通用索引替换又会增加密集匹配时的分配；备份合并元数据语句预编译在本机夹具上更慢；图片摘要改用一次性哈希仅减少很小分配且无稳定耗时收益；资源流式导出会改变 ZIP 条目顺序。没有把这些局部或不确定收益带入生产实现。
+
+前三个模块的 macOS 15 CI 均已通过：历史行测量 `46348059186` / `46348066134`，图标存储 `46348744765` / `46348750338`，来源应用列表 `46349410356` / `46349415256`；均执行格式、vet、Go 测试、NSGo 检查和开发包构建。

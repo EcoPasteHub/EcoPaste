@@ -95,6 +95,7 @@ func registerHistoryRowViewsClass() error {
 			}},
 			{Cmd: sel("viewDidChangeEffectiveAppearance"), Fn: func(self objc.ID, _ objc.SEL) {
 				sendSuper[objc.ID](self, historyRowClass, sel("viewDidChangeEffectiveAppearance"))
+				applyHistoryRowText(self, historyRowSelected(self))
 				self.Send(sel("setNeedsDisplay:"), true)
 			}},
 			{Cmd: sel("drawRect:"), Fn: drawHistoryRowCard},
