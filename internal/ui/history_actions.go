@@ -14,17 +14,18 @@ import (
 // loading and preview signals the panel shows, plus the reload and hide
 // behavior the action results feed back into.
 type itemActions struct {
-	cx         *core.Scope
-	model      HistoryModel
-	ref        *core.Ref
-	errorText  *core.Signal[string]
-	loading    *core.Signal[bool]
-	preview    *core.Signal[macos.PreviewContent]
-	previewSeq atomic.Int64
-	pinned     *bool
-	hide       func()
-	reload     func()
-	schedule   func(time.Duration, func())
+	cx            *core.Scope
+	model         HistoryModel
+	ref           *core.Ref
+	errorText     *core.Signal[string]
+	loading       *core.Signal[bool]
+	preview       *core.Signal[macos.PreviewContent]
+	previewSeq    atomic.Int64
+	previewCancel context.CancelFunc
+	pinned        *bool
+	hide          func()
+	reload        func()
+	schedule      func(time.Duration, func())
 }
 
 func (a *itemActions) copy(id string, forcePlain bool) {
@@ -140,16 +141,19 @@ func (a *itemActions) showPreview(id string) {
 	if id == "" || a.model == nil {
 		return
 	}
-	// Serialize preview requests so rapid keyboard navigation lands on the
-	// last selected row instead of a slower earlier response.
-	seq := a.previewSeq.Add(1)
-	ctx := a.cx.Context()
+	// Keep the sequence guard for models that return after cancellation.
+	a.cancelPreviewRequest()
+	seq := a.previewSeq.Load()
+	ctx, cancel := context.WithCancel(a.cx.Context())
+	a.previewCancel = cancel
 	go func() {
+		defer cancel()
 		content, err := a.model.Preview(ctx, id)
 		a.cx.Post(func() {
 			if a.previewSeq.Load() != seq {
 				return
 			}
+			a.previewCancel = nil
 			if err != nil {
 				a.reportError(err)
 				return
@@ -174,8 +178,16 @@ func (a *itemActions) showPreview(id string) {
 // clearPreview closes the preview and invalidates any in-flight preview
 // request so a late response cannot reopen a dismissed popover.
 func (a *itemActions) clearPreview() {
-	a.previewSeq.Add(1)
+	a.cancelPreviewRequest()
 	a.preview.Set(macos.PreviewContent{})
+}
+
+func (a *itemActions) cancelPreviewRequest() {
+	a.previewSeq.Add(1)
+	if a.previewCancel != nil {
+		a.previewCancel()
+		a.previewCancel = nil
+	}
 }
 
 // reportError shows a failure and asks for the accessibility alert the

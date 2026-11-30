@@ -88,6 +88,7 @@ func newHistoryPanel(cx *core.Scope, model HistoryModel, hide func()) *historyPa
 	}
 	cx.Cleanup(p.cancelPendingSearch)
 	cx.Cleanup(p.cancelLoad)
+	cx.Cleanup(p.actions.cancelPreviewRequest)
 	return p
 }
 
@@ -384,6 +385,7 @@ func (p *historyPanel) setVisible(visible bool) {
 	if !visible {
 		p.cancelPendingSearch()
 		p.cancelLoad()
+		p.actions.clearPreview()
 		p.loading.Set(false)
 		p.ref.Command("cancelInteractions", nil)
 		return
