@@ -60,9 +60,10 @@ func (s *Service) CaptureDetailed(ctx context.Context, payload Payload, source S
 
 func (s *Service) buildItem(payload Payload, source SourceApp, cfg settings.Clipboard) (*database.Item, error) {
 	capture := cfg.Capture
+	collectSecrets := cfg.Sensitive.CollectSecrets
 	plain := strings.TrimSpace(payload.Text)
-	sensitive := ContainsSecret(plain)
-	if sensitive && !cfg.Sensitive.CollectSecrets {
+	// Block the whole snapshot before writing images or choosing a representation.
+	if !collectSecrets && ContainsSecret(plain) {
 		return nil, nil
 	}
 	for _, kind := range settings.NormalizeCaptureOrder(capture.Order) {
@@ -83,17 +84,17 @@ func (s *Service) buildItem(payload Payload, source SourceApp, cfg settings.Clip
 			if plain == "" || strings.TrimSpace(payload.HTML) == "" {
 				continue
 			}
-			return s.textItem(payload.HTML, plain, database.SubHTML, capture.MaxTextMB, source, sensitive), nil
+			return s.textItem(payload.HTML, plain, database.SubHTML, capture.MaxTextMB, source, collectSecrets), nil
 		case settings.CaptureRTF:
 			if plain == "" || strings.TrimSpace(payload.RTF) == "" {
 				continue
 			}
-			return s.textItem(payload.RTF, plain, database.SubRTF, capture.MaxTextMB, source, sensitive), nil
+			return s.textItem(payload.RTF, plain, database.SubRTF, capture.MaxTextMB, source, collectSecrets), nil
 		case settings.CaptureText:
 			if plain == "" {
 				continue
 			}
-			return s.textItem(plain, plain, "", capture.MaxTextMB, source, sensitive), nil
+			return s.textItem(plain, plain, "", capture.MaxTextMB, source, collectSecrets), nil
 		}
 	}
 	return nil, nil
@@ -130,7 +131,7 @@ func (s *Service) imageItem(payload Payload, capture settings.Capture) (*databas
 	}, nil
 }
 
-func (s *Service) textItem(content, plain string, sub database.SubKind, maxMB uint32, source SourceApp, sensitive bool) *database.Item {
+func (s *Service) textItem(content, plain string, sub database.SubKind, maxMB uint32, source SourceApp, collectSecrets bool) *database.Item {
 	if exceeds(len(content), maxMB) {
 		return nil
 	}
@@ -144,7 +145,7 @@ func (s *Service) textItem(content, plain string, sub database.SubKind, maxMB ui
 		SearchText:  &search,
 		Summary:     summary,
 		Size:        &size,
-		IsSensitive: sensitive,
+		IsSensitive: collectSecrets && ContainsSecret(plain),
 	}
 	if sub != "" {
 		item.SubKind = &sub
