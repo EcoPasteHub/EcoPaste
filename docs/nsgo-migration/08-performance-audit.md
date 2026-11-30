@@ -418,3 +418,24 @@ go test ./internal/clipboard -run '^$' -fuzz '^FuzzContainsSecret$' -fuzztime=30
 `TestContainsSecretMatchesPatterns` 对照原正则循环，覆盖普通/中文/代码/标记密集长文本、11 类合成凭据独立及位于长文本首尾、大小写变体、Unicode 折叠、全角标点和损坏 UTF-8。`FuzzContainsSecret` 同时比较任意输入与随机位置插入合成凭据后的结果；30 秒运行 98496 次、发现 132 个新增覆盖输入，无差异。所有数据均为测试生成，失败消息不打印完整输入。
 
 通过 `CGO_ENABLED=0 make verify`、`CGO_ENABLED=0 go build ./...`、全项目 race、staticcheck v0.8.2、`go mod tidy -diff`、`go mod verify` 和 diff 检查。NSGo v0.4.0 `check` / `test` / 独立开发身份构建通过，`nsgo test` 为 0 个独立用例。没有改变剪贴板采集时序或操作正式用户数据。
+
+### 导航栏标签与布局测量
+
+导航胶囊每次重绘原先翻译全部五个标签，再选出当前标签；现在只翻译当前标签。布局原先先测量五个标签判断间距，再测量同样的标签设置 frame；现在每个标签只测量一次，复用宽度决定间距及布局。删除四个不再需要的宽度/适配辅助函数，不增加跨布局缓存或改变共享 Transition。
+
+Apple M1 Pro，`BenchmarkPanelNavLayout` / `BenchmarkPanelNavDraw`，300ms × 3：
+
+| 场景 | 修改前 Go 分配 | 修改后 Go 分配 |
+| --- | --- | --- |
+| 中文布局 | 约 20630B，932 次 | 约 12064B，531 次 |
+| 英文布局 | 约 20487B，927 次 | 约 11913B，526 次 |
+| 中文 Hover 绘制 | 约 9614B，408 次 | 约 8702B，399 次 |
+| 英文 Hover 绘制 | 约 9454B，403 次 | 约 8670B，398 次 |
+
+耗时受并行负载影响较大，只记录稳定的分配下降，不换算为整应用 CPU 或能耗。
+
+```sh
+go test ./internal/native/macos -run '^$' -bench '^BenchmarkPanelNav(Layout|Draw)$' -benchmem -benchtime=300ms -count=3
+```
+
+`TestPanelNavLayoutMatchesReference` 在中→英→中切换下对照原布局公式，覆盖 320/420/600pt、收紧阈值及其两侧，另显式确认 420pt 下中英文的间距和新增按钮不被遮挡，并核对原生无障碍标签。`TestPanelNavDrawingMatchesReference` 用真实 NSImage 对照原绘制的 TIFF 字节，覆盖五个标签的 idle / hover / selected，共 45 组。定向 Go 与 race 各 3 轮、`CGO_ENABLED=0 make verify`、全项目 race、Go 构建、staticcheck、NSGo v0.4.0 `check` / `test` / 独立开发身份构建与 diff 检查通过；`nsgo test` 为 0 个独立用例。未重跑物理键鼠、多屏及完整主题切换的人工验收。

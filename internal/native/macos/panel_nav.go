@@ -37,6 +37,11 @@ const (
 // navigation bar shows them.
 var panelNavFilters = []string{"", "text", "image", "files", "favorite"}
 
+var panelNavLabelKeys = [...]i18n.Key{
+	i18n.PanelAll, i18n.PanelTextCategory, i18n.PanelImageCategory,
+	i18n.PanelFilesCategory, i18n.PanelFavorites,
+}
+
 // panelNavDots are the capsule dot colors of each category.
 var panelNavDots = []string{
 	"tertiaryLabelColor", "systemBlueColor", "systemOrangeColor",
@@ -283,12 +288,21 @@ func (n *panelNav) layout() {
 	setFrame(n.effect, 0, 0, n.width, panelNavHeight)
 	setFrame(n.tint, 0, 0, n.width, panelNavHeight)
 	labels := panelNavLabels()
-	pad, gap := panelNavCapsulePadding(labels, n.width)
+	var widths [len(panelNavLabelKeys)]float64
+	pad, gap := panelNavCapsulePad, panelNavCapsuleGap
+	used := panelNavPadding + panelNavPaddingEnd + panelNavActionSize
+	for index, label := range labels {
+		widths[index] = pad*2 + panelNavDotSize + panelNavDotLabelGap + textWidth(label, panelNavTitleSize) + 1
+		used += widths[index] + gap
+	}
+	if used > n.width {
+		pad, gap = 6, 2
+	}
 	n.pad = pad
 	x := panelNavPadding
 	y := (panelNavHeight - panelNavCapsuleH) / 2
 	for index, capsule := range n.capsules {
-		capsuleWidth := panelNavCapsuleWidthWith(labels[index], pad)
+		capsuleWidth := widths[index] + 2*(pad-panelNavCapsulePad)
 		setFrame(capsule, x, y, capsuleWidth, panelNavCapsuleH)
 		x += capsuleWidth + gap
 	}
@@ -297,36 +311,11 @@ func (n *panelNav) layout() {
 }
 
 func panelNavLabels() []string {
-	return []string{
-		i18n.T(i18n.PanelAll), i18n.T(i18n.PanelTextCategory), i18n.T(i18n.PanelImageCategory),
-		i18n.T(i18n.PanelFilesCategory), i18n.T(i18n.PanelFavorites),
+	labels := make([]string, len(panelNavLabelKeys))
+	for index, key := range panelNavLabelKeys {
+		labels[index] = i18n.T(key)
 	}
-}
-
-func panelNavCapsuleWidth(label string) float64 {
-	return panelNavCapsuleWidthWith(label, panelNavCapsulePad)
-}
-
-func panelNavCapsuleWidthWith(label string, pad float64) float64 {
-	return pad*2 + panelNavDotSize + panelNavDotLabelGap + textWidth(label, panelNavTitleSize) + 1
-}
-
-// panelNavCapsulePadding tightens the capsules when a longer locale
-// would push the new-item button out of the bar.
-func panelNavCapsulePadding(labels []string, width float64) (pad, gap float64) {
-	pad, gap = panelNavCapsulePad, panelNavCapsuleGap
-	if panelNavCapsulesFit(labels, pad, gap, width) {
-		return pad, gap
-	}
-	return 6, 2
-}
-
-func panelNavCapsulesFit(labels []string, pad, gap, width float64) bool {
-	used := panelNavPadding + panelNavPaddingEnd + panelNavActionSize
-	for _, label := range labels {
-		used += panelNavCapsuleWidthWith(label, pad) + gap
-	}
-	return used <= width
+	return labels
 }
 
 // applyFilter selects the capsule that matches a panel filter value.
@@ -397,7 +386,6 @@ func drawNavCapsule(self objc.ID, _ objc.SEL, _ CGRect) {
 	}
 	index := int(objc.Send[int64](self, sel("tag")))
 	capsuleRect := bounds(self)
-	labels := panelNavLabels()
 	selected := index < len(panelNavFilters) && panelNavFilters[index] == nav.selected
 	hover := 0.0
 	if state := navCapsuleHovers[self]; state != nil {
@@ -421,8 +409,8 @@ func drawNavCapsule(self objc.ID, _ objc.SEL, _ CGRect) {
 	}
 
 	label := ""
-	if index < len(labels) {
-		label = labels[index]
+	if index < len(panelNavLabelKeys) {
+		label = i18n.T(panelNavLabelKeys[index])
 	}
 	textColor := objc.ID(classNSColor).Send(sel("secondaryLabelColor"))
 	if selected {

@@ -57,25 +57,3 @@ func TestPanelHeaderCentersSearchOnIconAxis(t *testing.T) {
 		t.Fatalf("search text axis = %.1f, icon axis = %.1f", textAxis, iconAxis)
 	}
 }
-
-func TestPanelNavCapsulesFitPanelWidth(t *testing.T) {
-	const width = 420.0
-	used := panelNavPadding + panelNavPaddingEnd + panelNavActionSize
-	for _, label := range panelNavLabels() {
-		used += panelNavCapsuleWidth(label) + panelNavCapsuleGap
-	}
-	if used > width {
-		t.Fatalf("navigation capsules use %.1f points, panel is %.1f wide", used, width)
-	}
-}
-
-func TestPanelNavTightensForLongerLocale(t *testing.T) {
-	const width = 420.0
-	english := []string{"All", "Text", "Images", "Files", "Favorites"}
-	if panelNavCapsulesFit(english, panelNavCapsulePad, panelNavCapsuleGap, width) {
-		t.Fatal("English labels should not fit at the default capsule padding")
-	}
-	if !panelNavCapsulesFit(english, 6, 2, width) {
-		t.Fatal("English labels should fit once the capsules tighten")
-	}
-}
