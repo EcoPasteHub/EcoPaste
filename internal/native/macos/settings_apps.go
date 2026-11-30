@@ -110,12 +110,12 @@ func settingsAppChangedRows(current, next []SettingsApp) []int {
 // change only updates that row's popup; an app-list change rebuilds the rows
 // and reflows the page height.
 func (v *SettingsView) applyApps(values SettingsValues) {
+	if v.appsHost != 0 && settingsAppsEqual(v.apps, values.Apps) {
+		return
+	}
 	apps := append([]SettingsApp(nil), values.Apps...)
 	if v.appsHost == 0 {
 		v.apps = apps
-		return
-	}
-	if settingsAppsEqual(v.apps, apps) {
 		return
 	}
 	previous := v.apps

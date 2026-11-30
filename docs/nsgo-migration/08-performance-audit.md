@@ -515,3 +515,16 @@ CGO_ENABLED=0 go test ./internal/clipboard -run '^$' -bench '^BenchmarkDecodeFil
 ```
 
 新增显式边界用例及 162 组与旧实现的对照，覆盖 nil 结果、空段、首尾分隔符、重复路径、Unicode、回车、空白与非法 UTF-8。全项目格式、vet、Go 测试、race、构建、staticcheck 与 diff 检查通过。这里只确认解码分配减少，不代表文件系统或整应用耗时；未重跑物理复制、Finder 拖放与跨应用粘贴，功能状态不变。
+
+### 设置来源应用列表的相同值更新
+
+`SettingsView.applyApps` 在判断来源应用是否相同时，原先已复制整份切片，导致无关设置更新也分配全部应用记录。现在有原生容器时先比较，只在数据变化后复制；尚未创建容器的路径仍保持原来的快照复制。更改模式与重建列表仍持有独立切片，原生回调不会修改传入数据。
+
+真实 AppKit 容器的 `BenchmarkSettingsAppsUnchanged`，Apple M1 Pro，300ms × 3：1 / 128 / 512 条应用的每次更新原先分别分配 64 / 9472 / 32768B、均为 1 次，修改后均为 0B、0 次。这里只统计 `applyApps` 的相同值路径，不包含整个设置窗口的渲染或应用枚举，也未统计 Objective-C 分配。
+
+```sh
+CGO_ENABLED=0 go test ./internal/native/macos -run '^TestSettingsSourceApp' -count=3
+CGO_ENABLED=0 go test ./internal/native/macos -run '^$' -bench '^BenchmarkSettingsAppsUnchanged$' -benchmem -benchtime=300ms -count=3
+```
+
+原生回归覆盖无关设置更新时行与下拉控件身份不变、无容器与有容器的输入隔离、原生模式回调、单行模式更新，以及应用增删/重排后的控件重建和映射清理。全项目 Go/race、格式、vet、staticcheck、NSGo v0.4.0 check/test 和独立开发包构建通过；`nsgo test` 未发现独立用例。没有修改布局、绘制与事件规则；未重跑物理键鼠、主题或多屏人工验收。
