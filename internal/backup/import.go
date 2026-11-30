@@ -287,6 +287,7 @@ func parseManifest(data []byte) (backupManifest, error) {
 }
 
 func extractPayload(ctx context.Context, reader *zip.Reader, root string) error {
+	buffer := make([]byte, 32*1024)
 	for _, entry := range reader.File {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -307,7 +308,7 @@ func extractPayload(ctx context.Context, reader *zip.Reader, root string) error 
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			return fmt.Errorf(i18n.T(i18n.BackupCreateImportDir), err)
 		}
-		if err := extractEntry(ctx, entry, path); err != nil {
+		if err := extractEntry(ctx, entry, path, buffer); err != nil {
 			return err
 		}
 	}
@@ -339,6 +340,7 @@ func mergeResources(ctx context.Context, src, dst string) (int, error) {
 		return 0, fmt.Errorf(i18n.T(i18n.BackupCreateResources), err)
 	}
 	copied := 0
+	var buffer []byte
 	err := filepath.WalkDir(src, func(path string, entry os.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -368,7 +370,10 @@ func mergeResources(ctx context.Context, src, dst string) (int, error) {
 		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 			return err
 		}
-		if err := copyMissingFile(ctx, path, target); err != nil {
+		if buffer == nil {
+			buffer = make([]byte, 32*1024)
+		}
+		if err := copyMissingFile(ctx, path, target, buffer); err != nil {
 			return err
 		}
 		copied++
@@ -380,7 +385,7 @@ func mergeResources(ctx context.Context, src, dst string) (int, error) {
 	return copied, nil
 }
 
-func copyMissingFile(ctx context.Context, src, dst string) error {
+func copyMissingFile(ctx context.Context, src, dst string, buffer []byte) error {
 	input, err := os.Open(src)
 	if err != nil {
 		return err
@@ -391,7 +396,7 @@ func copyMissingFile(ctx context.Context, src, dst string) error {
 		return err
 	}
 	defer temp.Cleanup()
-	if _, err := io.Copy(temp, contextReader{ctx: ctx, source: input}); err != nil {
+	if _, err := io.CopyBuffer(writeOnly{temp}, contextReader{ctx: ctx, source: input}, buffer); err != nil {
 		return err
 	}
 	if err := temp.Chmod(0o644); err != nil {
@@ -403,7 +408,7 @@ func copyMissingFile(ctx context.Context, src, dst string) error {
 	return temp.CloseAtomicallyReplace()
 }
 
-func extractEntry(ctx context.Context, entry *zip.File, path string) error {
+func extractEntry(ctx context.Context, entry *zip.File, path string, buffer []byte) error {
 	src, err := entry.Open()
 	if err != nil {
 		return fmt.Errorf(i18n.T(i18n.BackupReadEntry), entry.Name, err)
@@ -414,7 +419,7 @@ func extractEntry(ctx context.Context, entry *zip.File, path string) error {
 		return fmt.Errorf(i18n.T(i18n.BackupWriteEntry), entry.Name, err)
 	}
 	defer dst.Close()
-	if _, err := io.Copy(dst, contextReader{ctx: ctx, source: src}); err != nil {
+	if _, err := io.CopyBuffer(writeOnly{dst}, contextReader{ctx: ctx, source: src}, buffer); err != nil {
 		return fmt.Errorf(i18n.T(i18n.BackupWriteEntry), entry.Name, err)
 	}
 	return nil

@@ -317,6 +317,8 @@
 
 同日导航栏续查：每次胶囊绘制只翻译自身标签，同次布局复用标签宽度，移除不再需要的适配辅助函数。`TestPanelNavLayoutMatchesReference` 验证中英文切换、实际控件 frame、420pt 适配与无障碍标签；`TestPanelNavDrawingMatchesReference` 的 45 组原生图像对照保持绘制一致。全项目 Go/race、静态分析、NSGo 检查与独立开发构建通过，未计为新一轮物理键鼠或多屏人工验收，功能状态不变。
 
+同日备份导入续查：解包与资源合并分别复用复制缓冲，保留逐片段取消及原子替换。`TestExtractPayload*`、`TestMergeResourcesPreservesFiles`、`TestCanceledCopyMissingFilePreservesTarget` 覆盖内容、权限、CRC、过滤、已有资源与取消清理；全项目 Go/race、构建和静态分析通过。明文/加密往返继续通过，未操作真实用户备份，格式及功能状态不变。
+
 ## 12. 验收记录规则
 
 - 每完成一项，把状态改为 `已通过`，并在验证列补充实际命令、截图路径或手动步骤编号。

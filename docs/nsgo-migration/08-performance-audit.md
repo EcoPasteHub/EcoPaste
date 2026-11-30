@@ -439,3 +439,25 @@ go test ./internal/native/macos -run '^$' -bench '^BenchmarkPanelNav(Layout|Draw
 ```
 
 `TestPanelNavLayoutMatchesReference` 在中→英→中切换下对照原布局公式，覆盖 320/420/600pt、收紧阈值及其两侧，另显式确认 420pt 下中英文的间距和新增按钮不被遮挡，并核对原生无障碍标签。`TestPanelNavDrawingMatchesReference` 用真实 NSImage 对照原绘制的 TIFF 字节，覆盖五个标签的 idle / hover / selected，共 45 组。定向 Go 与 race 各 3 轮、`CGO_ENABLED=0 make verify`、全项目 race、Go 构建、staticcheck、NSGo v0.4.0 `check` / `test` / 独立开发身份构建与 diff 检查通过；`nsgo test` 为 0 个独立用例。未重跑物理键鼠、多屏及完整主题切换的人工验收。
+
+导航提交 `b7e4cd5f` 的 macOS 15 CI 运行 `46362327347` / `46362320720` 均通过，包含 Go 检查、NSGo 检查和开发包构建。
+
+### 备份导入复制缓冲
+
+解包和资源合并原先逐文件由 `io.Copy` 分配 32KiB 缓冲，现在各自复用单次任务的缓冲。目标文件实现了 `ReaderFrom`，仅调用 `io.CopyBuffer` 仍会绕过传入缓冲，因此使用只暴露 `io.Writer` 的窄包装；源端继续使用 `contextReader`，保留每个读取片段的取消检查。资源全部已存在时，合并路径不分配复制缓冲。ZIP 校验、过滤、创建权限、错误包装和原子替换顺序不变。
+
+Apple M1 Pro，每个资源 1KiB，固定 10 次操作 × 3 轮；目录清理不计入基准：
+
+| 场景 | 修改前 Go 分配 | 修改后 Go 分配 |
+| --- | --- | --- |
+| 解包 1 个文件 | 约 34760B，23 次 | 约 34776B，24 次 |
+| 解包 128 个文件 | 约 4325360B，1928 次 | 约 165872B，1929 次 |
+| 合并 128 个文件 | 约 4566752–4570800B，3993 次 | 约 411264–411293B，3994 次 |
+
+128 文件的每条路径约减少 3.97MiB 临时分配；逐文件小包装替代大缓冲，分配次数并未减少，单文件解包增加约 16B 包装。合并包含逐文件 fsync，耗时受文件系统影响较大，不记录为稳定吞吐提升。
+
+```sh
+go test ./internal/backup -run '^$' -bench '^(BenchmarkExtractPayloadResources|BenchmarkMergeResources)$' -benchmem -benchtime=10x -count=3
+```
+
+新增回归覆盖 Store / Deflate、跨缓冲内容、空文件与嵌套目录、忽略条目、已有资源不覆盖、文件权限、CRC 错误、复制首缓冲后取消与临时文件清理。解包权限与相同创建模式的控制文件比较，另在 `umask 077` 下通过，避免把进程 umask 误判为行为变化。备份完整测试 3 轮、备份 race、`CGO_ENABLED=0 make verify`、Go 构建、全项目 race、staticcheck 与 diff 检查通过。未操作真实用户备份，不改变备份格式或导入功能状态。

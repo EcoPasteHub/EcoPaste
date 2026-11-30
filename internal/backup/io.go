@@ -5,6 +5,9 @@ import (
 	"io"
 )
 
+// writeOnly prevents file ReaderFrom methods from bypassing a shared copy buffer.
+type writeOnly struct{ io.Writer }
+
 // contextReader keeps io.Copy from bypassing cancellation through a file's
 // WriterTo implementation, and checks between compression/copy buffers.
 type contextReader struct {
