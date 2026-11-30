@@ -390,3 +390,31 @@ go test ./internal/backup -run '^$' -bench '^BenchmarkWritePayloadResources$' -b
 ```
 
 `TestWritePayloadPreservesEntries` 验证数据库、按完整路径排序的嵌套资源、设置与 manifest 的顺序、临时文件过滤、mtime、空文件和跨 32KiB 内容，并逐条对照旧复制方式的 Deflate 字节。新测试在基线和修改后都通过；备份完整测试 3 轮、备份 race、`CGO_ENABLED=0 make verify`、`CGO_ENABLED=0 go build ./...`、全项目 race 和 diff 检查通过，既有压缩中取消和明文/加密往返测试继续通过。没有操作真实用户备份或更改数据契约。
+
+备份提交 `d52d4276` 的 macOS 15 CI 运行 `46359068888` / `46359061786` 均通过，包含 Go 检查、NSGo 检查和开发包构建。
+
+### 敏感内容检测的必要条件
+
+`ContainsSecret` 原先对普通文本依次执行全部正则，长文本会重复扫描多次。现在给厂商 token、AWS ID、JWT 和带标签的凭据分别增加必要字符检查：`_` / `-`、区分大小写的 `AKIA` / `ASIA`、区分大小写的 `eyJ`、`:` / `=`。私钥规则仍直接匹配，五条正则文本、顺序、首尾空白处理和检测结果不变；不引入通用规则框架、缓存或新的凭据格式。
+
+字符检查只使用正则必需的字面量，不折叠整个输入的大小写。厂商和标签规则的 Unicode 忽略大小写行为继续由正则处理，因此长 s、Kelvin 符号等不会因 ASCII 前缀检查而漏检。
+
+Apple M1 Pro，`GOMAXPROCS=1`、300ms × 3，对照无前置检查的原实现：
+
+| 输入 | 修改前 | 修改后 |
+| --- | --- | --- |
+| 204800B 普通英文文本 | 26.10–26.27ms | 240.0–240.4µs |
+| 249856B 包含全部标记的非凭据文本 | 33.59–34.05ms | 33.75–33.96ms |
+| 57B 包含全部标记的非凭据文本 | 8.489–8.507µs | 8.537–8.620µs |
+| 20B 独立 AWS ID | 169.5–171.9ns | 190.3–190.8ns |
+
+短凭据增加约 20ns 的字符检查；标记密集内容依然需要执行原正则，不声称这类输入有速度收益。该基准只衡量检测函数，不代表完整剪贴板采集或整应用 CPU/能耗。
+
+```sh
+GOMAXPROCS=1 go test ./internal/clipboard -run '^$' -bench '^BenchmarkContainsSecret$/(short|long|token)/(markers|prose|aws-akia)/' -benchmem -benchtime=300ms -count=3
+go test ./internal/clipboard -run '^$' -fuzz '^FuzzContainsSecret$' -fuzztime=30s -parallel=4
+```
+
+`TestContainsSecretMatchesPatterns` 对照原正则循环，覆盖普通/中文/代码/标记密集长文本、11 类合成凭据独立及位于长文本首尾、大小写变体、Unicode 折叠、全角标点和损坏 UTF-8。`FuzzContainsSecret` 同时比较任意输入与随机位置插入合成凭据后的结果；30 秒运行 98496 次、发现 132 个新增覆盖输入，无差异。所有数据均为测试生成，失败消息不打印完整输入。
+
+通过 `CGO_ENABLED=0 make verify`、`CGO_ENABLED=0 go build ./...`、全项目 race、staticcheck v0.8.2、`go mod tidy -diff`、`go mod verify` 和 diff 检查。NSGo v0.4.0 `check` / `test` / 独立开发身份构建通过，`nsgo test` 为 0 个独立用例。没有改变剪贴板采集时序或操作正式用户数据。
