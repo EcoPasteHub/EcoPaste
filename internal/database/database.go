@@ -25,8 +25,7 @@ var searchUpdateTrigger string
 // keeps the watcher, cleanup and UI on a single writer without lock
 // contention.
 type DB struct {
-	sql  *sql.DB
-	path string
+	sql *sql.DB
 }
 
 const schemaVersion = 1
@@ -48,7 +47,7 @@ func Open(path string) (*DB, error) {
 		db.Close()
 		return nil, fmt.Errorf("ping database: %w", err)
 	}
-	d := &DB{sql: db, path: path}
+	d := &DB{sql: db}
 	if err := d.ensureSchema(context.Background()); err != nil {
 		db.Close()
 		return nil, err
@@ -75,22 +74,15 @@ func OpenSnapshot(ctx context.Context, path string) (*DB, error) {
 		db.Close()
 		return nil, fmt.Errorf("unsupported database schema version: %d", version)
 	}
-	return &DB{sql: db, path: path}, nil
+	return &DB{sql: db}, nil
 }
 
 func databaseURI(path string) string {
 	return (&url.URL{Scheme: "file", Path: path}).String()
 }
 
-// Path returns the database file's location.
-func (d *DB) Path() string { return d.path }
-
 // Close flushes and closes the database.
 func (d *DB) Close() error { return d.sql.Close() }
-
-// SQL exposes the pool for modules that own their own queries, such as
-// groups and source apps.
-func (d *DB) SQL() *sql.DB { return d.sql }
 
 // queryStringSet reads one text column into a set, collapsing duplicates.
 func (d *DB) queryStringSet(ctx context.Context, query string, args ...any) (map[string]struct{}, error) {

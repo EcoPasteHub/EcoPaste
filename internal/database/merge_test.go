@@ -16,7 +16,7 @@ func TestMergeBackupAddsMissingRowsAndPreservesExistingMetadata(t *testing.T) {
 	if _, _, err := current.Upsert(ctx, testItem(KindText, "hello", "hello")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := current.SQL().ExecContext(ctx, `INSERT INTO clipboard_groups
+	if _, err := current.sql.ExecContext(ctx, `INSERT INTO clipboard_groups
 		(id, name, created_at, updated_at)
 		VALUES ('group-shared', 'Current', ?, ?)`, timestamp, timestamp); err != nil {
 		t.Fatal(err)
@@ -28,7 +28,7 @@ func TestMergeBackupAddsMissingRowsAndPreservesExistingMetadata(t *testing.T) {
 	if _, _, err := backup.Upsert(ctx, testItem(KindText, "hello", "hello")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := backup.SQL().ExecContext(ctx, `INSERT INTO clipboard_groups
+	if _, err := backup.sql.ExecContext(ctx, `INSERT INTO clipboard_groups
 		(id, name, created_at, updated_at)
 		VALUES ('group-shared', 'Backup', ?, ?)`, timestamp, timestamp); err != nil {
 		t.Fatal(err)
@@ -134,7 +134,7 @@ func BenchmarkMergeBackupItems(b *testing.B) {
 	b.StopTimer()
 	for index := range b.N {
 		if index > 0 {
-			if _, err := current.SQL().ExecContext(ctx, "DELETE FROM clipboard_items"); err != nil {
+			if _, err := current.sql.ExecContext(ctx, "DELETE FROM clipboard_items"); err != nil {
 				b.Fatal(err)
 			}
 		}
