@@ -115,7 +115,7 @@ func layoutHistoryRow(cell objc.ID, size CGSize) {
 		return
 	}
 
-	blockHeight := rowBlockHeight(layout, width)
+	blockHeight, titleHeight, previewHeight := measureRowContent(layout, width)
 	y := (size.Height - blockHeight) / 2
 	if y < rowPadY {
 		y = rowPadY
@@ -140,18 +140,8 @@ func layoutHistoryRow(cell objc.ID, size CGSize) {
 				width-fileRowIconSize-fileRowIconTextGap, previewLineHeight)
 		}
 	default:
-		titleLines := wrappedLines(layout.titleText, historyRowFont(historyRowTitleSize), width, layout.titleMax)
-		titleHeight := float64(max(titleLines, 1)) * titleLineHeight
-		previewHeight := 0.0
-		previewLines := 0
-		if layout.hasPreview {
-			previewLines = wrappedLines(layout.previewText, historyRowFont(historyRowPreviewSize), width, layout.previewMax)
-			if previewLines > 0 {
-				previewHeight = float64(previewLines) * previewLineHeight
-			}
-		}
 		titleY := contentBottom
-		if previewLines > 0 {
+		if previewHeight > 0 {
 			setFrame(preview, contentLeft, contentBottom, width, previewHeight)
 			titleY = contentBottom + previewHeight + previewTitleGap
 		}
@@ -159,24 +149,26 @@ func layoutHistoryRow(cell objc.ID, size CGSize) {
 	}
 }
 
-// rowBlockHeight is the height of the content block plus the metadata
-// line for a laid-out row.
-func rowBlockHeight(layout *rowLayout, width float64) float64 {
+// measureRowContent shares text measurements between block centering and
+// label frames, avoiding a second AppKit wrapping pass during layout.
+func measureRowContent(layout *rowLayout, width float64) (height, titleHeight, previewHeight float64) {
 	switch {
 	case layout.showImage:
-		return fitImageSize(layout.imageSize, width, layout.maxImageH).Height + contentDetailGap + detailLineHeight
+		return fitImageSize(layout.imageSize, width, layout.maxImageH).Height + contentDetailGap + detailLineHeight, 0, 0
 	case len(layout.files) > 0:
 		rows := float64(len(layout.files))
-		return rows*fileRowHeight + (rows-1)*fileRowGap + contentDetailGap + detailLineHeight
+		return rows*fileRowHeight + (rows-1)*fileRowGap + contentDetailGap + detailLineHeight, 0, 0
 	default:
 		titleLines := wrappedLines(layout.titleText, historyRowFont(historyRowTitleSize), width, layout.titleMax)
-		block := float64(max(titleLines, 1)) * titleLineHeight
+		titleHeight = float64(max(titleLines, 1)) * titleLineHeight
+		block := titleHeight
 		if layout.hasPreview {
 			if lines := wrappedLines(layout.previewText, historyRowFont(historyRowPreviewSize), width, layout.previewMax); lines > 0 {
-				block += previewTitleGap + float64(lines)*previewLineHeight
+				previewHeight = float64(lines) * previewLineHeight
+				block += previewTitleGap + previewHeight
 			}
 		}
-		return block + contentDetailGap + detailLineHeight
+		return block + contentDetailGap + detailLineHeight, titleHeight, previewHeight
 	}
 }
 
@@ -185,8 +177,10 @@ func rowBlockHeight(layout *rowLayout, width float64) float64 {
 // through the text, image and file measurements.
 func historyRowHeight(row HistoryRow, display PanelDisplay, width float64) float64 {
 	contentWidth := rowContentWidth(width)
-	height := math.Max(rowHeightForDisplay(row, display, contentWidth, false),
-		rowHeightForDisplay(row, display, contentWidth, true))
+	height := rowHeightForDisplay(row, display, contentWidth, false)
+	if display.ShowOriginal && strings.TrimSpace(row.Note) != "" {
+		height = math.Max(height, rowHeightForDisplay(row, display, contentWidth, true))
+	}
 	return height + 2*rowPadY
 }
 

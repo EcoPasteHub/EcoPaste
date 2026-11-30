@@ -248,3 +248,19 @@ macOS 15 CI 中原有预览测试的锚点断言通过，但弹窗与所选行�
 新增真实临时数据库和设置的导出/覆盖暂存集成测试，确认请求重启前已存在校验通过的 pending 数据库，并执行“暂存完成后退出”的回调，验证不会触发原生界面或重启。通过 `make verify`、全项目 race、NSGo v0.4.0 `check` / `test` / 开发构建和 diff 检查；`nsgo test` 仍无独立用例。没有对真实用户数据执行覆盖或应用重启验收。
 
 预览测试隔离修复与整数坐标修正已在 macOS 15 远端 CI 的 `bcc52f69` 上通过：运行 `46273704258`、`46273709583` 均完成测试、NSGo 检查和开发包构建。
+
+## 分模块续查（2026-11-30）
+
+### 历史行测量
+
+`historyRowHeight` 仅在有非空备注且启用悬停显示原文时测量两种内容并取最大值，普通文本、图片、文件和关闭悬停原文的备注不再重复测量。单次 cell 布局将整体高度、标题高度和预览高度一起计算并复用，避免居中和 label frame 各自调用 AppKit 测量换行；不增加跨布局缓存。
+
+新增原生回归覆盖备注与原文的高低组合、图片和文件、空白备注、行数上限，以及标题/预览/图片/文件的实际控件 frame。Apple M1 Pro，`BenchmarkHistoryRowHeight/text` 的 Go 分配从约 12094B、505 次降至约 6291B、265 次；`BenchmarkLayoutHistoryRowText` 从约 14666B、626 次降至约 8862B、386 次。悬停备注仍保留两次测量，预热后约 9221B、387 次分配。启动和并行任务会影响 AppKit 基准耗时，此处只记录稳定的分配结果，不据此推算整应用 CPU 或能耗。
+
+复现命令：
+
+```sh
+go test ./internal/native/macos -run '^$' -bench '^(BenchmarkHistoryRowHeight|BenchmarkLayoutHistoryRowText)$' -benchmem -benchtime=300ms -count=3
+```
+
+通过 `CGO_ENABLED=0 make verify`、全项目 race、NSGo v0.4.0 `check` / `test` 和开发包构建；`nsgo test` 仍为 0 个独立用例。高度与布局行为由真实 AppKit 回归测试验证，本轮未重跑物理键鼠、跨应用粘贴、多屏或长期 Instruments 测量。
