@@ -108,7 +108,11 @@ func DownscalePNG(data []byte, maxEdge int) ([]byte, error) {
 	targetWidth := max(1, int(float64(width)*scale))
 	targetHeight := max(1, int(float64(height)*scale))
 	target := image.NewRGBA(image.Rect(0, 0, targetWidth, targetHeight))
-	draw.CatmullRom.Scale(target, target.Bounds(), source, bounds, draw.Over, nil)
+	if targetWidth == width && targetHeight == height {
+		draw.Copy(target, target.Bounds().Min, source, bounds, draw.Over, nil)
+	} else {
+		draw.CatmullRom.Scale(target, target.Bounds(), source, bounds, draw.Over, nil)
+	}
 	var out bytes.Buffer
 	if err := png.Encode(&out, target); err != nil {
 		return nil, fmt.Errorf("encode PNG: %w", err)

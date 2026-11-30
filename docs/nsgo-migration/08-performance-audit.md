@@ -264,3 +264,15 @@ go test ./internal/native/macos -run '^$' -bench '^(BenchmarkHistoryRowHeight|Be
 ```
 
 通过 `CGO_ENABLED=0 make verify`、全项目 race、NSGo v0.4.0 `check` / `test` 和开发包构建；`nsgo test` 仍为 0 个独立用例。高度与布局行为由真实 AppKit 回归测试验证，本轮未重跑物理键鼠、跨应用粘贴、多屏或长期 Instruments 测量。
+
+### 图标存储
+
+AppKit 已将来源应用和文件图标渲染为 128×128 PNG，`DownscalePNG` 仍对尺寸不变的图片执行 CatmullRom 重采样。现在目标尺寸等于原尺寸时只复制像素，需要缩小时继续使用原来的滤镜；仍转换为 RGBA 并重新编码为 8 位 PNG，不直接保存未经规范化的输入。
+
+54 组夹具覆盖 RGBA、NRGBA、RGBA64、NRGBA64、Gray、Gray16、Alpha、Alpha16、Paletted，以及 1×1、3×2、64×47、128×128、129×80、256×128 尺寸和透明度边界，输出与原实现逐字节相同，内容寻址文件名保持不变。另覆盖空、损坏、截断输入和非正上限。Apple M1 Pro，300ms × 3，128×128 图标从约 1879971B、55 次分配降至约 1332993–1332999B、49 次分配，每次约减少 534KiB；64×47 约减少 106KiB 和 6 次分配；真正缩小的 256×128 路径分配保持不变。耗时波动较大，不记录为稳定的速度收益。
+
+```sh
+go test ./internal/storage -run '^TestDownscalePNG' -bench '^BenchmarkDownscalePNG$' -benchmem -benchtime=300ms -count=3
+```
+
+通过存储包完整测试、`CGO_ENABLED=0 make verify`、`CGO_ENABLED=0 go build ./...`、`staticcheck ./...` 和 diff 检查。此项只减少规范化时的临时缓冲，不修改原生图标获取、缓存或界面行为；未测量整应用长期内存或能耗。

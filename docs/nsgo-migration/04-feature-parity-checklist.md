@@ -297,6 +297,8 @@
 
 2026-11-30 续查：历史行普通内容只测一次高度，悬停备注仍为备注和原文预留最大高度；同次布局复用标题/预览测量。`TestHistoryRowHeightReservesNoteAndOriginalContent`、`TestLayoutHistoryRowFrames` 验证实际 AppKit 高度和控件 frame；全项目 Go/race 与 NSGo 检查、开发构建通过。仅减少重复计算，不改变功能状态；基准与人工验收边界见性能排查文档的同日记录。
 
+同日图标存储续查：D-26 / C-13 的尺寸不变图标跳过重采样，仍统一转为 8 位 PNG；`TestDownscalePNGMatchesResampling` 的 54 组输入逐字节匹配原结果，`TestDownscalePNGRejectsInvalidInput` 覆盖失败路径。全项目 Go 检查、构建和静态分析通过；缓存格式和文件名契约不变。
+
 ## 12. 验收记录规则
 
 - 每完成一项，把状态改为 `已通过`，并在验证列补充实际命令、截图路径或手动步骤编号。
