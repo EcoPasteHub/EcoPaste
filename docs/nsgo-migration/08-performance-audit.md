@@ -528,3 +528,23 @@ CGO_ENABLED=0 go test ./internal/native/macos -run '^$' -bench '^BenchmarkSettin
 ```
 
 原生回归覆盖无关设置更新时行与下拉控件身份不变、无容器与有容器的输入隔离、原生模式回调、单行模式更新，以及应用增删/重排后的控件重建和映射清理。全项目 Go/race、格式、vet、staticcheck、NSGo v0.4.0 check/test 和独立开发包构建通过；`nsgo test` 未发现独立用例。没有修改布局、绘制与事件规则；未重跑物理键鼠、主题或多屏人工验收。
+
+### 加密备份导出的整份缓冲
+
+加密导出原先先用 `os.ReadFile` 读取完整 ZIP，再以 `aead.Seal(nil, ...)` 分配完整密文，峰值路径同时持有两份备份大小的缓冲。现在读取时为认证标签预留 16B，使用 `aead.Seal(payload[:0], ...)` 复用该缓冲。该 ZIP 位于导出私有临时目录，已写完并关闭，之后没有写入 owner，因此可以按文件最终尺寸精确分配；大小转换检查地址空间溢出，读取沿用 `contextReader` 的 32KiB 分片取消检查。短容量输入仍由 AEAD 自动分配，预先取消的调用在修改明文前返回。
+
+容器标识、JSON 头、盐/nonce 生成、Argon2id 参数、XChaCha20-Poly1305 和导入代码均未变化。测试按返回的盐与 nonce 重新推导密钥，逐字节对照原先的独立缓冲 AEAD 结果，并验证空/小/跨缓冲/2MiB 输入、原地复用、容量不足回退、盐与 nonce 更新、篡改拒绝、文件错误和取消；原有明文/加密往返、错误密码与取消不覆盖目标测试继续通过。
+
+Apple M1 Pro，整个 `writeEncrypted` 写入 `io.Discard`，合成临时文件，1 次 × 3 轮：
+
+| ZIP 大小 | 修改前 Go 分配 | 修改后 Go 分配 | 每次减少 |
+| --- | --- | --- | --- |
+| 8MiB | 约 80.03MiB | 约 72.02MiB | 约 8.01MiB |
+| 64MiB | 约 192.03MiB | 约 128.02MiB | 约 64.01MiB |
+
+```sh
+CGO_ENABLED=0 go test ./internal/backup -run '^Test(EncryptPayload|ReadPayloadForEncryption|EncryptedPayloadRejectsTampering)' -count=1
+CGO_ENABLED=0 go test ./internal/backup -run '^$' -bench '^BenchmarkWriteEncrypted$' -benchmem -benchtime=1x -count=3
+```
+
+基准包含不变的 Argon2 内存成本，衡量每次累计 Go 分配，不是进程 RSS、稳定延迟或整应用内存。全项目 Go/race、格式、vet、构建、staticcheck 与 diff 检查通过；未操作真实用户数据或备份，格式与功能状态不变。

@@ -53,7 +53,7 @@ func writeEncrypted(ctx context.Context, dst io.Writer, payload, password string
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	data, err := os.ReadFile(payload)
+	data, err := readPayloadForEncryption(ctx, payload)
 	if err != nil {
 		return fmt.Errorf(i18n.T(i18n.BackupReadPayload), err)
 	}
@@ -86,6 +86,36 @@ func writeEncrypted(ctx context.Context, dst io.Writer, payload, password string
 	return nil
 }
 
+func readPayloadForEncryption(ctx context.Context, path string) ([]byte, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+	info, err := file.Stat()
+	if err != nil {
+		return nil, err
+	}
+	size := info.Size()
+	maxSize := int64(int(^uint(0)>>1) - chacha20poly1305.Overhead)
+	if size < 0 || size > maxSize {
+		return nil, errors.New("payload exceeds available address space")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	// Export closes this private ZIP before reading it, so reserve its final
+	// size and the authentication tag together for in-place encryption.
+	data := make([]byte, int(size), int(size)+chacha20poly1305.Overhead)
+	if _, err := io.ReadFull(contextReader{ctx: ctx, source: file}, data); err != nil {
+		return nil, err
+	}
+	return data, nil
+}
+
 func encryptPayload(ctx context.Context, payload []byte, password string) (*containerHeader, []byte, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, nil, err
@@ -106,7 +136,8 @@ func encryptPayload(ctx context.Context, payload []byte, password string) (*cont
 	if err != nil {
 		return nil, nil, fmt.Errorf(i18n.T(i18n.BackupInitEncrypt), err)
 	}
-	ciphertext := aead.Seal(nil, nonce, payload, nil)
+	// The export exclusively owns the payload buffer and no longer needs plaintext.
+	ciphertext := aead.Seal(payload[:0], nonce, payload, nil)
 	header := &containerHeader{Salt: salt, Nonce: nonce}
 	return header, ciphertext, nil
 }
