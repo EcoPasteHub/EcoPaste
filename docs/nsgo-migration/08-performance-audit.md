@@ -473,3 +473,25 @@ go test ./internal/backup -run '^$' -bench '^(BenchmarkExtractPayloadResources|B
 `history_preview_test.go` 的八个用例覆盖替换、关闭、隐藏、Scope 销毁、忽略取消的旧模型、旧回调不得解除新请求的取消，以及成功 worker 已执行 `defer cancel()` 后仍发布结果。基线实际复现了未取消和隐藏后迟到激活的问题；原有 Scope 销毁及序号保护的有效行为也保留回归。测试使用显式 post 队列在同一图线程驱动状态，不依赖睡眠推测返回顺序。
 
 UI 完整测试与 UI race 各 3 轮、`CGO_ENABLED=0 make verify`、Go 构建、全项目 race、staticcheck、NSGo v0.4.0 `check` / `test` / 独立开发身份构建与 diff 检查通过；`nsgo test` 为 0 个独立用例。取消收益限于响应 context 的工作，不能中断已进入的同步文件元数据或原生图像调用；未测量整应用 CPU/能耗，也未重跑连续物理按键、多屏及跨应用粘贴验收。
+
+### 文件条目类型提示的有界解析
+
+`describeFileEntries` 已按展示上限读取文件元数据，但首次遇到缺失路径时仍会拆分完整 `file_types` 字符串。现在仅在路径列表被截断时使用 `strings.SplitN`，最多拆出可见条目数加一段；额外一段隔离未展示的尾串，避免最后一个可见的目录提示与尾串合并。未截断输入沿用原 `strings.Split`，保持普通场景的分配；所有文件均存在时仍不解析提示。真实文件元数据优先、原始索引、缺失文件标记与展示上限不变。
+
+Apple M1 Pro，300ms × 3，1 万个类型提示：
+
+| 场景 | 修改前 Go 分配 | 修改后 Go 分配 |
+| --- | --- | --- |
+| 缺失路径，仅展示 5 条 | 约 165920B，17 次 | 约 2176B，17 次 |
+| 缺失路径，仅展示 64 条 | 约 190592B，194 次 | 约 27904B，194 次 |
+| 已存在路径，仅展示 5 条 | 约 1840B，11 次 | 约 1840B，11 次 |
+| 已存在路径，仅展示 64 条 | 约 23680B，129 次 | 约 23680B，129 次 |
+
+另用原有 `BenchmarkDescribeFileEntriesMissing` 核对未截断的 64 条普通输入：前后均约 30208B、194 次分配。上述两条截断缺失路径分别减少约 160KiB / 159KiB 临时分配；文件系统耗时波动较大，不记录为稳定延迟或整应用 CPU/能耗收益。
+
+```sh
+CGO_ENABLED=0 go test ./internal/app -run '^TestDescribeFileEntries' -count=3
+CGO_ENABLED=0 go test ./internal/app -run '^$' -bench '^BenchmarkDescribeFileEntries(Limited|Missing)$' -benchmem -benchtime=300ms -count=3
+```
+
+新增回归覆盖 1 / 5 / 64 条上限、可见范围末尾目录、nil / 空串 / 短提示 / 空段 / 非法 UTF-8、零或负上限、超大上限、空路径列表，以及真实文件与缺失条目混排时的元数据优先和原始索引。修改前后定向测试各 3 轮通过，`CGO_ENABLED=0 make verify`、`CGO_ENABLED=0 go build ./...`、全项目 race、staticcheck 与 diff 检查通过。未重跑物理键鼠、多屏及跨应用粘贴，文件展示功能与既有人工验收状态不变。

@@ -44,7 +44,12 @@ func describeFileEntries(paths []string, types *string, limit int) []fileEntry {
 		} else {
 			if !typeHintsLoaded {
 				if types != nil {
-					typeHints = strings.Split(*types, ",")
+					if count < len(paths) {
+						// Keep the undisplayed tail separate from the last visible hint.
+						typeHints = strings.SplitN(*types, ",", count+1)
+					} else {
+						typeHints = strings.Split(*types, ",")
+					}
 				}
 				typeHintsLoaded = true
 			}
