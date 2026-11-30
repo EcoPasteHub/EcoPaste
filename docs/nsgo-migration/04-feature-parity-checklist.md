@@ -323,6 +323,8 @@
 
 同日文件条目续查：P-08 / P-09 对被截断的路径列表仅解析可见范围的类型提示，保留末尾目录、真实元数据优先和原始索引语义；未截断输入及文件全部存在时的分配保持不变。`TestDescribeFileEntriesLimitedTypeHints`、`TestDescribeFileEntriesTypeHintsKeepOriginalIndices` 覆盖展示边界、空/短提示与混排，定向测试 3 轮、全项目 Go/race、构建和静态分析通过。基准及适用边界见性能排查文档；物理键鼠、多屏及跨应用粘贴未重跑，功能状态不变。
 
+同日文件路径解码续查：C-06 / P-08 / P-09 的 `DecodeFiles` 直接压紧拆分结果，避免第二份路径切片及扩容；空内容仍返回 nil，原始路径字节、顺序与重复项不变。`TestDecodeFilesPreservesPaths`、`TestDecodeFilesMatchesReference` 覆盖边界及 162 组旧实现对照，全项目 Go/race、构建和静态分析通过；未重跑物理复制、Finder 拖放与跨应用粘贴，既有人工验收状态不变。
+
 ## 12. 验收记录规则
 
 - 每完成一项，把状态改为 `已通过`，并在验证列补充实际命令、截图路径或手动步骤编号。

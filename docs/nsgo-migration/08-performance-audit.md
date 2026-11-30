@@ -495,3 +495,23 @@ CGO_ENABLED=0 go test ./internal/app -run '^$' -bench '^BenchmarkDescribeFileEnt
 ```
 
 新增回归覆盖 1 / 5 / 64 条上限、可见范围末尾目录、nil / 空串 / 短提示 / 空段 / 非法 UTF-8、零或负上限、超大上限、空路径列表，以及真实文件与缺失条目混排时的元数据优先和原始索引。修改前后定向测试各 3 轮通过，`CGO_ENABLED=0 make verify`、`CGO_ENABLED=0 go build ./...`、全项目 race、staticcheck 与 diff 检查通过。未重跑物理键鼠、多屏及跨应用粘贴，文件展示功能与既有人工验收状态不变。
+
+### 文件路径列表解码
+
+`clipboard.DecodeFiles` 原先先拆分全部路径，再通过 `append` 建立第二份切片，多文件输入还会反复扩容。现在仅去掉首尾换行分隔符，在 `strings.Split` 的结果中原地压紧非空条目，并清空废弃的尾部引用。空内容仍返回 nil；路径顺序、重复路径、空白、回车及非法 UTF-8 字节保持原样。历史行、预览、写回与 Finder 操作继续共用该实现，没有引入另一套缓存或解析规则。
+
+Apple M1 Pro，300ms × 3，文件路径解码的局部分配：
+
+| 路径数 | 修改前 | 修改后 |
+| --- | --- | --- |
+| 1 | 32B，2 次 | 16B，1 次 |
+| 3 | 112B，2 次 | 48B，1 次 |
+| 100 | 6208B，7 次 | 1792B，1 次 |
+| 1000 | 51520B，10 次 | 16384B，1 次 |
+
+```sh
+CGO_ENABLED=0 go test ./internal/clipboard -run '^TestDecodeFiles' -count=3
+CGO_ENABLED=0 go test ./internal/clipboard -run '^$' -bench '^BenchmarkDecodeFiles$' -benchmem -benchtime=300ms -count=3
+```
+
+新增显式边界用例及 162 组与旧实现的对照，覆盖 nil 结果、空段、首尾分隔符、重复路径、Unicode、回车、空白与非法 UTF-8。全项目格式、vet、Go 测试、race、构建、staticcheck 与 diff 检查通过。这里只确认解码分配减少，不代表文件系统或整应用耗时；未重跑物理复制、Finder 拖放与跨应用粘贴，功能状态不变。

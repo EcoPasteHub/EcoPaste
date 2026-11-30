@@ -208,11 +208,18 @@ func fileTypes(paths []string) *string {
 
 // DecodeFiles splits a file item's content back into paths.
 func DecodeFiles(content string) []string {
-	var paths []string
-	for _, line := range strings.Split(content, "\n") {
+	content = strings.Trim(content, "\n")
+	if content == "" {
+		return nil
+	}
+	paths := strings.Split(content, "\n")
+	count := 0
+	for _, line := range paths {
 		if line != "" {
-			paths = append(paths, line)
+			paths[count] = line
+			count++
 		}
 	}
-	return paths
+	clear(paths[count:])
+	return paths[:count]
 }
