@@ -621,3 +621,16 @@ CGO_ENABLED=0 go test ./internal/clipboard -run '^$' -bench '^BenchmarkBuildItem
 ```
 
 35 个子场景先在原实现通过，再覆盖混合表示、自定义优先级、两种敏感策略、来源字段、敏感标记、拒绝时不写图片、禁采先于 PNG 错误，以及富文本大小与回退边界。定向测试与独立代码复核通过；全项目格式、vet、Go 测试、race、构建、staticcheck 和 diff 检查通过。没有修改 UI、数据契约或采集规则，未操作真实剪贴板与用户数据，物理复制与跨应用粘贴未重跑。
+
+### 有效存储锚点的重复写入
+
+`storage.Resolve` 原先每次解析默认数据目录都重新编码并原子替换 `storage.json`，即使其版本、环境和目标均有效。设置每次重新加载还会经 `canRestoreDataDir` 在图线程调用这条路径。现在有效的默认锚点与自定义锚点都直接复用，只有缺失或验证失败时才写回默认值；子目录仍逐项确保存在。`updatedAt` 继续用于锚点写入，没有新增缓存或修改文件格式。
+
+Apple M1 Pro，已初始化目录、300ms × 3：默认目录解析从 7.73–10.79ms、约 8.1–8.5KiB / 73 次 Go 分配，降至 37.5–39.2µs、约 4.3KiB / 30 次。自定义目录对照的分配维持约 5.4KiB / 37 次，耗时前后分别为 54.9–57.0µs 和 58.4–59.7µs，视为本机波动；本项只确认默认路径消除了无效 fsync / rename，不推断整应用响应速度。
+
+```sh
+CGO_ENABLED=0 go test ./internal/storage -run '^TestResolve' -count=3
+CGO_ENABLED=0 go test ./internal/storage -run '^$' -bench '^BenchmarkResolvePaths$' -benchmem -benchtime=300ms -count=3
+```
+
+回归先在原实现复现默认锚点的字节、文件身份、mtime 与 `updatedAt` 被改写，再验证 dev / prod 的有效默认和自定义锚点两次读取均不变，缺失的五个子目录仍重建。另覆盖缺失或损坏 manifest、错误版本 / 环境、空 / 丢失 / 非目录目标，以及缺失、损坏、外来或错误版本 identity，共 11 类回落修复。存储完整测试连续三轮及独立复核通过；全项目格式、vet、Go 测试、构建、staticcheck、存储与应用包 race 和 diff 检查通过。没有操作真实用户目录或更改功能验收状态。

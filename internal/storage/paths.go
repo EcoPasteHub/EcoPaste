@@ -123,9 +123,7 @@ func Resolve(base, environment string) (*Paths, error) {
 	m, err := readManifest(filepath.Join(bootstrap, manifestName))
 	if err == nil && m.Version == manifestVersion && m.Environment == environment && validRoot(m.DataDir, bootstrap, environment) {
 		root = m.DataDir
-	}
-
-	if root == bootstrap {
+	} else {
 		if err := writeManifest(bootstrap, manifest{Version: manifestVersion, Environment: environment, DataDir: bootstrap, UpdatedAt: time.Now().UTC()}); err != nil {
 			return nil, err
 		}
