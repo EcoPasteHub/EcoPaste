@@ -1,6 +1,7 @@
 package logging
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -374,23 +375,27 @@ func (w *asyncWriter) Write(data []byte) (int, error) {
 	if w.closed {
 		return len(data), nil
 	}
-	copyOfData := append([]byte(nil), data...)
-	select {
-	case w.queue <- copyOfData:
-		if w.dropped > 0 {
-			warning := []byte(fmt.Sprintf("{\"time\":%q,\"level\":\"WARN\",\"msg\":\"dropped log records\",\"module\":\"logging\",\"count\":%d}\n",
-				time.Now().Format(time.RFC3339Nano), w.dropped))
-			select {
-			case w.queue <- warning:
-				w.dropped = 0
-			default:
+	// Producers hold mu; the worker can only free buffered queue slots.
+	if cap(w.queue) == 0 || len(w.queue) < cap(w.queue) {
+		copyOfData := append([]byte(nil), data...)
+		select {
+		case w.queue <- copyOfData:
+			if w.dropped > 0 && (cap(w.queue) == 0 || len(w.queue) < cap(w.queue)) {
+				warning := []byte(fmt.Sprintf("{\"time\":%q,\"level\":\"WARN\",\"msg\":\"dropped log records\",\"module\":\"logging\",\"count\":%d}\n",
+					time.Now().Format(time.RFC3339Nano), w.dropped))
+				select {
+				case w.queue <- warning:
+					w.dropped = 0
+				default:
+				}
 			}
+			return len(data), nil
+		default:
 		}
-	default:
-		w.dropped++
-		if strings.Contains(string(data), `"level":"ERROR"`) || strings.Contains(string(data), `"level":"WARN"`) {
-			_, _ = w.output.Write(data)
-		}
+	}
+	w.dropped++
+	if bytes.Contains(data, []byte(`"level":"ERROR"`)) || bytes.Contains(data, []byte(`"level":"WARN"`)) {
+		_, _ = w.output.Write(data)
 	}
 	return len(data), nil
 }

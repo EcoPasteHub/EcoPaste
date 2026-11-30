@@ -322,3 +322,24 @@ go test ./internal/database -run '^$' -bench '^BenchmarkMetadataUpdateLargeText$
 ```
 
 `search_update_test.go` 以 SQLite `total_changes()` 确认元数据和同值更新只写历史行，覆盖备注/搜索文本更新与清空、行号别名、FTS 与外部内容的完整性检查、已有同格式数据库重开、幂等、只读快照及替换失败回滚。通过 `CGO_ENABLED=0 make verify`、`CGO_ENABLED=0 go build ./...`、全项目 race 与 diff 检查。仅使用临时数据库，没有操作真实用户数据；本模块未做物理复制/粘贴或长期 Instruments 测量。
+
+### 日志队列饱和
+
+`asyncWriter.Write` 原先在尝试入队前复制完整记录；队列已满而丢弃 INFO / DEBUG 时，还将同一记录两次转换为字符串判断级别。现在利用既有生产者锁，在缓冲队列有空位时才复制，饱和分支直接用 `bytes.Contains` 判断 WARN / ERROR。成功入队后若无空间发送丢弃计数警告，也不再构造必丢的警告字符串，计数继续保留到后续入队或关闭时报告。
+
+保留零容量通道原有的非阻塞 select、记录副本隔离、高级别同步脱敏回退和 Close 排空，不增加队列、worker 或调度协议。Apple M1 Pro，`BenchmarkAsyncWriter`，300ms × 3：
+
+| 场景 | 修改前 Go 分配 | 修改后 Go 分配 |
+| --- | --- | --- |
+| 满队列，256 字符 INFO 消息 | 864B，3 次 | 0B，0 次 |
+| 满队列，64KiB INFO 消息 | 221184B，3 次 | 0B，0 次 |
+| 待重报警告，256 字符消息占满最后空位 | 592B，5 次 | 288B，1 次 |
+| 待重报警告，64KiB 消息占满最后空位 | 74073–74074B，5 次 | 73728B，1 次 |
+
+正常入队分配不变；256 字符消息约 69–71ns 变为 72–74ns，增加一次容量判断，大消息约 5.1–5.8µs，前后接近。此项减少拥塞期间的无效分配，不声称正常日志吞吐或整应用内存有相同比例的收益。
+
+```sh
+go test ./internal/logging -run '^$' -bench '^BenchmarkAsyncWriter$' -benchmem -benchtime=300ms -count=3
+```
+
+`async_writer_test.go` 覆盖队列副本、满队列丢弃、WARN / ERROR 同步脱敏、计数警告重报与无槽保留、零容量通道、关闭排空及重复关闭。定向测试 10 轮、日志包 race 3 轮、`CGO_ENABLED=0 make verify`、`CGO_ENABLED=0 go build ./...`、全项目 race 与 diff 检查通过；没有进行真实崩溃或长时间日志压力验收。

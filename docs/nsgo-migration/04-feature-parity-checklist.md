@@ -305,6 +305,8 @@
 
 同日全文索引续查：D-03 / C-11 的重复采集和元数据更新不再重建未变的全文索引。`TestOpenUpdatesSearchTriggerWithoutChangingData`、`TestOpenSnapshotDoesNotUpdateSearchTrigger`、`TestSearchTriggerReplacementRollsBackOnError` 验证当前格式主库的触发器维护、数据不变、重开幂等、备份只读及失败回滚；全项目 Go/race 与构建通过。数据库版本、搜索语义及功能状态不变，基准与验证边界见性能排查文档。
 
+同日日志续查：W-21 在队列饱和时不再复制将被丢弃的低级别记录，保留高级别同步脱敏、丢弃计数警告与退出排空。`TestAsyncWriter*` 覆盖复制隔离、饱和与恢复、零容量、关闭行为；全项目 Go/race 与构建通过。真实崩溃验收仍未完成，不改变 W-21 的迁移状态。
+
 ## 12. 验收记录规则
 
 - 每完成一项，把状态改为 `已通过`，并在验证列补充实际命令、截图路径或手动步骤编号。
