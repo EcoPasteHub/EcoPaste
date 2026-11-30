@@ -554,3 +554,18 @@ CGO_ENABLED=0 go test ./internal/backup -run '^$' -bench '^BenchmarkWriteEncrypt
 全仓库调用复核确认 `DB.Path()` 没有调用方，保存的路径字段也只服务于该访问器；`DB.SQL()` 仅被同包合并测试调用，分组与来源应用仓储本身已在数据库包内。删除路径字段和两个访问器，同包测试直接使用私有连接，与其他仓储测试一致。数据库路径仍在打开时用于连接串，schema、SQL、连接数量、备份与取消规则均未改变；不为这项接口收紧声称可测的整应用性能收益。
 
 全项目格式、vet、Go 测试、构建、staticcheck、数据库包 race 和 diff 检查通过。现有主库、只读快照、合并与备份测试继续覆盖实际调用方，没有为低风险删除新增仅复述实现的测试；未操作真实用户数据库。
+
+### 设置下拉控件的同帧文字测量
+
+折叠状态的下拉控件原先在每次绘制中重复读取标题、创建 NSString，并分别测量宽度和高度。现在同次绘制复用标题、NSString、属性字典与一次文字尺寸测量，绘制前补入原有颜色和段落属性。宽度仍包含原来的 0.5pt 补偿，最小/最大宽度、±0.5pt 调整阈值、右边缘锚定、24pt 高度、原生菜单与共享 Transition 均保持不变；没有增加跨帧缓存。
+
+Apple M1 Pro，相同二进制对照冻结的原绘制函数，300ms × 3，中英文结果一致：原实现每次约 22340B、1062 次 Go 分配，现在约 19691B、940 次，每次减少约 2.6KiB、122 次。基准包含真实 NSImage 绘制上下文及逐轮 autorelease pool，不统计 Objective-C 分配；并行负载下耗时波动明显，不推断整应用延迟或能耗。
+
+```sh
+CGO_ENABLED=0 go test ./internal/native/macos -run '^TestSettingsPopup(Drawing|Width)' -count=3
+CGO_ENABLED=0 go test ./internal/native/macos -run '^$' -bench '^BenchmarkSettingsPopupDraw$' -benchmem -benchtime=300ms -count=3
+```
+
+原生图像回归对照 144 组语言切换、Unicode、空/长标题、局部外观和 hover 状态的 TIFF 字节与实际 frame，另有 7 组宽度阈值及右锚定边界。全项目格式、vet、Go/race、构建、staticcheck、NSGo v0.4.0 check/test 和独立开发包构建通过；`nsgo test` 为 0 个独立用例。
+
+使用独立 bundle ID、临时 ECOPASTE_HOME 的开发实例，通过实际界面验证来源应用长/短模式选择、原生菜单展开与 Esc 取消、浅色→深色→跟随系统、英文→跟随系统，以及关闭后用全局快捷键重开设置；AX 值和截图确认控件文字、菜单和主题同步更新。结束后停止该实例并清理临时数据，没有操作正式用户目录。人工检查另发现既有英文导航标签 Appearance 在当前宽度换行，本模块没有调整导航布局；真实拖放、跨应用粘贴和多屏流程未重跑。

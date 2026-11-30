@@ -81,8 +81,12 @@ func newSettingsPopup(frame CGRect) objc.ID {
 }
 
 func drawSettingsPopup(self objc.ID, _ objc.SEL, _ CGRect) {
+	text := nsString(settingsPopupTitle(self))
+	attributes := objc.ID(class("NSMutableDictionary")).Send(sel("dictionary"))
+	attributes.Send(sel("setObject:forKey:"), systemFont(settingsPopupTextSize), nsString("NSFont"))
+	textSize := objc.Send[CGSize](text, sel("sizeWithAttributes:"), attributes)
 	rect := bounds(self)
-	width := settingsPopupWidth(settingsPopupTitle(self))
+	width := settingsPopupWidthForText(textSize.Width + 0.5)
 	if delta := rect.Size.Width - width; delta < -0.5 || delta > 0.5 {
 		fitSettingsPopupWidth(self, width)
 		rect.Size.Width = width
@@ -94,8 +98,6 @@ func drawSettingsPopup(self objc.ID, _ objc.SEL, _ CGRect) {
 	if hover > 0.001 {
 		fillRoundedRect(rect, radius, fadeColor(fill, hover))
 	}
-
-	text := settingsPopupTitle(self)
 
 	iconRect := CGRect{
 		Origin: CGPoint{
@@ -115,16 +117,13 @@ func drawSettingsPopup(self objc.ID, _ objc.SEL, _ CGRect) {
 	if textWidth > 0 {
 		paragraph := objc.ID(class("NSMutableParagraphStyle")).Send(sel("new"))
 		paragraph.Send(sel("setLineBreakMode:"), int64(4))
-		attributes := objc.ID(class("NSMutableDictionary")).Send(sel("dictionary"))
-		attributes.Send(sel("setObject:forKey:"), systemFont(settingsPopupTextSize), nsString("NSFont"))
 		attributes.Send(sel("setObject:forKey:"), settingsPopupTextColor(self), nsString("NSColor"))
 		attributes.Send(sel("setObject:forKey:"), paragraph, nsString("NSParagraphStyle"))
-		textHeight := objc.Send[CGSize](nsString(text), sel("sizeWithAttributes:"), attributes).Height
 		textRect := CGRect{
-			Origin: CGPoint{X: textX, Y: (rect.Size.Height - textHeight) / 2},
-			Size:   CGSize{Width: textWidth, Height: textHeight},
+			Origin: CGPoint{X: textX, Y: (rect.Size.Height - textSize.Height) / 2},
+			Size:   CGSize{Width: textWidth, Height: textSize.Height},
 		}
-		nsString(text).Send(sel("drawInRect:withAttributes:"), textRect, attributes)
+		text.Send(sel("drawInRect:withAttributes:"), textRect, attributes)
 		paragraph.Send(sel("release"))
 	}
 
@@ -187,7 +186,11 @@ func settingsPopupDark(view objc.ID) bool {
 }
 
 func settingsPopupWidth(title string) float64 {
-	width := settingsPopupTextInset + textWidth(title, settingsPopupTextSize) +
+	return settingsPopupWidthForText(textWidth(title, settingsPopupTextSize))
+}
+
+func settingsPopupWidthForText(measuredWidth float64) float64 {
+	width := settingsPopupTextInset + measuredWidth +
 		settingsPopupGap + settingsPopupIconSize + settingsPopupIconInset
 	return min(max(width, settingsPopupMinWidth), settingsPopupMaxWidth)
 }
