@@ -307,6 +307,8 @@
 
 同日日志续查：W-21 在队列饱和时不再复制将被丢弃的低级别记录，保留高级别同步脱敏、丢弃计数警告与退出排空。`TestAsyncWriter*` 覆盖复制隔离、饱和与恢复、零容量、关闭行为；全项目 Go/race 与构建通过。真实崩溃验收仍未完成，不改变 W-21 的迁移状态。
 
+同日文件预览续查：P-09 / P-10 共用完整正文和路径两组富文本属性，减少逐行对象创建。`TestFilePreviewTextPreservesAttributedRuns` 对照旧实现的完整属性和 Unicode 范围，`TestFilePreviewTextPreservesSelectionAndScrollReset` 验证真实 Panel 的 selection 与滚动复位；全项目 Go/race、NSGo 检查与独立开发构建通过。隔离夹具冷启动确认历史加载，未确认自动按键打开 Popover，不更新为完整人工预览验收；文件展示行为和功能状态不变。
+
 ## 12. 验收记录规则
 
 - 每完成一项，把状态改为 `已通过`，并在验证列补充实际命令、截图路径或手动步骤编号。

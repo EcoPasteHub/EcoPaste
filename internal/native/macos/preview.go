@@ -5,6 +5,7 @@ package macos
 import (
 	"math"
 	"strings"
+	"unicode/utf16"
 
 	"github.com/EcoPasteHub/EcoPaste/internal/i18n"
 	"github.com/ebitengine/purego/objc"
@@ -257,34 +258,36 @@ func (p *Panel) setTextPreview(content PreviewContent, attr objc.ID) {
 // secondary color at a smaller size. It avoids cards, icons or bullets so the
 // list stays as light as the rest of the preview.
 func (p *Panel) setFilePreviewText(text string) {
-	lines := strings.Split(text, "\n")
 	paragraph := previewParagraphStyle()
-	result := objc.ID(class("NSMutableAttributedString")).Send(sel("alloc")).
-		Send(sel("initWithString:"), nsString(""))
-	for index, line := range lines {
-		body := line
-		if index < len(lines)-1 {
-			body += "\n"
-		}
-		if body == "" {
-			continue
-		}
-		font := systemFont(previewTextFontSize)
-		color := objc.ID(classNSColor).Send(sel("labelColor"))
-		if isPreviewPathLine(line) {
-			font = systemFont(previewMetaFontSize)
-			color = objc.ID(classNSColor).Send(sel("secondaryLabelColor"))
-		}
-		attributes := objc.ID(class("NSMutableDictionary")).Send(sel("dictionary"))
-		attributes.Send(sel("setObject:forKey:"), font, nsString("NSFont"))
-		attributes.Send(sel("setObject:forKey:"), color, nsString("NSColor"))
-		attributes.Send(sel("setObject:forKey:"), paragraph, nsString("NSParagraphStyle"))
-		piece := objc.ID(class("NSAttributedString")).Send(sel("alloc")).
-			Send(sel("initWithString:attributes:"), nsString(body), attributes)
-		result.Send(sel("appendAttributedString:"), piece)
-		piece.Send(sel("release"))
-	}
+	attributes := objc.ID(class("NSMutableDictionary")).Send(sel("dictionary"))
+	attributes.Send(sel("setObject:forKey:"), systemFont(previewTextFontSize), nsString("NSFont"))
+	attributes.Send(sel("setObject:forKey:"), objc.ID(classNSColor).Send(sel("labelColor")), nsString("NSColor"))
+	attributes.Send(sel("setObject:forKey:"), paragraph, nsString("NSParagraphStyle"))
 	paragraph.Send(sel("release"))
+	result := objc.ID(class("NSMutableAttributedString")).Send(sel("alloc")).
+		Send(sel("initWithString:attributes:"), nsString(text), attributes)
+	pathAttributes := attributes.Send(sel("mutableCopy"))
+	pathAttributes.Send(sel("setObject:forKey:"), systemFont(previewMetaFontSize), nsString("NSFont"))
+	pathAttributes.Send(sel("setObject:forKey:"), objc.ID(classNSColor).Send(sel("secondaryLabelColor")), nsString("NSColor"))
+	textLength := uint64(objc.Send[uint](result, sel("length")))
+	var offset uint64
+	for line := range strings.SplitSeq(text, "\n") {
+		var length uint64
+		for _, character := range line {
+			length += uint64(utf16.RuneLen(character))
+		}
+		if isPreviewPathLine(line) {
+			span := length
+			// The per-line style also covers its newline. AppKit ranges count
+			// UTF-16 units, including both halves of supplementary characters.
+			if offset+span < textLength {
+				span++
+			}
+			result.Send(sel("addAttributes:range:"), pathAttributes, NSRange{Location: offset, Length: span})
+		}
+		offset += length + 1
+	}
+	pathAttributes.Send(sel("release"))
 	if storage := p.previewText.Send(sel("textStorage")); storage != 0 {
 		storage.Send(sel("setAttributedString:"), result)
 	}

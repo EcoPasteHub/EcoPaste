@@ -343,3 +343,22 @@ go test ./internal/logging -run '^$' -bench '^BenchmarkAsyncWriter$' -benchmem -
 ```
 
 `async_writer_test.go` 覆盖队列副本、满队列丢弃、WARN / ERROR 同步脱敏、计数警告重报与无槽保留、零容量通道、关闭排空及重复关闭。定向测试 10 轮、日志包 race 3 轮、`CGO_ENABLED=0 make verify`、`CGO_ENABLED=0 go build ./...`、全项目 race 与 diff 检查通过；没有进行真实崩溃或长时间日志压力验收。
+
+### 文件列表预览
+
+文件预览原先为每一行创建样式字典和 attributed string，再逐段追加到结果。现在一次创建完整正文，共用正文和路径两组属性，逐行按 UTF-16 范围覆盖路径样式，避免每行重复创建 Objective-C 对象及 Go 桥接参数。保留换行的路径属性、正文内容、颜色与字体，以及原有 text storage 更新和滚动复位，不增加缓存。
+
+Apple M1 Pro，`BenchmarkFilePreviewText` 测量实际 setter，包含 NSTextView storage 更新和滚动复位，300ms × 3：
+
+| 输入 | 修改前 | 修改后 |
+| --- | --- | --- |
+| 1 个文件 | 72.8–86.2µs，11744B，565 次分配 | 62.9–63.2µs，8742B，417 次分配 |
+| 64 个文件 | 2.620–2.646ms，820013–820072B，38744 次分配 | 237.6–238.5µs，31686–31687B，1299 次分配 |
+
+```sh
+go test ./internal/native/macos -run '^$' -bench '^BenchmarkFilePreviewText$' -benchmem -benchtime=300ms -count=3
+```
+
+12 组回归对照旧实现的完整富文本与逐 UTF-16 属性，覆盖空文本/空行、单/多文件、中文与 emoji、路径末尾换行、CRLF、NUL 和 Unicode 空白。真实 Panel 的 NSTextView 测试先确认滚离起点，再比较更新后的 selection 与滚动复位。定向测试 3 轮、预览包 race、`CGO_ENABLED=0 make verify`、全项目 race、NSGo v0.4.0 `check` / `test` / 独立开发包构建与 diff 检查通过；`nsgo test` 为 0 个独立用例。
+
+另以独立 `ECOPASTE_HOME` 和 64 个临时文件冷启动开发包，确认两条夹具历史加载及中文/emoji 文件名展示。自动按键未能确认 Popover 的打开，因此不将该过程计为完整预览手工验收；预览样式和滚动由上述真实 AppKit 测试覆盖。临时开发进程已结束，未操作正式数据、跨应用粘贴或测量长期 CPU/能耗。
