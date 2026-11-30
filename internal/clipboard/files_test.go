@@ -46,6 +46,19 @@ func TestDecodeFilesMatchesReference(t *testing.T) {
 	}
 }
 
+func TestDecodeFilesDiscardsEmptySlots(t *testing.T) {
+	for _, separators := range []int{2, 64, 65536} {
+		content := "/tmp/a" + strings.Repeat("\n", separators) + "/tmp/b"
+		got := DecodeFiles(content)
+		if want := []string{"/tmp/a", "/tmp/b"}; !reflect.DeepEqual(got, want) {
+			t.Fatalf("%d separators: got %q, want %q", separators, got, want)
+		}
+		if cap(got) > 2*len(got) {
+			t.Errorf("%d separators: retained %d slots for %d paths", separators, cap(got), len(got))
+		}
+	}
+}
+
 func referenceDecodeFiles(content string) []string {
 	var paths []string
 	for _, line := range strings.Split(content, "\n") {

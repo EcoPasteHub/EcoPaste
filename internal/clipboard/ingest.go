@@ -220,6 +220,9 @@ func DecodeFiles(content string) []string {
 			count++
 		}
 	}
-	clear(paths[count:])
-	return paths[:count]
+	if count < len(paths) {
+		// Do not retain slots for discarded empty lines with the result.
+		return append([]string(nil), paths[:count]...)
+	}
+	return paths
 }
