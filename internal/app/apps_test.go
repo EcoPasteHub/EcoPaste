@@ -112,6 +112,110 @@ func TestAppRegistryIncludesRequiredApps(t *testing.T) {
 	}
 }
 
+func TestAppRegistrySkipsRequiredPathsForResolvedIcons(t *testing.T) {
+	registry, db, store := testAppRegistry(t)
+	ctx := context.Background()
+	icon, err := store.StorePNG(testPNG(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.EnsureApp(ctx, "com.example.persisted", "Zebra", &icon); err != nil {
+		t.Fatal(err)
+	}
+	registry.running = func() []macos.RunningApp {
+		return []macos.RunningApp{
+			{BundleID: "com.example.running", Name: "alpha"},
+			{BundleID: "com.example.persisted", Name: "Changed name"},
+		}
+	}
+	pathCalls := 0
+	registry.pathForID = func(string) string {
+		pathCalls++
+		return "/Applications/unused.app"
+	}
+	apps, err := registry.List(ctx, []string{
+		"", "com.example.persisted", "com.example.running",
+		"com.example.running", "com.example.persisted",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pathCalls != 0 {
+		t.Errorf("bundle path lookups = %d, want 0 for resolved icons", pathCalls)
+	}
+	if len(apps) != 2 || apps[0].ID != "com.example.running" || apps[0].Name != "alpha" ||
+		apps[1].ID != "com.example.persisted" || apps[1].Name != "Zebra" {
+		t.Fatalf("listed apps = %+v", apps)
+	}
+	for _, app := range apps {
+		if app.IconFile == nil {
+			t.Errorf("%s lost its icon", app.ID)
+		}
+	}
+	persisted, err := db.ListApps(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(persisted) != 1 || persisted[0].ID != "com.example.persisted" || persisted[0].Name != "Zebra" {
+		t.Errorf("persisted apps = %+v", persisted)
+	}
+}
+
+func TestAppRegistryKeepsRequiredPathFallbacks(t *testing.T) {
+	registry, db, _ := testAppRegistry(t)
+	ctx := context.Background()
+	if err := db.EnsureApp(ctx, "com.example.missing", "delta", nil); err != nil {
+		t.Fatal(err)
+	}
+	registry.icons.load = func(string) []byte { return nil }
+	pathCalls := map[string]int{}
+	registry.pathForID = func(id string) string {
+		pathCalls[id]++
+		if id == "com.example.unresolved" {
+			return ""
+		}
+		return "/Applications/" + id + ".app"
+	}
+	resolveCalls := 0
+	registry.resolve = func(path string) (macos.RunningApp, error) {
+		resolveCalls++
+		return macos.RunningApp{Name: "Beta", Path: path}, nil
+	}
+	registry.icons.loadPath = func(string) []byte { return testPNG(t) }
+	apps, err := registry.List(ctx, []string{
+		"com.example.missing", "com.example.new", "com.example.unresolved",
+		"com.example.missing", "com.example.new", "com.example.unresolved",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, want := range map[string]int{
+		"com.example.missing": 2, "com.example.new": 1, "com.example.unresolved": 2,
+	} {
+		if pathCalls[id] != want {
+			t.Errorf("bundle path lookups for %s = %d, want %d", id, pathCalls[id], want)
+		}
+	}
+	if resolveCalls != 1 {
+		t.Errorf("metadata lookups = %d, want 1 for the new app", resolveCalls)
+	}
+	if len(apps) != 3 || apps[0].ID != "com.example.new" || apps[0].Name != "Beta" ||
+		apps[1].ID != "com.example.unresolved" || apps[1].Name != "com.example.unresolved" ||
+		apps[2].ID != "com.example.missing" || apps[2].Name != "delta" {
+		t.Fatalf("listed apps = %+v", apps)
+	}
+	if apps[0].IconFile == nil || apps[1].IconFile != nil || apps[2].IconFile != nil {
+		t.Errorf("required app icons = %+v", apps)
+	}
+	persisted, err := db.ListApps(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(persisted) != 1 || persisted[0].ID != "com.example.missing" || persisted[0].IconFile != nil {
+		t.Errorf("persisted apps = %+v", persisted)
+	}
+}
+
 func TestAppRegistryAddRefreshesWithoutDuplicates(t *testing.T) {
 	registry, db, store := testAppRegistry(t)
 	ctx := context.Background()

@@ -74,12 +74,16 @@ func (r *appRegistry) List(ctx context.Context, requiredIDs []string) ([]databas
 		if id == "" {
 			continue
 		}
+		index, exists := byID[id]
+		if exists && known[index].IconFile != nil {
+			continue
+		}
 		path := ""
 		if r.pathForID != nil {
 			path = r.pathForID(id)
 		}
-		if index, ok := byID[id]; ok {
-			if known[index].IconFile == nil && path != "" {
+		if exists {
+			if path != "" {
 				known[index].IconFile = r.icons.FileAtPath(id, path)
 			}
 			continue

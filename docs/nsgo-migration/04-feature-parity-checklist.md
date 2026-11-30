@@ -299,6 +299,8 @@
 
 同日图标存储续查：D-26 / C-13 的尺寸不变图标跳过重采样，仍统一转为 8 位 PNG；`TestDownscalePNGMatchesResampling` 的 54 组输入逐字节匹配原结果，`TestDownscalePNGRejectsInvalidInput` 覆盖失败路径。全项目 Go 检查、构建和静态分析通过；缓存格式和文件名契约不变。
 
+同日来源应用列表续查：D-25 对已有图标的应用跳过无用 bundle 路径查询；`TestAppRegistrySkipsRequiredPathsForResolvedIcons`、`TestAppRegistryKeepsRequiredPathFallbacks` 验证查询次数、缺图标回退、排序与数据库内容。Go 检查、构建、应用包 race 和静态分析通过，来源应用规则与显示语义不变。
+
 ## 12. 验收记录规则
 
 - 每完成一项，把状态改为 `已通过`，并在验证列补充实际命令、截图路径或手动步骤编号。

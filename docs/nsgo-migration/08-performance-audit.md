@@ -276,3 +276,11 @@ go test ./internal/storage -run '^TestDownscalePNG' -bench '^BenchmarkDownscaleP
 ```
 
 通过存储包完整测试、`CGO_ENABLED=0 make verify`、`CGO_ENABLED=0 go build ./...`、`staticcheck ./...` 和 diff 检查。此项只减少规范化时的临时缓冲，不修改原生图标获取、缓存或界面行为；未测量整应用长期内存或能耗。
+
+### 来源应用列表
+
+`appRegistry.List` 原先为每个必显应用先查询 bundle 路径，再判断已有记录是否已带图标；这类查询的结果会被丢弃。现在先复用 ID 索引检查图标，仅缺图标或新增应用沿用路径查询和回退流程，不增加缓存或改变持久化策略。
+
+计数桩回归中，已有图标的历史/运行中应用及重复 ID 从 4 次路径查询降为 0 次；新增且成功获取图标的重复 ID 从 2 次降为 1 次。缺失图标、无法解析路径的重复 ID 仍走原有回退，应用名称、大小写无关排序、去重和数据库内容保持不变。本项只断言取消了无效原生调用，不将调用次数换算为界面耗时。
+
+通过 `TestAppRegistry*`、`CGO_ENABLED=0 make verify`、`CGO_ENABLED=0 go build ./...`、应用包 race、`staticcheck ./...` 和 diff 检查。没有更改设置界面结构或应用处理规则，未操作真实应用配置。
