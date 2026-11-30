@@ -370,3 +370,23 @@ go test ./internal/native/macos -run '^$' -bench '^BenchmarkFilePreviewText$' -b
 `TestHistoryRowReplacementRemeasuresNote` 在真实 Panel 中单独更新 `rows`，覆盖相同 ID 的备注增长/缩短、悬停显示原文开/关，以及更短列表的更新边界，同时核对缓存高度、NSTableView 行槽高度和选择。旧代码的四个等长替换分支均失败：短→长保留 52pt / 行槽 58pt，但应为 84pt / 90pt；长→短则相反。严格追加、宽度变化、前缀变化和缓存数量不匹配继续由原有单测覆盖。
 
 修复后 8 个原生回归分支及相关布局、选择、追加测试连续 3 轮通过，定向 race、`CGO_ENABLED=0 make verify`、全项目 race、staticcheck v0.8.2、NSGo v0.4.0 `check` / `test` / 独立开发构建和 diff 检查通过；`nsgo test` 为 0 个独立用例。此项修正缓存失效条件，不声称减少完整替换的测量开销，未重跑物理键鼠、多屏或用户真实历史的人工验收。
+
+### 备份导出复制缓冲
+
+`writePayload` 原先为数据库、每个资源及设置文件各分配一次 `io.Copy` 缓冲。现在一次导出创建一个 32KiB 缓冲，沿既有 `addFile` / `addDir` 调用传递并复用。仍通过 `contextReader` 在最多 32KiB 的读取片段间检查取消，保留 ZIP 条目顺序、压缩方法、mtime、过滤和错误路径；导入、解包和加密实现不变。
+
+Apple M1 Pro，`BenchmarkWritePayloadResources`，每个资源 1KiB。预热压缩器后关闭 GC，以固定 10 次操作、3 轮对比分配，避免 ZIP 压缩器的池被 GC 清空而混入额外分配：
+
+| 资源文件数 | 修改前 | 修改后 |
+| --- | --- | --- |
+| 1 个 | 约 109248B，101 次分配 | 约 43700B，99 次分配 |
+| 128 个 | 约 4449434B，3168 次分配 | 约 222363B，3039 次分配 |
+
+128 个资源每次减少 129 个复制缓冲，约 4.03MiB。默认 GC 的基准也确认分配下降，但耗时与压缩器缓存波动较大，不记录为稳定速度收益；基准只测 ZIP 写入，不含数据库快照与最终 fsync。
+
+```sh
+GOGC=off go test ./internal/backup -run '^$' -bench '^BenchmarkWritePayloadResources$' -benchmem -benchtime=10x -count=3
+go test ./internal/backup -run '^$' -bench '^BenchmarkWritePayloadResources$' -benchmem -benchtime=300ms -count=3
+```
+
+`TestWritePayloadPreservesEntries` 验证数据库、按完整路径排序的嵌套资源、设置与 manifest 的顺序、临时文件过滤、mtime、空文件和跨 32KiB 内容，并逐条对照旧复制方式的 Deflate 字节。新测试在基线和修改后都通过；备份完整测试 3 轮、备份 race、`CGO_ENABLED=0 make verify`、`CGO_ENABLED=0 go build ./...`、全项目 race 和 diff 检查通过，既有压缩中取消和明文/加密往返测试继续通过。没有操作真实用户备份或更改数据契约。

@@ -45,15 +45,16 @@ func writePayload(ctx context.Context, file io.Writer, src payloadSource) error 
 		writer.Close()
 		return err
 	}
-	if err := addFile(ctx, writer, src.Database, "db/clipboard.db", true); err != nil {
+	buffer := make([]byte, 32*1024)
+	if err := addFile(ctx, writer, src.Database, "db/clipboard.db", true, buffer); err != nil {
 		writer.Close()
 		return err
 	}
-	if err := addDir(ctx, writer, src.Resources, "resources"); err != nil {
+	if err := addDir(ctx, writer, src.Resources, "resources", buffer); err != nil {
 		writer.Close()
 		return err
 	}
-	if err := addFile(ctx, writer, src.Settings, "config/settings.json", false); err != nil {
+	if err := addFile(ctx, writer, src.Settings, "config/settings.json", false, buffer); err != nil {
 		writer.Close()
 		return err
 	}
@@ -80,7 +81,7 @@ func writeManifest(writer *zip.Writer, manifest backupManifest) error {
 	return nil
 }
 
-func addFile(ctx context.Context, writer *zip.Writer, path, name string, required bool) error {
+func addFile(ctx context.Context, writer *zip.Writer, path, name string, required bool, buffer []byte) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -114,13 +115,13 @@ func addFile(ctx context.Context, writer *zip.Writer, path, name string, require
 		return fmt.Errorf(i18n.T(i18n.BackupOpenSource), name, err)
 	}
 	defer file.Close()
-	if _, err := io.Copy(entry, contextReader{ctx: ctx, source: file}); err != nil {
+	if _, err := io.CopyBuffer(entry, contextReader{ctx: ctx, source: file}, buffer); err != nil {
 		return fmt.Errorf(i18n.T(i18n.BackupWriteEntry), name, err)
 	}
 	return nil
 }
 
-func addDir(ctx context.Context, writer *zip.Writer, root, prefix string) error {
+func addDir(ctx context.Context, writer *zip.Writer, root, prefix string, buffer []byte) error {
 	if root == "" {
 		return nil
 	}
@@ -160,7 +161,7 @@ func addDir(ctx context.Context, writer *zip.Writer, root, prefix string) error 
 		if err != nil {
 			return err
 		}
-		if err := addFile(ctx, writer, path, name, true); err != nil {
+		if err := addFile(ctx, writer, path, name, true, buffer); err != nil {
 			return err
 		}
 	}
