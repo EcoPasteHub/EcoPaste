@@ -577,3 +577,26 @@ CGO_ENABLED=0 go test ./internal/native/macos -run '^$' -bench '^BenchmarkSettin
 新增 `TestDecodeFilesDiscardsEmptySlots` 对照两条路径内容，并为返回切片设置与有效路径数成比例的容量预算，覆盖 2 / 64 / 65536 个分隔符；修改前两种较大输入实际失败，修正后与原有边界/162 组对照各 3 轮通过。普通 1 / 3 / 100 / 1000 条路径的基准各 3 轮仍为 16 / 48 / 1792 / 16384B、均 1 次分配；内部空行路径接受一次小结果复制，以免长期保留大槽位数组。
 
 全项目格式、vet、Go/race、构建、staticcheck 与 diff 检查通过，另经只读代码复核；未增加缓存、解析规则或不必要的测试抽象。真实文件复制、Finder 拖放及跨应用粘贴未重跑。
+
+### 数据库内容哈希与可空字段扫描
+
+内容哈希使用当前 BLAKE3 依赖的 `WriteString`，摘要与十六进制编码写入栈上固定数组，只为最终字符串分配内存。输入仍逐字节为 `<kind>:<content>`，没有修改去重规则。原实现的字符串转字节已被 Go 优化，本项不声称减少整份内容复制。
+
+行扫描的 `sql.NullString` / `sql.NullInt64` 已因 `Scan` 持有地址；可空字段现在直接引用各自行扫描容器中的值，避免辅助函数再次按值复制并分配。容器随返回字段存活，每行相互独立；NULL 和列表省略规则不变。
+
+Apple M1 Pro，300ms × 3：
+
+| 场景 | 修改前 | 修改后 |
+| --- | --- | --- |
+| 内容哈希，0 / 32 / 1024B | 120B，3 次分配 | 64B，1 次分配 |
+| 80 条文本分页 | 约 180904B，3199 次分配 | 约 161706B，2319 次分配 |
+| 完整可空字段的预准备行扫描 | 3640B，116 次分配 | 3400B，105 次分配 |
+
+分页每次约减少 18.75KiB、880 次分配；1MiB 内容哈希也仅需最终字符串的一次分配。并行负载下耗时波动明显，以上只衡量局部累计 Go 分配，不推断整应用 CPU、延迟或 RSS。
+
+```sh
+CGO_ENABLED=0 go test ./internal/database -count=3
+CGO_ENABLED=0 go test ./internal/database -run '^$' -bench '^(BenchmarkHash|BenchmarkScanItemRow|BenchmarkPageTextItems)$' -benchmem -benchtime=300ms -count=3
+```
+
+哈希对照一次性 BLAKE3，覆盖全部业务种类、空/自定义种类、中文、NUL、非法 UTF-8、分块边界与大文本。真实数据库回归覆盖 NULL、完整字段、跨行指针隔离以及后续扫描不覆盖既有结果。全项目格式、vet、Go/race、构建、staticcheck 与 diff 检查通过，并经独立只读复核；未操作真实用户数据库，未重跑物理复制与跨应用粘贴，功能状态不变。

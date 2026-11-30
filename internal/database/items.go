@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"database/sql"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"strings"
@@ -108,10 +109,14 @@ type Page struct {
 // Hash returns the dedupe key, blake3("<kind>:<content>").
 func Hash(kind Kind, content string) string {
 	hasher := blake3.New()
-	_, _ = hasher.Write([]byte(kind))
-	_, _ = hasher.Write([]byte(":"))
-	_, _ = hasher.Write([]byte(content))
-	return fmt.Sprintf("%x", hasher.Sum(nil))
+	_, _ = hasher.WriteString(string(kind))
+	_, _ = hasher.WriteString(":")
+	_, _ = hasher.WriteString(content)
+	var digest [32]byte
+	hasher.Sum(digest[:0])
+	var encoded [64]byte
+	hex.Encode(encoded[:], digest[:])
+	return string(encoded[:])
 }
 
 // NewID returns a UUID v4 string.
@@ -416,30 +421,30 @@ func scanItemRow(row scanner, withAppName bool) (*Item, error) {
 		value := SubKind(subKind.String)
 		item.SubKind = &value
 	}
-	item.GroupID = nullable(groupID)
-	item.SourceAppID = nullable(sourceAppID)
-	item.SearchText = nullable(searchText)
-	item.Summary = nullable(summary)
-	item.FileTypes = nullable(fileTypes)
-	item.Note = nullable(note)
-	item.SourceAppName = nullable(appName)
-	item.SourceAppIcon = nullable(appIcon)
-	item.Size = nullableInt(size)
-	item.Width = nullableInt(width)
-	item.Height = nullableInt(height)
+	item.GroupID = nullable(&groupID)
+	item.SourceAppID = nullable(&sourceAppID)
+	item.SearchText = nullable(&searchText)
+	item.Summary = nullable(&summary)
+	item.FileTypes = nullable(&fileTypes)
+	item.Note = nullable(&note)
+	item.SourceAppName = nullable(&appName)
+	item.SourceAppIcon = nullable(&appIcon)
+	item.Size = nullableInt(&size)
+	item.Width = nullableInt(&width)
+	item.Height = nullableInt(&height)
 	item.CreatedAt = parseTime(createdAt)
 	item.UpdatedAt = parseTime(updatedAt)
 	return &item, nil
 }
 
-func nullable(v sql.NullString) *string {
+func nullable(v *sql.NullString) *string {
 	if !v.Valid {
 		return nil
 	}
 	return &v.String
 }
 
-func nullableInt(v sql.NullInt64) *int64 {
+func nullableInt(v *sql.NullInt64) *int64 {
 	if !v.Valid {
 		return nil
 	}
