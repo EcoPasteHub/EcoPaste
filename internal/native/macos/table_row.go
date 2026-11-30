@@ -46,7 +46,6 @@ var (
 // NSTableCellView has no writable tag and layoutHistoryRow only receives
 // the cell, so the state travels beside the view.
 type rowLayout struct {
-	textMode    bool
 	hasPreview  bool
 	titleText   string
 	previewText string
@@ -239,7 +238,6 @@ func fillHistoryRow(cell objc.ID, row HistoryRow, display PanelDisplay, revealOr
 		textMode = true
 	}
 
-	layout.textMode = textMode
 	layout.showImage = showImage
 	layout.titleText = titleText
 	layout.detailText = detailText
@@ -261,6 +259,9 @@ func fillHistoryRow(cell objc.ID, row HistoryRow, display PanelDisplay, revealOr
 	title.Send(sel("setHidden:"), !textMode)
 	preview.Send(sel("setHidden:"), !textMode || previewText == "")
 	imageView.Send(sel("setHidden:"), !showImage)
+	if !showImage {
+		imageView.Send(sel("setImage:"), objc.ID(0))
+	}
 
 	weight := 0.2
 	if row.Kind == "text" {
@@ -304,6 +305,7 @@ func fillFileRows(cell objc.ID, files []HistoryFile, selected bool) {
 		label := viewWithTag(cell, fileRowLabelTag(index))
 		if index >= len(files) {
 			icon.Send(sel("setHidden:"), true)
+			icon.Send(sel("setImage:"), objc.ID(0))
 			label.Send(sel("setHidden:"), true)
 			continue
 		}
