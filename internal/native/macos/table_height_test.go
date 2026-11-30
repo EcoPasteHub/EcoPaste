@@ -16,7 +16,7 @@ func TestReusedRowHeightsOnlyExtendsUnchangedPrefix(t *testing.T) {
 		want     int
 	}{
 		{"append reuses every previous height", rowsWithIDs("a", "b", "c", "d"), heights, 420, 420, 3},
-		{"identical list reuses everything", rowsWithIDs("a", "b", "c"), heights, 420, 420, 3},
+		{"same-length replacement is remeasured", rowsWithIDs("a", "b", "c"), heights, 420, 420, 0},
 		{"changed prefix row is not reusable", rowsWithIDs("a", "x", "c", "d"), heights, 420, 420, 0},
 		{"shorter list is not an append", rowsWithIDs("a", "b"), heights, 420, 420, 0},
 		{"width change invalidates heights", rowsWithIDs("a", "b", "c", "d"), heights, 420, 500, 0},

@@ -309,6 +309,8 @@
 
 同日文件预览续查：P-09 / P-10 共用完整正文和路径两组富文本属性，减少逐行对象创建。`TestFilePreviewTextPreservesAttributedRuns` 对照旧实现的完整属性和 Unicode 范围，`TestFilePreviewTextPreservesSelectionAndScrollReset` 验证真实 Panel 的 selection 与滚动复位；全项目 Go/race、NSGo 检查与独立开发构建通过。隔离夹具冷启动确认历史加载，未确认自动按键打开 Popover，不更新为完整人工预览验收；文件展示行为和功能状态不变。
 
+同日行高缓存续查：U-01 的完整列表替换重新测量高度，修复同 ID 备注增长/缩短后沿用旧高度的问题，仅加载下一页的严格追加复用前缀。`TestHistoryRowReplacementRemeasuresNote` 的 8 个实际 AppKit 分支覆盖悬停原文开/关、等长和更短列表、原生行槽高度与选择保留，旧代码的 4 个等长分支可复现失败；修复后定向 3 轮、全项目 Go/race、静态分析、NSGo 检查和独立开发构建通过，未更新为新一轮物理键鼠验收。
+
 ## 12. 验收记录规则
 
 - 每完成一项，把状态改为 `已通过`，并在验证列补充实际命令、截图路径或手动步骤编号。

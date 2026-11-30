@@ -362,3 +362,11 @@ go test ./internal/native/macos -run '^$' -bench '^BenchmarkFilePreviewText$' -b
 12 组回归对照旧实现的完整富文本与逐 UTF-16 属性，覆盖空文本/空行、单/多文件、中文与 emoji、路径末尾换行、CRLF、NUL 和 Unicode 空白。真实 Panel 的 NSTextView 测试先确认滚离起点，再比较更新后的 selection 与滚动复位。定向测试 3 轮、预览包 race、`CGO_ENABLED=0 make verify`、全项目 race、NSGo v0.4.0 `check` / `test` / 独立开发包构建与 diff 检查通过；`nsgo test` 为 0 个独立用例。
 
 另以独立 `ECOPASTE_HOME` 和 64 个临时文件冷启动开发包，确认两条夹具历史加载及中文/emoji 文件名展示。自动按键未能确认 Popover 的打开，因此不将该过程计为完整预览手工验收；预览样式和滚动由上述真实 AppKit 测试覆盖。临时开发进程已结束，未操作正式数据、跨应用粘贴或测量长期 CPU/能耗。
+
+### 历史行高度缓存失效
+
+完整替换列表时，原生表格原先只根据相同 ID 判断是否复用行高。同一条历史的备注变长或变短后，可能继续沿用旧高度；NSGo 会省略未变的 `display` 属性，不能依赖它稍后重算高度。现在仅在列表严格追加、已有 ID 前缀和宽度不变时复用，完整替换重新测量，保留加载下一页的复用和原有选择规则，不增加逐字段内容缓存。
+
+`TestHistoryRowReplacementRemeasuresNote` 在真实 Panel 中单独更新 `rows`，覆盖相同 ID 的备注增长/缩短、悬停显示原文开/关，以及更短列表的更新边界，同时核对缓存高度、NSTableView 行槽高度和选择。旧代码的四个等长替换分支均失败：短→长保留 52pt / 行槽 58pt，但应为 84pt / 90pt；长→短则相反。严格追加、宽度变化、前缀变化和缓存数量不匹配继续由原有单测覆盖。
+
+修复后 8 个原生回归分支及相关布局、选择、追加测试连续 3 轮通过，定向 race、`CGO_ENABLED=0 make verify`、全项目 race、staticcheck v0.8.2、NSGo v0.4.0 `check` / `test` / 独立开发构建和 diff 检查通过；`nsgo test` 为 0 个独立用例。此项修正缓存失效条件，不声称减少完整替换的测量开销，未重跑物理键鼠、多屏或用户真实历史的人工验收。

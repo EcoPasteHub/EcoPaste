@@ -267,11 +267,10 @@ func (p *Panel) setRows(rows []HistoryRow) {
 }
 
 // reusedRowHeights reports how many leading heights can be kept for rows.
-// Heights are only reusable when the list was measured at the same width
-// and the new rows extend the previous ones without changing their prefix,
-// which is exactly how the next history page is appended.
+// Heights are reusable only for a strict append at the same width. A full
+// replacement may keep the same IDs while changing notes and content.
 func reusedRowHeights(previous []HistoryRow, previousHeights []float64, rows []HistoryRow, previousWidth, width float64) int {
-	if len(previousHeights) != len(previous) || previousWidth != width || !rowsExtend(previous, rows) {
+	if len(rows) <= len(previous) || len(previousHeights) != len(previous) || previousWidth != width || !rowsExtend(previous, rows) {
 		return 0
 	}
 	return len(previous)
