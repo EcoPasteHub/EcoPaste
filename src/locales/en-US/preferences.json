@@ -192,8 +192,18 @@
           "title": "Maximum Files Shown"
         },
         "imageMaxHeight": {
-          "description": "Limit thumbnail height for image records in the list.",
-          "title": "Maximum Image Height"
+          "description": "Fine-tune the maximum inline preview height for image cards.",
+          "title": "Custom Image Preview Height"
+        },
+        "imagePreviewSize": {
+          "description": "Choose the inline preview height for image cards in the clipboard list.",
+          "options": {
+            "custom": "Custom",
+            "large": "Large (280px)",
+            "medium": "Medium (180px)",
+            "small": "Small (120px)"
+          },
+          "title": "Image Preview Size"
         },
         "language": {
           "description": "Switch the EcoPaste interface language.",
@@ -493,7 +503,7 @@
           "title": "Hover Preview"
         },
         "space": {
-          "description": "Hold Space to preview the currently selected record.",
+          "description": "Press Space to quick-look images, or hold Space to preview other selected records.",
           "title": "Space Preview"
         }
       },

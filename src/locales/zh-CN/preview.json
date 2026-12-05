@@ -20,6 +20,17 @@
     "filesLoaded": "{{count}} 项已加载",
     "unknownSize": "未知尺寸"
   },
+  "quickLook": {
+    "actualSize": "实际尺寸 (100%)",
+    "close": "关闭预览",
+    "closeHint": "关闭 (Esc / Space)",
+    "fitToScreen": "适应屏幕",
+    "hints": {
+      "close": "Space / Esc：关闭",
+      "navigate": "↑ / ↓：切换",
+      "paste": "Enter：粘贴"
+    }
+  },
   "title": {
     "files": "{{count}} 个项目",
     "image": "图片预览",

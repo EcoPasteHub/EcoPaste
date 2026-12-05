@@ -377,7 +377,7 @@ function previewMeta(
 /**
  * 格式化字节大小为紧凑文本。
  */
-function formatBytes(value: number) {
+export function formatBytes(value: number) {
   const units = ["B", "KB", "MB", "GB", "TB"];
   let size = value;
   let unitIndex = 0;

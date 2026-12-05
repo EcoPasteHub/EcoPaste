@@ -31,6 +31,10 @@ import VirtuosoScroller, {
   type VirtuosoScrollerChildrenProps,
 } from "@/components/VirtuosoScroller";
 import { TAURI_EVENT } from "@/constants/events";
+import {
+  isImagePreviewItem,
+  resolveImagePreviewHeight,
+} from "@/constants/imagePreview";
 import { buildItemActionLabels } from "@/constants/itemActions";
 import {
   parseWindowOpenGroupId,
@@ -95,6 +99,7 @@ const List: FC = () => {
   const itemElementMapRef = useRef(new Map<string, HTMLDivElement>());
   const closePreviewRef = useRef<(reason: string) => void>(() => {});
   const displaySettingsMountedRef = useRef(false);
+  const imagePreviewHeightMountedRef = useRef(false);
   const keywordRef = useRef("");
   const reloadCurrentRangeRef = useRef<() => void>(() => {});
   const deferredReloadRef = useRef(false);
@@ -116,6 +121,7 @@ const List: FC = () => {
   const deleteFavoriteItemsOnlyInFavoriteGroup =
     settings.clipboard.content.deleteFavoriteItemsOnlyInFavoriteGroup;
   const { fileMaxCount } = display;
+  const imagePreviewHeight = resolveImagePreviewHeight(display);
   const showOriginalPreview = settings.clipboard.content.showOriginalPreview;
   const quickActionLabels = buildItemActionLabels(t);
   const currentGroupName = getCurrentGroupName(customGroups, groupId);
@@ -149,6 +155,7 @@ const List: FC = () => {
     handleKeyboardPreviewMove,
     handlePreviewAreaPointerLeave,
     handlePreviewSpaceDown,
+    handleToggleImageQuickLook,
     previewSession,
   } = useClipboardPreviewController({
     getActiveItem,
@@ -181,6 +188,16 @@ const List: FC = () => {
     closePreviewRef.current("displaySettingChange");
     reloadCurrentRangeRef.current();
   }, [fileMaxCount, redactSecrets]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 仅在图片内联预览高度变化时收起锚点可能漂移的预览
+  useEffect(() => {
+    if (!imagePreviewHeightMountedRef.current) {
+      imagePreviewHeightMountedRef.current = true;
+      return;
+    }
+
+    closePreviewRef.current("imagePreviewSizeChange");
+  }, [imagePreviewHeight]);
 
   /**
    * 从 Rust 拉取自定义分组，用于空状态展示当前分组名称。
@@ -865,6 +882,11 @@ const List: FC = () => {
       openClipboardItemLink(item.id, item.subKind === "email");
     };
 
+    const handleQuickLook = () => {
+      setSelectedId(item.id);
+      handleToggleImageQuickLook(item);
+    };
+
     const handleEditNote = () => {
       handleOpenNote(item, "editNote");
     };
@@ -1026,6 +1048,7 @@ const List: FC = () => {
           onPointerLeave={handlePointerLeave}
           onPointerMove={handlePointerMove}
           onQuickAction={handleQuickAction}
+          onQuickLook={isImagePreviewItem(item) ? handleQuickLook : void 0}
           onQuickPaste={hintKey ? handleQuickPaste : void 0}
           quickActionLabels={quickActionLabels}
           quickActions={visibleQuickActions}

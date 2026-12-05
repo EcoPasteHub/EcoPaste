@@ -116,12 +116,21 @@ pub struct PreviewLayout {
     pub placement: PreviewPlacement,
 }
 
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum PreviewMode {
+    #[default]
+    Popover,
+    QuickLook,
+}
+
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ClipboardPreviewState {
     pub request_id: u64,
     pub session_id: u64,
     pub item_id: String,
+    pub mode: PreviewMode,
     pub anchor: PreviewAnchorRect,
     pub scale_factor: f64,
     pub work_area: PreviewWorkArea,
@@ -134,6 +143,7 @@ pub fn show_clipboard_preview(
     app: &AppHandle,
     item_id: String,
     anchor: PreviewAnchorRect,
+    mode: PreviewMode,
 ) -> Result<Option<ClipboardPreviewState>> {
     validate_anchor(&anchor)?;
 
@@ -150,13 +160,15 @@ pub fn show_clipboard_preview(
     let scale_factor = monitor.scale_factor();
     let clipboard_window = clipboard_window_rect(app);
     let layout = build_preview_layout(&anchor, scale_factor, &work_area, clipboard_window.as_ref());
+    let ignore_cursor_events = mode != PreviewMode::QuickLook;
 
-    prepare_preview_window_for_show(app, &window, &work_area)?;
+    prepare_preview_window_for_show(app, &window, &work_area, ignore_cursor_events)?;
 
     let state = ClipboardPreviewState {
         request_id,
         session_id,
         item_id,
+        mode,
         anchor,
         scale_factor,
         work_area: PreviewWorkArea {
@@ -170,10 +182,9 @@ pub fn show_clipboard_preview(
     };
 
     set_preview_state(Some(state.clone()));
-    window
-        .emit(PREVIEW_UPDATED_EVENT, &state)
+    app.emit(PREVIEW_UPDATED_EVENT, &state)
         .map_err(|e| anyhow::anyhow!(e))?;
-    show_preview_window(app, &window, &work_area)?;
+    show_preview_window(app, &window, &work_area, ignore_cursor_events)?;
 
     Ok(Some(state))
 }
@@ -183,10 +194,11 @@ pub fn close_clipboard_preview(app: &AppHandle) -> Result<()> {
     let request_id = PREVIEW_REQUEST_ID.fetch_add(1, Ordering::SeqCst) + 1;
     set_preview_state(None);
 
+    app.emit(PREVIEW_UPDATED_EVENT, Option::<ClipboardPreviewState>::None)
+        .map_err(|e| anyhow::anyhow!(e))?;
+
     if let Some(window) = app.get_webview_window(CLIPBOARD_PREVIEW_WINDOW_LABEL) {
-        window
-            .emit(PREVIEW_UPDATED_EVENT, Option::<ClipboardPreviewState>::None)
-            .map_err(|e| anyhow::anyhow!(e))?;
+        let _ = window.set_ignore_cursor_events(true);
         schedule_preview_window_hide(app.clone(), window, request_id);
     }
 
@@ -198,14 +210,51 @@ pub fn close_clipboard_preview_now(app: &AppHandle) -> Result<()> {
     PREVIEW_REQUEST_ID.fetch_add(1, Ordering::SeqCst);
     set_preview_state(None);
 
+    app.emit(PREVIEW_UPDATED_EVENT, Option::<ClipboardPreviewState>::None)
+        .map_err(|e| anyhow::anyhow!(e))?;
+
     if let Some(window) = app.get_webview_window(CLIPBOARD_PREVIEW_WINDOW_LABEL) {
-        window
-            .emit(PREVIEW_UPDATED_EVENT, Option::<ClipboardPreviewState>::None)
-            .map_err(|e| anyhow::anyhow!(e))?;
         hide_preview_window(app, &window)?;
     }
 
     Ok(())
+}
+
+/// 判断当前是否处于可交互的 QuickLook 预览态，且物理坐标落在该预览窗口矩形内。
+/// 用于阻止 Windows 外部点击钩子误收剪贴板窗口，同时允许点击副屏外部区域正常收起。
+#[cfg(target_os = "windows")]
+pub fn interactive_preview_contains_physical_point(app: &AppHandle, x: i32, y: i32) -> bool {
+    let is_quick_look = PREVIEW_STATE
+        .lock()
+        .unwrap_or_else(|poisoned| {
+            log::error!("preview state mutex poisoned on interactive check, recovering");
+            poisoned.into_inner()
+        })
+        .as_ref()
+        .is_some_and(|state| state.mode == PreviewMode::QuickLook);
+
+    if !is_quick_look {
+        return false;
+    }
+
+    let Some(window) = app.get_webview_window(CLIPBOARD_PREVIEW_WINDOW_LABEL) else {
+        return false;
+    };
+    if !window.is_visible().unwrap_or(false) {
+        return false;
+    }
+
+    let Ok(position) = window.outer_position() else {
+        return false;
+    };
+    let Ok(size) = window.outer_size() else {
+        return false;
+    };
+
+    x >= position.x
+        && x < position.x + size.width as i32
+        && y >= position.y
+        && y < position.y + size.height as i32
 }
 
 /// 剪贴板窗口开始隐藏时压制后续过期 show 请求，并立即收起预览窗口。
@@ -355,16 +404,20 @@ fn ensure_preview_window(app: &AppHandle) -> Result<WebviewWindow> {
     Ok(window)
 }
 
-fn raise_preview_window(app: &AppHandle, window: &WebviewWindow) -> Result<()> {
+fn raise_preview_window(
+    app: &AppHandle,
+    window: &WebviewWindow,
+    ignore_cursor_events: bool,
+) -> Result<()> {
     #[cfg(target_os = "macos")]
     {
         let _ = window;
-        set_macos_preview_panel_level(app)
+        set_macos_preview_panel_level(app, ignore_cursor_events)
     }
 
     #[cfg(target_os = "windows")]
     {
-        let _ = app;
+        let _ = (app, ignore_cursor_events);
         window
             .set_always_on_top(true)
             .map_err(|e| anyhow::anyhow!(e))?;
@@ -378,12 +431,13 @@ fn prepare_preview_window_for_show(
     app: &AppHandle,
     window: &WebviewWindow,
     work_area: &PhysicalRect<i32, u32>,
+    ignore_cursor_events: bool,
 ) -> Result<()> {
     apply_preview_window_bounds(window, work_area)?;
     window
-        .set_ignore_cursor_events(true)
+        .set_ignore_cursor_events(ignore_cursor_events)
         .map_err(|e| anyhow::anyhow!(e))?;
-    raise_preview_window(app, window)
+    raise_preview_window(app, window, ignore_cursor_events)
 }
 
 /// 平台 show 收口点；成功后推进生命周期到 `Visible`，使未触发的空闲销毁计时器过期。
@@ -391,16 +445,17 @@ fn show_preview_window(
     app: &AppHandle,
     window: &WebviewWindow,
     work_area: &PhysicalRect<i32, u32>,
+    ignore_cursor_events: bool,
 ) -> Result<()> {
     #[cfg(target_os = "macos")]
     {
         let _ = window;
-        show_macos_preview_panel(app, work_area)?;
+        show_macos_preview_panel(app, work_area, ignore_cursor_events)?;
     }
 
     #[cfg(target_os = "windows")]
     {
-        let _ = work_area;
+        let _ = (work_area, ignore_cursor_events);
         window.show().map_err(|e| anyhow::anyhow!(e))?;
         raise_windows_preview_window(window, true)?;
     }
@@ -414,6 +469,8 @@ fn show_preview_window(
 /// 对已隐藏窗口的重复 hide（如剪贴板窗口隐藏时的压制路径）也会走到这里，
 /// 由生命周期管理器对重复进入 `HiddenWarm` 去重计时。
 fn hide_preview_window(app: &AppHandle, window: &WebviewWindow) -> Result<()> {
+    let _ = window.set_ignore_cursor_events(true);
+
     #[cfg(target_os = "macos")]
     {
         let _ = window;
@@ -460,13 +517,13 @@ fn setup_macos_preview_panel(app: &AppHandle, window: &WebviewWindow) -> Result<
 }
 
 #[cfg(target_os = "macos")]
-fn set_macos_preview_panel_level(app: &AppHandle) -> Result<()> {
+fn set_macos_preview_panel_level(app: &AppHandle, ignore_cursor_events: bool) -> Result<()> {
     let handle = app.clone();
 
     app.run_on_main_thread(move || {
         if let Ok(panel) = handle.get_webview_panel(CLIPBOARD_PREVIEW_WINDOW_LABEL) {
             panel.set_level(PanelLevel::Status.value());
-            panel.set_ignores_mouse_events(true);
+            panel.set_ignores_mouse_events(ignore_cursor_events);
         }
     })
     .map_err(|e| anyhow::anyhow!(e))?;
@@ -475,7 +532,11 @@ fn set_macos_preview_panel_level(app: &AppHandle) -> Result<()> {
 }
 
 #[cfg(target_os = "macos")]
-fn show_macos_preview_panel(app: &AppHandle, work_area: &PhysicalRect<i32, u32>) -> Result<()> {
+fn show_macos_preview_panel(
+    app: &AppHandle,
+    work_area: &PhysicalRect<i32, u32>,
+    ignore_cursor_events: bool,
+) -> Result<()> {
     let handle = app.clone();
     let preview_window = get_window(app, CLIPBOARD_PREVIEW_WINDOW_LABEL)?;
     let work_area = *work_area;
@@ -487,7 +548,7 @@ fn show_macos_preview_panel(app: &AppHandle, work_area: &PhysicalRect<i32, u32>)
             let panel = handle
                 .get_webview_panel(CLIPBOARD_PREVIEW_WINDOW_LABEL)
                 .map_err(|e| anyhow::anyhow!("preview panel not found: {e:?}"))?;
-            panel.set_ignores_mouse_events(true);
+            panel.set_ignores_mouse_events(ignore_cursor_events);
             panel.set_level(PanelLevel::Status.value());
             panel.show();
             Ok(())
@@ -506,6 +567,7 @@ fn hide_macos_preview_panel(app: &AppHandle) -> Result<()> {
 
     app.run_on_main_thread(move || {
         if let Ok(panel) = handle.get_webview_panel(CLIPBOARD_PREVIEW_WINDOW_LABEL) {
+            panel.set_ignores_mouse_events(true);
             panel.hide();
         }
     })

@@ -65,6 +65,8 @@ export type WindowOpenGroupSelection = "preserve" | "all" | `group:${string}`;
 
 export type PreviewHoverDelayMs = "ms300" | "ms500" | "ms1000";
 
+export type ImagePreviewSize = "small" | "medium" | "large" | "custom";
+
 export type UpdateFrequency = "daily" | "weekly" | "monthly";
 
 export type OnboardingLegacyImportType = "normal" | "favorite";
@@ -110,6 +112,7 @@ export interface Content {
 
 export interface Display {
   textMaxLines: number;
+  imagePreviewSize: ImagePreviewSize;
   imageMaxHeight: number;
   fileMaxCount: number;
 }

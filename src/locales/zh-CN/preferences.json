@@ -192,8 +192,18 @@
           "title": "文件最多显示数量"
         },
         "imageMaxHeight": {
-          "description": "限制图片记录在列表卡片中的缩略图高度。",
-          "title": "图片最大显示高度"
+          "description": "微调图片记录在列表卡片中的最大内联预览高度。",
+          "title": "自定义图片预览高度"
+        },
+        "imagePreviewSize": {
+          "description": "设置图片记录在剪贴板列表卡片中的内联预览高度。",
+          "options": {
+            "custom": "自定义",
+            "large": "大 (280px)",
+            "medium": "中 (180px)",
+            "small": "小 (120px)"
+          },
+          "title": "图片预览大小"
         },
         "language": {
           "description": "切换 EcoPaste 的界面语言。",
@@ -493,7 +503,7 @@
           "title": "悬停预览"
         },
         "space": {
-          "description": "按住空格键时预览当前选中的记录。",
+          "description": "按空格键快速预览图片，或按住空格键预览其他选中记录。",
           "title": "空格键预览"
         }
       },
