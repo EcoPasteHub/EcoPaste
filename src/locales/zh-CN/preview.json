@@ -2,6 +2,7 @@
   "empty": {
     "content": "暂无预览内容",
     "files": "无文件路径",
+    "imageLoadFailed": "图片加载失败",
     "imageMissing": "图片文件不存在",
     "text": "空文本"
   },
@@ -34,6 +35,7 @@
   "title": {
     "files": "{{count}} 个项目",
     "image": "图片预览",
+    "loadFailed": "加载失败",
     "loading": "正在加载",
     "text": "文本预览"
   }

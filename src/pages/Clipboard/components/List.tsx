@@ -33,6 +33,7 @@ import VirtuosoScroller, {
 import { TAURI_EVENT } from "@/constants/events";
 import {
   isImagePreviewItem,
+  PINNED_IMAGE_PREVIEW_MAX_HEIGHT,
   resolveImagePreviewHeight,
 } from "@/constants/imagePreview";
 import { buildItemActionLabels } from "@/constants/itemActions";
@@ -68,6 +69,12 @@ import NoteModal from "./NoteModal";
 
 /** 前 10 项的快捷键：index 0-8 对应 1-9，index 9 对应 0 */
 const KEY_HINTS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"];
+/** 吸顶置顶区最多占列表视口高度的 45%，为下方普通历史留出稳定可见空间 */
+const PINNED_STICKY_MAX_HEIGHT_RATIO = 0.45;
+const PINNED_STICKY_FALLBACK_LIST_HEIGHT = 420;
+const PINNED_CARD_GAP = 12;
+const PINNED_IMAGE_CARD_CHROME_HEIGHT = 48;
+const PINNED_NON_IMAGE_CARD_ESTIMATE_HEIGHT = 68;
 
 interface ClipboardUpdatedPayload {
   cleanup?: number;
@@ -94,6 +101,13 @@ const List: FC = () => {
   const [isModifierPressed, setIsModifierPressed] = useState(false);
   const [customGroups, setCustomGroups] = useState<ClipboardGroupRecord[]>([]);
   const [noteTarget, setNoteTarget] = useState<ClipboardItem | null>(null);
+  const [listHeight, setListHeight] = useState(0);
+  const [measuredPinnedHeights, setMeasuredPinnedHeights] = useState<
+    Record<string, number>
+  >({});
+  const listContainerRef = useRef<HTMLDivElement>(null);
+  const pinnedResizeObserverRef = useRef<ResizeObserver | null>(null);
+  const leadingPinnedIdsRef = useRef(new Set<string>());
   const virtuosoRef = useRef<VirtuosoHandle>(null);
   const isAtTopRef = useRef(true);
   const itemElementMapRef = useRef(new Map<string, HTMLDivElement>());
@@ -145,7 +159,19 @@ const List: FC = () => {
     kind: category ?? void 0,
     sort,
   });
-  const topItemCount = countLeadingPinnedItems(getItem);
+  const leadingPinnedItems = collectLeadingPinnedItems(getItem);
+  const leadingPinnedKey = leadingPinnedItems
+    .map((item) => {
+      return item.id;
+    })
+    .join("|");
+  const topItemCount = countStickyPinnedItems(
+    leadingPinnedItems,
+    listHeight,
+    imagePreviewHeight,
+    measuredPinnedHeights,
+  );
+  const hasListItems = total > 0;
   const {
     closeHoverPreviewForScroll,
     closePreview,
@@ -164,6 +190,92 @@ const List: FC = () => {
   });
   closePreviewRef.current = closePreview;
   reloadCurrentRangeRef.current = reloadCurrentRange;
+
+  // 跟踪列表容器高度，限制吸顶置顶区总高度，避免多张置顶图占满视口遮挡下方历史。
+  useEffect(() => {
+    if (!hasListItems) return;
+
+    const container = listContainerRef.current;
+    if (!container) return;
+
+    const syncHeight = () => {
+      const nextHeight = Math.floor(container.getBoundingClientRect().height);
+      setListHeight((current) => {
+        return current === nextHeight ? current : nextHeight;
+      });
+    };
+
+    syncHeight();
+
+    if (typeof ResizeObserver === "undefined") return;
+
+    const observer = new ResizeObserver(syncHeight);
+    observer.observe(container);
+
+    return () => {
+      observer.disconnect();
+    };
+  }, [hasListItems]);
+
+  // 监听开头置顶卡片真实高度（含图片异步加载与窗口宽度变化），动态收敛吸顶条数。
+  // biome-ignore lint/correctness/useExhaustiveDependencies: leadingPinnedKey 与 imagePreviewHeight/listHeight 变化时重建置顶卡片测量
+  useEffect(() => {
+    const pinnedIds = leadingPinnedKey ? leadingPinnedKey.split("|") : [];
+    if (pinnedIds.length === 0) {
+      setMeasuredPinnedHeights((current) => {
+        return Object.keys(current).length === 0 ? current : {};
+      });
+      return;
+    }
+
+    const syncPinnedHeights = () => {
+      setMeasuredPinnedHeights((current) => {
+        const next: Record<string, number> = {};
+        let changed = false;
+
+        for (const id of pinnedIds) {
+          const element = itemElementMapRef.current.get(id);
+          const height = element
+            ? Math.ceil(element.getBoundingClientRect().height)
+            : (current[id] ?? 0);
+
+          if (height > 0) {
+            next[id] = height;
+          }
+          if (current[id] !== next[id]) {
+            changed = true;
+          }
+        }
+
+        if (Object.keys(current).length !== Object.keys(next).length) {
+          changed = true;
+        }
+
+        return changed ? next : current;
+      });
+    };
+
+    syncPinnedHeights();
+
+    if (typeof ResizeObserver === "undefined") return;
+
+    const observer = new ResizeObserver(syncPinnedHeights);
+    pinnedResizeObserverRef.current = observer;
+    leadingPinnedIdsRef.current = new Set(pinnedIds);
+
+    for (const id of pinnedIds) {
+      const element = itemElementMapRef.current.get(id);
+      if (element) {
+        observer.observe(element);
+      }
+    }
+
+    return () => {
+      observer.disconnect();
+      pinnedResizeObserverRef.current = null;
+      leadingPinnedIdsRef.current.clear();
+    };
+  }, [leadingPinnedKey, imagePreviewHeight, listHeight]);
 
   // 把 Rust 返回的同过滤下总数同步给 Footer（共享 store），避免 Footer 单独 IPC 计数。
   useEffect(() => {
@@ -437,9 +549,16 @@ const List: FC = () => {
     return (node: HTMLDivElement | null) => {
       if (node) {
         itemElementMapRef.current.set(id, node);
+        if (leadingPinnedIdsRef.current.has(id)) {
+          pinnedResizeObserverRef.current?.observe(node);
+        }
         return;
       }
 
+      const previous = itemElementMapRef.current.get(id);
+      if (previous) {
+        pinnedResizeObserverRef.current?.unobserve(previous);
+      }
       itemElementMapRef.current.delete(id);
     };
   };
@@ -820,6 +939,7 @@ const List: FC = () => {
     <div
       className="relative flex-1 overflow-hidden"
       onPointerLeave={handlePreviewAreaPointerLeave}
+      ref={listContainerRef}
       role="listbox"
     >
       <VirtuosoScroller>{renderVirtuoso}</VirtuosoScroller>
@@ -1394,21 +1514,68 @@ const TopItemList: FC<TopItemListProps> = (props) => {
 };
 
 /**
- * 统计当前已加载页开头连续置顶条目数，供 Virtuoso sticky top items 使用。
+ * 收集当前已加载页开头连续置顶条目。
  */
-function countLeadingPinnedItems(
+function collectLeadingPinnedItems(
   getItem: (index: number) => ClipboardItem | null,
 ) {
-  let count = 0;
+  const pinnedItems: ClipboardItem[] = [];
+  let index = 0;
 
   while (true) {
-    const item = getItem(count);
+    const item = getItem(index);
     if (!item?.isPinned) break;
 
-    count += 1;
+    pinnedItems.push(item);
+    index += 1;
   }
 
-  return count;
+  return pinnedItems;
+}
+
+/**
+ * 按列表视口高度上限计算可吸顶的连续置顶条目数；超出高度上限的置顶项保持排在列表顶部并随历史滚动。
+ */
+function countStickyPinnedItems(
+  leadingPinnedItems: ClipboardItem[],
+  listHeight: number,
+  imagePreviewHeight: number,
+  measuredPinnedHeights: Record<string, number>,
+) {
+  if (leadingPinnedItems.length === 0) return 0;
+
+  const effectiveListHeight =
+    listHeight > 0 ? listHeight : PINNED_STICKY_FALLBACK_LIST_HEIGHT;
+  const maxStickyHeight = Math.floor(
+    effectiveListHeight * PINNED_STICKY_MAX_HEIGHT_RATIO,
+  );
+  const pinnedImageHeight = Math.min(
+    imagePreviewHeight,
+    PINNED_IMAGE_PREVIEW_MAX_HEIGHT,
+  );
+
+  let accumulatedHeight = 0;
+  let stickyCount = 0;
+
+  for (const item of leadingPinnedItems) {
+    const measuredHeight = measuredPinnedHeights[item.id];
+    const cardHeight =
+      measuredHeight && measuredHeight > 0
+        ? measuredHeight
+        : isImagePreviewItem(item)
+          ? pinnedImageHeight + PINNED_IMAGE_CARD_CHROME_HEIGHT
+          : PINNED_NON_IMAGE_CARD_ESTIMATE_HEIGHT;
+    const itemHeight = cardHeight + (stickyCount > 0 ? PINNED_CARD_GAP : 0);
+
+    if (accumulatedHeight + itemHeight > maxStickyHeight) {
+      break;
+    }
+
+    accumulatedHeight += itemHeight;
+    stickyCount += 1;
+  }
+
+  return stickyCount;
 }
 
 /**

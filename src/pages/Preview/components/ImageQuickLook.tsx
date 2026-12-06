@@ -34,6 +34,8 @@ interface NaturalDimensions {
 
 export interface ImageQuickLookProps {
   active: boolean;
+  error: boolean;
+  itemId: string;
   loading: boolean;
   overlayRect: ClipboardPreviewRect;
   payload: ClipboardPreviewPayload | null;
@@ -45,19 +47,23 @@ export interface ImageQuickLookProps {
  * 支持适应屏幕与 1:1 原始像素（纵向滚动）切换，点击遮罩或关闭按钮即收起。
  */
 const ImageQuickLook: FC<ImageQuickLookProps> = (props) => {
-  const { active, loading, onClose, overlayRect, payload } = props;
+  const { active, error, itemId, loading, onClose, overlayRect, payload } =
+    props;
   const { t } = useTranslation("preview");
   const [zoomMode, setZoomMode] = useState<QuickLookZoomMode>("fit");
   const [naturalSize, setNaturalSize] = useState<NaturalDimensions | null>(
     null,
   );
-  const payloadId = payload?.id ?? null;
+  const [imageLoadedKey, setImageLoadedKey] = useState<string | null>(null);
+  const [imageFailedKey, setImageFailedKey] = useState<string | null>(null);
+  const imagePath = payload?.imagePath ?? null;
+  const imageInstanceKey = imagePath ? `${itemId}:${imagePath}` : null;
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: 切换条目时重置缩放模式与自然尺寸缓存
   useEffect(() => {
     setZoomMode("fit");
     setNaturalSize(null);
-  }, [payloadId]);
+  }, [itemId]);
 
   const dialogMaxWidth = Math.max(
     360,
@@ -80,23 +86,34 @@ const ImageQuickLook: FC<ImageQuickLookProps> = (props) => {
     bodyMaxHeight - QUICK_LOOK_BODY_PADDING,
   );
 
-  const imagePath = payload?.imagePath ?? null;
   const imageAvailable = Boolean(payload?.imageExists && imagePath);
+  const imageLoadFailed =
+    error || (imageInstanceKey !== null && imageFailedKey === imageInstanceKey);
+  const imageReady =
+    imageInstanceKey !== null && imageLoadedKey === imageInstanceKey;
+  const showLoadingSpinner =
+    loading || (imageAvailable && !imageLoadFailed && !imageReady);
   const resolvedWidth = payload?.imageWidth ?? naturalSize?.width ?? null;
   const resolvedHeight = payload?.imageHeight ?? naturalSize?.height ?? null;
   const resolvedSize = payload?.size ?? payload?.files[0]?.size ?? null;
-  const title =
-    payload?.kind === "files" && payload.files[0]?.name
-      ? payload.files[0].name
-      : payload
-        ? t("title.image")
-        : t("title.loading");
-  const meta = buildImageMeta(
-    resolvedWidth,
-    resolvedHeight,
-    resolvedSize,
-    t("meta.unknownSize"),
-  );
+  const title = loading
+    ? t("title.loading")
+    : imageLoadFailed
+      ? t("title.loadFailed")
+      : payload?.kind === "files" && payload.files[0]?.name
+        ? payload.files[0].name
+        : payload
+          ? t("title.image")
+          : t("title.loading");
+  const meta =
+    loading || imageLoadFailed || !payload
+      ? ""
+      : buildImageMeta(
+          resolvedWidth,
+          resolvedHeight,
+          resolvedSize,
+          t("meta.unknownSize"),
+        );
   const isActualZoom = zoomMode === "actual";
   const dialogStyle: CSSProperties = {
     maxHeight: dialogMaxHeight,
@@ -125,10 +142,20 @@ const ImageQuickLook: FC<ImageQuickLookProps> = (props) => {
   };
 
   const handleImageLoad = (event: SyntheticEvent<HTMLImageElement>) => {
+    if (imageInstanceKey) {
+      setImageLoadedKey(imageInstanceKey);
+    }
+
     const { naturalHeight, naturalWidth } = event.currentTarget;
     if (naturalWidth <= 0 || naturalHeight <= 0) return;
 
     setNaturalSize({ height: naturalHeight, width: naturalWidth });
+  };
+
+  const handleImageError = () => {
+    if (!imageInstanceKey) return;
+
+    setImageFailedKey(imageInstanceKey);
   };
 
   return (
@@ -155,11 +182,13 @@ const ImageQuickLook: FC<ImageQuickLookProps> = (props) => {
         <div className="flex h-12 shrink-0 items-center justify-between gap-4 border-ant-border border-b px-4">
           <div className="min-w-0">
             <div className="truncate font-medium text-sm">{title}</div>
-            <div className="truncate text-ant-secondary text-xs">{meta}</div>
+            {meta ? (
+              <div className="truncate text-ant-secondary text-xs">{meta}</div>
+            ) : null}
           </div>
 
           <div className="flex shrink-0 items-center gap-1">
-            {imageAvailable ? (
+            {imageAvailable && !imageLoadFailed && !loading ? (
               <Tooltip
                 title={t(
                   isActualZoom
@@ -210,14 +239,24 @@ const ImageQuickLook: FC<ImageQuickLookProps> = (props) => {
           })}
           style={bodyStyle}
         >
-          {imageAvailable ? (
+          {loading ? null : imageLoadFailed ? (
+            <Empty
+              description={t("empty.imageLoadFailed")}
+              image={Empty.PRESENTED_IMAGE_SIMPLE}
+            />
+          ) : imageAvailable ? (
             isActualZoom ? (
               <div className="flex min-h-full w-max min-w-full items-start justify-center">
                 <AssetImage
                   alt={t("image.alt")}
-                  className="pointer-events-auto block h-auto w-auto max-w-none shrink-0 cursor-zoom-out"
+                  className={cn(
+                    "pointer-events-auto block h-auto w-auto max-w-none shrink-0 cursor-zoom-out transition-opacity",
+                    { "opacity-0": !imageReady },
+                  )}
                   draggable={false}
+                  key={imageInstanceKey}
                   onDoubleClick={handleToggleZoom}
+                  onError={handleImageError}
                   onLoad={handleImageLoad}
                   src={imagePath}
                 />
@@ -225,22 +264,27 @@ const ImageQuickLook: FC<ImageQuickLookProps> = (props) => {
             ) : (
               <AssetImage
                 alt={t("image.alt")}
-                className="pointer-events-auto block cursor-zoom-in object-contain"
+                className={cn(
+                  "pointer-events-auto block cursor-zoom-in object-contain transition-opacity",
+                  { "opacity-0": !imageReady },
+                )}
                 draggable={false}
+                key={imageInstanceKey}
                 onDoubleClick={handleToggleZoom}
+                onError={handleImageError}
                 onLoad={handleImageLoad}
                 src={imagePath}
                 style={fitImageStyle}
               />
             )
-          ) : loading ? null : (
+          ) : (
             <Empty
               description={t("empty.imageMissing")}
               image={Empty.PRESENTED_IMAGE_SIMPLE}
             />
           )}
 
-          {loading ? (
+          {showLoadingSpinner ? (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-ant-mask/10">
               <Spin size="small" />
             </div>

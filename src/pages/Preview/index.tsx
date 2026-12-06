@@ -69,7 +69,7 @@ const Preview: FC = () => {
   const { clipboard } = useSnapshot(settingsState);
   const redactSecrets = clipboard.sensitive.redactSecrets;
   const renderState = usePreviewRenderState(previewState);
-  const { loadingItemId, payload } = usePreviewPayload(
+  const { loadingItemId, payload, resolvedItemId, status } = usePreviewPayload(
     previewState,
     payloadResetToken,
   );
@@ -144,14 +144,26 @@ const Preview: FC = () => {
   const svgStyle = rectStyle(layout.overlayRect);
 
   if (visibleState.mode === "quickLook") {
+    const matchedPayload =
+      payload !== null && payload.id === visibleState.itemId ? payload : null;
+    const isPendingTarget = active && resolvedItemId !== previewState.itemId;
+    const quickLookLoading =
+      active && (isPendingTarget || status === "loading");
+    const quickLookError =
+      !quickLookLoading &&
+      resolvedItemId === visibleState.itemId &&
+      status === "error";
+
     return (
       <div className="fixed inset-0 overflow-hidden bg-transparent">
         <ImageQuickLook
           active={active}
-          loading={isLoading}
+          error={quickLookError}
+          itemId={visibleState.itemId}
+          loading={quickLookLoading}
           onClose={handleCloseQuickLook}
           overlayRect={layout.overlayRect}
-          payload={payload}
+          payload={matchedPayload}
         />
       </div>
     );

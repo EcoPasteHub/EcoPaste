@@ -2,6 +2,7 @@
   "empty": {
     "content": "No preview content",
     "files": "No file paths",
+    "imageLoadFailed": "Failed to load image",
     "imageMissing": "Image file does not exist",
     "text": "Empty text"
   },
@@ -34,6 +35,7 @@
   "title": {
     "files": "{{count}} items",
     "image": "Image preview",
+    "loadFailed": "Failed to load",
     "loading": "Loading",
     "text": "Text preview"
   }
