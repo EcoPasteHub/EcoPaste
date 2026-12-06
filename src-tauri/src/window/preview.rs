@@ -139,6 +139,7 @@ pub struct ClipboardPreviewState {
 }
 
 /// 打开或重定向预览窗口，并把最新预览状态广播到预览 webview。
+/// 建窗在后台线程完成；请求校验、状态发布、事件广播与窗口显示全部收敛到主线程同一条串行队列执行。
 pub fn show_clipboard_preview(
     app: &AppHandle,
     item_id: String,
@@ -153,7 +154,6 @@ pub fn show_clipboard_preview(
     }
 
     let request_id = PREVIEW_REQUEST_ID.fetch_add(1, Ordering::SeqCst) + 1;
-    let session_id = preview_session_id_for_show();
     let window = ensure_preview_window(app)?;
     if !is_preview_request_current(app, request_id) {
         return Ok(None);
@@ -170,66 +170,127 @@ pub fn show_clipboard_preview(
         return Ok(None);
     }
 
-    prepare_preview_window_for_show(app, &window, &work_area, ignore_cursor_events)?;
+    let handle = app.clone();
+    let (tx, rx) = std::sync::mpsc::channel();
 
-    if !is_preview_request_current(app, request_id) {
-        return Ok(None);
-    }
+    app.run_on_main_thread(move || {
+        let result = (|| -> Result<Option<ClipboardPreviewState>> {
+            if !is_preview_request_current(&handle, request_id) {
+                return Ok(None);
+            }
 
-    let state = ClipboardPreviewState {
-        request_id,
-        session_id,
-        item_id,
-        mode,
-        anchor,
-        scale_factor,
-        work_area: PreviewWorkArea {
-            x: work_area.position.x,
-            y: work_area.position.y,
-            width: work_area.size.width,
-            height: work_area.size.height,
-        },
-        layout,
-        clipboard_window,
-    };
+            let session_id = preview_session_id_for_show();
+            let state = ClipboardPreviewState {
+                request_id,
+                session_id,
+                item_id,
+                mode,
+                anchor,
+                scale_factor,
+                work_area: PreviewWorkArea {
+                    x: work_area.position.x,
+                    y: work_area.position.y,
+                    width: work_area.size.width,
+                    height: work_area.size.height,
+                },
+                layout,
+                clipboard_window,
+            };
 
-    set_preview_state(Some(state.clone()));
-    app.emit(PREVIEW_UPDATED_EVENT, &state)
-        .map_err(|e| anyhow::anyhow!(e))?;
-    if !show_preview_window(app, &window, &work_area, ignore_cursor_events, request_id)? {
-        return Ok(None);
-    }
+            prepare_preview_window_on_main_thread(
+                &handle,
+                &window,
+                &work_area,
+                ignore_cursor_events,
+            )?;
+            set_preview_state(Some(state.clone()));
+            if let Err(err) = handle
+                .emit(PREVIEW_UPDATED_EVENT, &state)
+                .map_err(|e| anyhow::anyhow!(e).into())
+                .and_then(|()| {
+                    show_preview_window_on_main_thread(
+                        &handle,
+                        &window,
+                        &work_area,
+                        ignore_cursor_events,
+                    )
+                })
+            {
+                // 发布状态后任一步失败都要回滚，避免残留状态或全屏浮层卡住点击。
+                set_preview_state(None);
+                let _ = handle.emit(PREVIEW_UPDATED_EVENT, Option::<ClipboardPreviewState>::None);
+                let _ = hide_preview_window_on_main_thread(&handle, &window);
+                return Err(err);
+            }
+            lifecycle::on_shown(&handle, CLIPBOARD_PREVIEW_WINDOW_LABEL);
 
-    Ok(Some(state))
+            Ok(Some(state))
+        })();
+        let _ = tx.send(result);
+    })
+    .map_err(|e| anyhow::anyhow!(e))?;
+
+    rx.recv()
+        .map_err(|e| anyhow::anyhow!("preview show channel closed: {e}"))?
 }
 
 /// 隐藏预览窗口并清空当前预览状态。
+/// 先递增请求编号令更早的打开请求失效，再把状态清空、事件广播与延迟隐藏串行派发到主线程。
 pub fn close_clipboard_preview(app: &AppHandle) -> Result<()> {
     let request_id = PREVIEW_REQUEST_ID.fetch_add(1, Ordering::SeqCst) + 1;
-    set_preview_state(None);
+    let handle = app.clone();
 
-    app.emit(PREVIEW_UPDATED_EVENT, Option::<ClipboardPreviewState>::None)
-        .map_err(|e| anyhow::anyhow!(e))?;
+    app.run_on_main_thread(move || {
+        if !should_apply_close(PREVIEW_REQUEST_ID.load(Ordering::SeqCst), request_id) {
+            return;
+        }
 
-    if let Some(window) = app.get_webview_window(CLIPBOARD_PREVIEW_WINDOW_LABEL) {
-        let _ = window.set_ignore_cursor_events(true);
-        schedule_preview_window_hide(app.clone(), window, request_id);
-    }
+        set_preview_state(None);
+        if let Err(error) =
+            handle.emit(PREVIEW_UPDATED_EVENT, Option::<ClipboardPreviewState>::None)
+        {
+            log::error!("emit preview close failed: {error}");
+        }
+
+        if let Some(window) = handle.get_webview_window(CLIPBOARD_PREVIEW_WINDOW_LABEL) {
+            set_preview_ignore_cursor_on_main_thread(&handle, &window, true);
+            schedule_preview_window_hide(handle.clone(), window, request_id);
+        }
+    })
+    .map_err(|e| anyhow::anyhow!(e))?;
 
     Ok(())
 }
 
 /// 立即隐藏预览窗口并清空状态；用于剪贴板窗口隐藏等不需要退出动画的路径。
+/// 采用非阻塞主线程派发，既与 `show_clipboard_preview` 串行，也避免主线程调用时自锁。
 pub fn close_clipboard_preview_now(app: &AppHandle) -> Result<()> {
-    PREVIEW_REQUEST_ID.fetch_add(1, Ordering::SeqCst);
-    set_preview_state(None);
+    let request_id = PREVIEW_REQUEST_ID.fetch_add(1, Ordering::SeqCst) + 1;
+    let handle = app.clone();
 
-    app.emit(PREVIEW_UPDATED_EVENT, Option::<ClipboardPreviewState>::None)
-        .map_err(|e| anyhow::anyhow!(e))?;
+    app.run_on_main_thread(move || {
+        if !should_apply_immediate_close(
+            PREVIEW_REQUEST_ID.load(Ordering::SeqCst),
+            request_id,
+            PREVIEW_SUPPRESSED.load(Ordering::SeqCst),
+        ) {
+            return;
+        }
 
-    if let Some(window) = app.get_webview_window(CLIPBOARD_PREVIEW_WINDOW_LABEL) {
-        hide_preview_window(app, &window)?;
-    }
+        set_preview_state(None);
+        if let Err(error) =
+            handle.emit(PREVIEW_UPDATED_EVENT, Option::<ClipboardPreviewState>::None)
+        {
+            log::error!("emit immediate preview close failed: {error}");
+        }
+
+        if let Some(window) = handle.get_webview_window(CLIPBOARD_PREVIEW_WINDOW_LABEL) {
+            if let Err(error) = hide_preview_window_on_main_thread(&handle, &window) {
+                log::error!("hide preview window immediately failed: {error}");
+            }
+        }
+    })
+    .map_err(|e| anyhow::anyhow!(e))?;
 
     Ok(())
 }
@@ -238,6 +299,7 @@ pub fn close_clipboard_preview_now(app: &AppHandle) -> Result<()> {
 /// 用于阻止 Windows 外部点击钩子误收剪贴板窗口，同时允许点击副屏外部区域正常收起。
 #[cfg(target_os = "windows")]
 pub fn interactive_preview_contains_physical_point(app: &AppHandle, x: i32, y: i32) -> bool {
+    let suppressed = PREVIEW_SUPPRESSED.load(Ordering::SeqCst);
     let is_quick_look = PREVIEW_STATE
         .lock()
         .unwrap_or_else(|poisoned| {
@@ -245,7 +307,7 @@ pub fn interactive_preview_contains_physical_point(app: &AppHandle, x: i32, y: i
             poisoned.into_inner()
         })
         .as_ref()
-        .is_some_and(|state| state.mode == PreviewMode::QuickLook);
+        .is_some_and(|state| is_interactive_quick_look_state(state.mode, suppressed));
 
     if !is_quick_look {
         return false;
@@ -373,20 +435,46 @@ fn is_preview_request_current(app: &AppHandle, request_id: u64) -> bool {
     )
 }
 
-/// 延迟隐藏真实窗口，为前端退出动画留出一小段可见时间。
+/// 纯判定：仅当关闭请求未被更新的预览请求覆盖时才执行关闭，避免覆盖新打开的预览。
+fn should_apply_close(current_request_id: u64, request_id: u64) -> bool {
+    current_request_id == request_id
+}
+
+/// 纯判定：立即关闭在仍是最新请求或处于剪贴板隐藏压制期时执行。
+fn should_apply_immediate_close(
+    current_request_id: u64,
+    request_id: u64,
+    suppressed: bool,
+) -> bool {
+    current_request_id == request_id || suppressed
+}
+
+/// 纯判定：Windows 外部点击钩子仅在未压制的 QuickLook 会话下放行窗口内点击。
+/// 不比较 `request_id`，避免方向键切图期间新请求尚未主线程落盘时误收剪贴板窗口。
+#[cfg(any(target_os = "windows", test))]
+fn is_interactive_quick_look_state(mode: PreviewMode, suppressed: bool) -> bool {
+    mode == PreviewMode::QuickLook && !suppressed
+}
+
+/// 延迟隐藏真实窗口，为前端退出动画留出一小段可见时间；最终校验与隐藏同样回到主线程串行执行。
 fn schedule_preview_window_hide(app: AppHandle, window: WebviewWindow, request_id: u64) {
     thread::spawn(move || {
         thread::sleep(Duration::from_millis(PREVIEW_HIDE_DELAY_MS));
 
-        if PREVIEW_REQUEST_ID.load(Ordering::SeqCst) != request_id {
-            return;
-        }
-        if get_clipboard_preview_state().ok().flatten().is_some() {
-            return;
-        }
+        let handle = app.clone();
+        if let Err(error) = app.run_on_main_thread(move || {
+            if !should_apply_close(PREVIEW_REQUEST_ID.load(Ordering::SeqCst), request_id) {
+                return;
+            }
+            if get_clipboard_preview_state().ok().flatten().is_some() {
+                return;
+            }
 
-        if let Err(error) = hide_preview_window(&app, &window) {
-            log::error!("hide preview window after exit animation failed: {error}");
+            if let Err(error) = hide_preview_window_on_main_thread(&handle, &window) {
+                log::error!("hide preview window after exit animation failed: {error}");
+            }
+        }) {
+            log::error!("dispatch preview window hide failed: {error}");
         }
     });
 }
@@ -438,30 +526,27 @@ fn ensure_preview_window(app: &AppHandle) -> Result<WebviewWindow> {
     Ok(window)
 }
 
-fn raise_preview_window(
+/// 在主线程串行路径上切换预览窗口鼠标穿透状态（macOS 同步更新 NSPanel）。
+fn set_preview_ignore_cursor_on_main_thread(
     app: &AppHandle,
     window: &WebviewWindow,
     ignore_cursor_events: bool,
-) -> Result<()> {
+) {
+    let _ = window.set_ignore_cursor_events(ignore_cursor_events);
+
     #[cfg(target_os = "macos")]
     {
-        let _ = window;
-        set_macos_preview_panel_level(app, ignore_cursor_events)
+        if let Ok(panel) = app.get_webview_panel(CLIPBOARD_PREVIEW_WINDOW_LABEL) {
+            panel.set_ignores_mouse_events(ignore_cursor_events);
+        }
     }
 
     #[cfg(target_os = "windows")]
-    {
-        let _ = (app, ignore_cursor_events);
-        window
-            .set_always_on_top(true)
-            .map_err(|e| anyhow::anyhow!(e))?;
-        raise_windows_preview_window(window, false)?;
-
-        Ok(())
-    }
+    let _ = app;
 }
 
-fn prepare_preview_window_for_show(
+/// 在主线程串行路径上设置预览窗口几何、穿透态与层级，供后续显示使用。
+fn prepare_preview_window_on_main_thread(
     app: &AppHandle,
     window: &WebviewWindow,
     work_area: &PhysicalRect<i32, u32>,
@@ -471,55 +556,66 @@ fn prepare_preview_window_for_show(
     window
         .set_ignore_cursor_events(ignore_cursor_events)
         .map_err(|e| anyhow::anyhow!(e))?;
-    raise_preview_window(app, window, ignore_cursor_events)
-}
-
-/// 平台 show 收口点；实际显示前复查 `request_id`，过期请求直接跳过并返回 `Ok(false)`。
-/// 真正显示成功后推进生命周期到 `Visible`，使未触发的空闲销毁计时器过期。
-fn show_preview_window(
-    app: &AppHandle,
-    window: &WebviewWindow,
-    work_area: &PhysicalRect<i32, u32>,
-    ignore_cursor_events: bool,
-    request_id: u64,
-) -> Result<bool> {
-    if !is_preview_request_current(app, request_id) {
-        return Ok(false);
-    }
 
     #[cfg(target_os = "macos")]
     {
-        let _ = window;
-        if !show_macos_preview_panel(app, work_area, ignore_cursor_events, request_id)? {
-            return Ok(false);
+        if let Ok(panel) = app.get_webview_panel(CLIPBOARD_PREVIEW_WINDOW_LABEL) {
+            panel.set_level(PanelLevel::Status.value());
+            panel.set_ignores_mouse_events(ignore_cursor_events);
         }
     }
 
     #[cfg(target_os = "windows")]
     {
-        let _ = (work_area, ignore_cursor_events);
-        if !is_preview_request_current(app, request_id) {
-            return Ok(false);
-        }
+        let _ = app;
+        window
+            .set_always_on_top(true)
+            .map_err(|e| anyhow::anyhow!(e))?;
+        raise_windows_preview_window(window, false)?;
+    }
+
+    Ok(())
+}
+
+/// 平台 show 收口点，必须在主线程串行路径上调用。
+fn show_preview_window_on_main_thread(
+    app: &AppHandle,
+    window: &WebviewWindow,
+    work_area: &PhysicalRect<i32, u32>,
+    ignore_cursor_events: bool,
+) -> Result<()> {
+    #[cfg(target_os = "macos")]
+    {
+        apply_preview_window_bounds(window, work_area)?;
+        let panel = app
+            .get_webview_panel(CLIPBOARD_PREVIEW_WINDOW_LABEL)
+            .map_err(|e| anyhow::anyhow!("preview panel not found: {e:?}"))?;
+        panel.set_ignores_mouse_events(ignore_cursor_events);
+        panel.set_level(PanelLevel::Status.value());
+        panel.show();
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        let _ = (app, work_area, ignore_cursor_events);
         window.show().map_err(|e| anyhow::anyhow!(e))?;
         raise_windows_preview_window(window, true)?;
     }
 
-    lifecycle::on_shown(app, CLIPBOARD_PREVIEW_WINDOW_LABEL);
-
-    Ok(true)
+    Ok(())
 }
 
-/// 平台 hide 收口点；成功后推进生命周期到 `HiddenWarm`，启动空闲销毁计时。
+/// 平台 hide 收口点，必须在主线程串行路径上调用；成功后推进生命周期到 `HiddenWarm`，启动空闲销毁计时。
 /// 对已隐藏窗口的重复 hide（如剪贴板窗口隐藏时的压制路径）也会走到这里，
 /// 由生命周期管理器对重复进入 `HiddenWarm` 去重计时。
-fn hide_preview_window(app: &AppHandle, window: &WebviewWindow) -> Result<()> {
-    let _ = window.set_ignore_cursor_events(true);
+fn hide_preview_window_on_main_thread(app: &AppHandle, window: &WebviewWindow) -> Result<()> {
+    set_preview_ignore_cursor_on_main_thread(app, window, true);
 
     #[cfg(target_os = "macos")]
     {
-        let _ = window;
-        hide_macos_preview_panel(app)?;
+        if let Ok(panel) = app.get_webview_panel(CLIPBOARD_PREVIEW_WINDOW_LABEL) {
+            panel.hide();
+        }
     }
 
     #[cfg(target_os = "windows")]
@@ -557,70 +653,6 @@ fn setup_macos_preview_panel(app: &AppHandle, window: &WebviewWindow) -> Result<
 
     panel.set_level(PanelLevel::Status.value());
     panel.set_ignores_mouse_events(true);
-
-    Ok(())
-}
-
-#[cfg(target_os = "macos")]
-fn set_macos_preview_panel_level(app: &AppHandle, ignore_cursor_events: bool) -> Result<()> {
-    let handle = app.clone();
-
-    app.run_on_main_thread(move || {
-        if let Ok(panel) = handle.get_webview_panel(CLIPBOARD_PREVIEW_WINDOW_LABEL) {
-            panel.set_level(PanelLevel::Status.value());
-            panel.set_ignores_mouse_events(ignore_cursor_events);
-        }
-    })
-    .map_err(|e| anyhow::anyhow!(e))?;
-
-    Ok(())
-}
-
-#[cfg(target_os = "macos")]
-fn show_macos_preview_panel(
-    app: &AppHandle,
-    work_area: &PhysicalRect<i32, u32>,
-    ignore_cursor_events: bool,
-    request_id: u64,
-) -> Result<bool> {
-    let handle = app.clone();
-    let preview_window = get_window(app, CLIPBOARD_PREVIEW_WINDOW_LABEL)?;
-    let work_area = *work_area;
-    let (tx, rx) = std::sync::mpsc::channel();
-
-    app.run_on_main_thread(move || {
-        let result = (|| -> Result<bool> {
-            if !is_preview_request_current(&handle, request_id) {
-                return Ok(false);
-            }
-            apply_preview_window_bounds(&preview_window, &work_area)?;
-            let panel = handle
-                .get_webview_panel(CLIPBOARD_PREVIEW_WINDOW_LABEL)
-                .map_err(|e| anyhow::anyhow!("preview panel not found: {e:?}"))?;
-            panel.set_ignores_mouse_events(ignore_cursor_events);
-            panel.set_level(PanelLevel::Status.value());
-            panel.show();
-            Ok(true)
-        })();
-        let _ = tx.send(result);
-    })
-    .map_err(|e| anyhow::anyhow!(e))?;
-
-    rx.recv()
-        .map_err(|e| anyhow::anyhow!("preview panel show channel closed: {e}"))?
-}
-
-#[cfg(target_os = "macos")]
-fn hide_macos_preview_panel(app: &AppHandle) -> Result<()> {
-    let handle = app.clone();
-
-    app.run_on_main_thread(move || {
-        if let Ok(panel) = handle.get_webview_panel(CLIPBOARD_PREVIEW_WINDOW_LABEL) {
-            panel.set_ignores_mouse_events(true);
-            panel.hide();
-        }
-    })
-    .map_err(|e| anyhow::anyhow!(e))?;
 
     Ok(())
 }
@@ -1102,5 +1134,28 @@ mod tests {
         assert!(!is_request_current(6, 5, false, true));
         assert!(!is_request_current(5, 5, true, true));
         assert!(!is_request_current(5, 5, false, false));
+    }
+
+    #[test]
+    fn close_and_interactive_checks_respect_request_ordering() {
+        assert!(should_apply_close(7, 7));
+        assert!(!should_apply_close(8, 7));
+
+        assert!(should_apply_immediate_close(7, 7, false));
+        assert!(!should_apply_immediate_close(8, 7, false));
+        assert!(should_apply_immediate_close(8, 7, true));
+
+        assert!(is_interactive_quick_look_state(
+            PreviewMode::QuickLook,
+            false
+        ));
+        assert!(!is_interactive_quick_look_state(
+            PreviewMode::QuickLook,
+            true
+        ));
+        assert!(!is_interactive_quick_look_state(
+            PreviewMode::Popover,
+            false
+        ));
     }
 }

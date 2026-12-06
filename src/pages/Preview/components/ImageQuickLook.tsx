@@ -56,13 +56,29 @@ const ImageQuickLook: FC<ImageQuickLookProps> = (props) => {
   );
   const [imageLoadedKey, setImageLoadedKey] = useState<string | null>(null);
   const [imageFailedKey, setImageFailedKey] = useState<string | null>(null);
+  const [retryNonce, setRetryNonce] = useState(0);
+  const [prevActive, setPrevActive] = useState(active);
   const imagePath = payload?.imagePath ?? null;
   const imageInstanceKey = imagePath ? `${itemId}:${imagePath}` : null;
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: 切换条目时重置缩放模式与自然尺寸缓存
+  // 同一条目失败后在退出动画窗口内重新打开 Quick Look 时，于渲染期清除失败态并强制重建 img，避免先闪一帧错误态。
+  if (prevActive !== active) {
+    setPrevActive(active);
+    if (!prevActive && active && imageFailedKey !== null) {
+      setImageFailedKey(null);
+      setImageLoadedKey(null);
+      setRetryNonce((nonce) => {
+        return nonce + 1;
+      });
+    }
+  }
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 切换条目时重置缩放、自然尺寸与图片加载/失败状态，允许切回后重新加载
   useEffect(() => {
     setZoomMode("fit");
     setNaturalSize(null);
+    setImageLoadedKey(null);
+    setImageFailedKey(null);
   }, [itemId]);
 
   const dialogMaxWidth = Math.max(
@@ -254,7 +270,7 @@ const ImageQuickLook: FC<ImageQuickLookProps> = (props) => {
                     { "opacity-0": !imageReady },
                   )}
                   draggable={false}
-                  key={imageInstanceKey}
+                  key={`${imageInstanceKey}:${retryNonce}`}
                   onDoubleClick={handleToggleZoom}
                   onError={handleImageError}
                   onLoad={handleImageLoad}
@@ -269,7 +285,7 @@ const ImageQuickLook: FC<ImageQuickLookProps> = (props) => {
                   { "opacity-0": !imageReady },
                 )}
                 draggable={false}
-                key={imageInstanceKey}
+                key={`${imageInstanceKey}:${retryNonce}`}
                 onDoubleClick={handleToggleZoom}
                 onError={handleImageError}
                 onLoad={handleImageLoad}
