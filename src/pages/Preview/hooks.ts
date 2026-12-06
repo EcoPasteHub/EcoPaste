@@ -48,6 +48,13 @@ export function usePreviewRenderState(
   return renderState;
 }
 
+export type PreviewPayloadStatus =
+  | "idle"
+  | "loading"
+  | "ready"
+  | "missing"
+  | "error";
+
 /**
  * 按预览状态加载 payload，并用 LRU cache 复用最近内容。
  */
@@ -57,6 +64,8 @@ export function usePreviewPayload(
 ) {
   const [payload, setPayload] = useState<ClipboardPreviewPayload | null>(null);
   const [loadingItemId, setLoadingItemId] = useState<string | null>(null);
+  const [resolvedItemId, setResolvedItemId] = useState<string | null>(null);
+  const [status, setStatus] = useState<PreviewPayloadStatus>("idle");
   const latestRequestIdRef = useRef(0);
   const cacheRef = useRef(new Map<string, ClipboardPreviewPayload>());
   const { clipboard } = useSnapshot(settingsState);
@@ -67,6 +76,8 @@ export function usePreviewPayload(
     cacheRef.current.clear();
     latestRequestIdRef.current += 1;
     setLoadingItemId(null);
+    setResolvedItemId(null);
+    setStatus("idle");
     setPayload(null);
   }, [resetToken]);
 
@@ -87,10 +98,16 @@ export function usePreviewPayload(
     );
     if (cached) {
       setPayload(cached);
+      setResolvedItemId(state.itemId);
+      setStatus("ready");
       setLoadingItemId(null);
       return;
     }
 
+    // 切到未缓存条目时先清掉旧 payload，避免新图加载期间或失败后继续展示上一张图。
+    setPayload(null);
+    setResolvedItemId(state.itemId);
+    setStatus("loading");
     setLoadingItemId(state.itemId);
 
     async function loadPayload() {
@@ -103,12 +120,16 @@ export function usePreviewPayload(
 
         if (!nextPayload) {
           setPayload(null);
+          setResolvedItemId(state.itemId);
+          setStatus("missing");
           setLoadingItemId(null);
           return;
         }
 
         writeCachedPayload(cacheRef.current, nextPayload, redactSecrets);
         setPayload(nextPayload);
+        setResolvedItemId(state.itemId);
+        setStatus("ready");
         setLoadingItemId(null);
       } catch (error) {
         if (cancelled || latestRequestIdRef.current !== state.requestId) {
@@ -116,6 +137,9 @@ export function usePreviewPayload(
         }
 
         log.error("load preview payload failed", error);
+        setPayload(null);
+        setResolvedItemId(state.itemId);
+        setStatus("error");
         setLoadingItemId(null);
       }
     }
@@ -127,5 +151,5 @@ export function usePreviewPayload(
     };
   }, [previewState, redactSecrets]);
 
-  return { loadingItemId, payload };
+  return { loadingItemId, payload, resolvedItemId, status };
 }

@@ -5,6 +5,7 @@ import { type FC, useRef, useState } from "react";
 import { useSnapshot } from "valtio";
 import {
   type ClipboardPreviewState,
+  closeClipboardPreview,
   getClipboardPreviewState,
 } from "@/commands";
 import { TAURI_EVENT } from "@/constants/events";
@@ -14,6 +15,7 @@ import { settingsState } from "@/stores/settings";
 import { cn } from "@/utils/cn";
 import { log } from "@/utils/log";
 import { cacheKey } from "./cache";
+import ImageQuickLook from "./components/ImageQuickLook";
 import { PreviewContent, PreviewHeader } from "./components/PreviewContent";
 import PreviewContentTransition from "./components/PreviewContentTransition";
 import {
@@ -67,7 +69,7 @@ const Preview: FC = () => {
   const { clipboard } = useSnapshot(settingsState);
   const redactSecrets = clipboard.sensitive.redactSecrets;
   const renderState = usePreviewRenderState(previewState);
-  const { loadingItemId, payload } = usePreviewPayload(
+  const { loadingItemId, payload, resolvedItemId, status } = usePreviewPayload(
     previewState,
     payloadResetToken,
   );
@@ -124,6 +126,14 @@ const Preview: FC = () => {
     handleBeforeDestroy,
   );
 
+  const handleCloseQuickLook = async () => {
+    try {
+      await closeClipboardPreview();
+    } catch (error) {
+      log.error("close image quick look failed", error);
+    }
+  };
+
   if (!visibleState) {
     return <div className="fixed inset-0 overflow-hidden bg-transparent" />;
   }
@@ -132,6 +142,32 @@ const Preview: FC = () => {
   const payloadKey = payload ? cacheKey(payload, redactSecrets) : "empty";
   const { layout } = visibleState;
   const svgStyle = rectStyle(layout.overlayRect);
+
+  if (visibleState.mode === "quickLook") {
+    const matchedPayload =
+      payload !== null && payload.id === visibleState.itemId ? payload : null;
+    const isPendingTarget = active && resolvedItemId !== previewState.itemId;
+    const quickLookLoading =
+      active && (isPendingTarget || status === "loading");
+    const quickLookError =
+      !quickLookLoading &&
+      resolvedItemId === visibleState.itemId &&
+      status === "error";
+
+    return (
+      <div className="fixed inset-0 overflow-hidden bg-transparent">
+        <ImageQuickLook
+          active={active}
+          error={quickLookError}
+          itemId={visibleState.itemId}
+          loading={quickLookLoading}
+          onClose={handleCloseQuickLook}
+          overlayRect={layout.overlayRect}
+          payload={matchedPayload}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="fixed inset-0 overflow-hidden bg-transparent">

@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { popupClipboardItemMenu, startDragClipboardItem } from "@/commands";
 import AssetImage from "@/components/AssetImage";
 import KeyHint from "@/components/KeyHint";
+import { isImagePreviewItem } from "@/constants/imagePreview";
 import type { ItemActionLabels } from "@/constants/itemActions";
 import type { ClipboardAction, ClipboardItem } from "@/types/clipboard";
 import type { ItemAction } from "@/types/settings";
@@ -41,6 +42,10 @@ interface ClipboardCardProps {
   onMouseDown?: (event: MouseEvent<HTMLDivElement>) => void;
   onAuxClick?: (event: MouseEvent<HTMLDivElement>) => void;
   onDoubleClick?: (event: MouseEvent<HTMLDivElement>) => void;
+  /**
+   * 点击图片卡片预览图标时切换全尺寸 Quick-Look 预览。
+   */
+  onQuickLook?: () => void;
   availableActions?: ClipboardAction[];
   quickActions?: ItemAction[];
   quickActionLabels?: ItemActionLabels;
@@ -69,6 +74,7 @@ const ClipboardCard: FC<ClipboardCardProps> = (props) => {
     onMouseDown,
     onAuxClick,
     onDoubleClick,
+    onQuickLook,
     availableActions,
     quickActions = [],
     quickActionLabels,
@@ -81,7 +87,22 @@ const ClipboardCard: FC<ClipboardCardProps> = (props) => {
   const [hovered, setHovered] = useState(false);
   const typeKey = subKind ?? kind;
   const typeLabel = t(`types.${typeKey}`);
-  const body = renderBody(item, isLinkActive, onOpenLink);
+  const imageDimensions =
+    item.kind === "image" &&
+    item.width &&
+    item.height &&
+    item.width > 0 &&
+    item.height > 0
+      ? `${item.width} × ${item.height}`
+      : null;
+  const showQuickLookButton = hovered || Boolean(isSelected);
+  const body = renderBody(
+    item,
+    isLinkActive,
+    onOpenLink,
+    onQuickLook,
+    showQuickLookButton,
+  );
   const showSensitiveIndicator = item.isSensitive && item.kind === "text";
   const showStatusIndicators = item.isPinned || showSensitiveIndicator;
   const sourceAppIcon = sourceAppId ? (
@@ -166,6 +187,12 @@ const ClipboardCard: FC<ClipboardCardProps> = (props) => {
           )}
 
           <span className="truncate">{typeLabel}</span>
+
+          {imageDimensions ? (
+            <span className="shrink-0 text-ant-tertiary">
+              {imageDimensions}
+            </span>
+          ) : null}
         </div>
 
         <ClipboardQuickActions
@@ -188,20 +215,41 @@ const ClipboardCard: FC<ClipboardCardProps> = (props) => {
         body
       )}
       {showStatusIndicators
-        ? renderStatusIndicators(item.isPinned, showSensitiveIndicator)
+        ? renderStatusIndicators(
+            item.isPinned,
+            showSensitiveIndicator,
+            isImagePreviewItem(item),
+          )
         : null}
     </div>
   );
 };
 
 /**
- * 渲染卡片右下角的状态水印；仅表达状态，不参与交互。
+ * 渲染卡片右下角的状态水印；图片卡片上的置顶徽标补半透明底板，保证在亮/暗截图上均可辨识。
  */
-function renderStatusIndicators(isPinned: boolean, isSensitive: boolean) {
+function renderStatusIndicators(
+  isPinned: boolean,
+  isSensitive: boolean,
+  isImageCard: boolean,
+) {
   return (
-    <div className="pointer-events-none absolute right-2 bottom-2 flex items-end gap-1 text-ant-quaternary">
+    <div
+      className={cn(
+        "pointer-events-none absolute right-2 bottom-2 flex items-end gap-1",
+        isImageCard
+          ? "rounded-1 border border-ant-border-secondary bg-ant-container/85 p-1 text-ant-primary shadow-xs backdrop-blur-xs"
+          : "text-ant-quaternary",
+      )}
+    >
       {isPinned ? (
-        <i aria-hidden="true" className="i-ph:push-pin-bold size-5" />
+        <i
+          aria-hidden="true"
+          className={cn(
+            "i-ph:push-pin-bold",
+            isImageCard ? "size-3.5" : "size-5",
+          )}
+        />
       ) : null}
       {isSensitive ? (
         <i aria-hidden="true" className="i-lucide:key-round size-5" />
@@ -214,10 +262,28 @@ const renderBody = (
   item: ClipboardItem,
   isLinkActive?: boolean,
   onOpenLink?: () => void,
+  onQuickLook?: () => void,
+  showQuickLookButton?: boolean,
 ) => {
-  if (item.kind === "image") return <ImageCard {...item} />;
+  if (item.kind === "image") {
+    return (
+      <ImageCard
+        {...item}
+        onQuickLook={onQuickLook}
+        showQuickLookButton={showQuickLookButton}
+      />
+    );
+  }
 
-  if (item.kind === "files") return <FilesCard {...item} />;
+  if (item.kind === "files") {
+    return (
+      <FilesCard
+        {...item}
+        onQuickLook={onQuickLook}
+        showQuickLookButton={showQuickLookButton}
+      />
+    );
+  }
 
   return (
     <TextCard {...item} isLinkActive={isLinkActive} onOpenLink={onOpenLink} />

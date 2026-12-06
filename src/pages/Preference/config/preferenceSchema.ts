@@ -1,4 +1,10 @@
 import { CAPTURE_KIND_OPTIONS } from "@/constants/captureKinds";
+import {
+  IMAGE_PREVIEW_CUSTOM_HEIGHT_MAX,
+  IMAGE_PREVIEW_CUSTOM_HEIGHT_MIN,
+  IMAGE_PREVIEW_CUSTOM_HEIGHT_STEP,
+  IMAGE_PREVIEW_SIZE_OPTIONS,
+} from "@/constants/imagePreview";
 import { ITEM_ACTION_OPTIONS } from "@/constants/itemActions";
 import { LANGUAGE_OPTIONS } from "@/constants/languages";
 import {
@@ -565,9 +571,45 @@ export const preferenceTabs: PreferenceTab[] = [
             },
           },
           {
-            control: { max: 100, min: 20, suffixKey: "px", type: "number" },
+            control: {
+              options: IMAGE_PREVIEW_SIZE_OPTIONS,
+              type: "segmented",
+            },
+            id: "appearance.imagePreviewSize",
+            keywords: [
+              "density",
+              "image",
+              "preview",
+              "size",
+              "height",
+              "thumbnail",
+            ],
+            path: ["clipboard", "display", "imagePreviewSize"],
+            value: (settings) => {
+              return settings.clipboard.display.imagePreviewSize;
+            },
+          },
+          {
+            control: {
+              max: IMAGE_PREVIEW_CUSTOM_HEIGHT_MAX,
+              min: IMAGE_PREVIEW_CUSTOM_HEIGHT_MIN,
+              step: IMAGE_PREVIEW_CUSTOM_HEIGHT_STEP,
+              suffixKey: "px",
+              type: "slider",
+            },
+            disabledWhen: (settings) => {
+              return settings.clipboard.display.imagePreviewSize !== "custom";
+            },
             id: "appearance.imageMaxHeight",
-            keywords: ["density", "image", "height", "thumbnail"],
+            keywords: [
+              "density",
+              "image",
+              "preview",
+              "height",
+              "custom",
+              "thumbnail",
+            ],
+            parentId: "appearance.imagePreviewSize",
             path: ["clipboard", "display", "imageMaxHeight"],
             value: (settings) => {
               return settings.clipboard.display.imageMaxHeight;

@@ -1,5 +1,6 @@
 import type { RefObject } from "react";
 import { closeClipboardPreview } from "@/commands";
+import { findEditableElement } from "@/hooks/useKeyboardEvent";
 import type { ClipboardItem } from "@/types/clipboard";
 import type { PreviewHoverDelayMs } from "@/types/settings";
 import { log } from "@/utils/log";
@@ -10,8 +11,10 @@ export const HOVER_DELAY_MS: Record<PreviewHoverDelayMs, number> = {
   ms1000: 1000,
 };
 export const HOVER_HIDE_BUFFER_MS = 240;
+/** 按住空格达到该时长松开即关闭（兼容按住预览习惯）；短按则切换保持打开。 */
+export const SPACE_HOLD_THRESHOLD_MS = 350;
 
-export type PreviewTrigger = "keyboard" | "hover";
+export type PreviewTrigger = "keyboard" | "hover" | "quickLook";
 
 export interface PreviewSession {
   itemId: string;
@@ -39,6 +42,13 @@ export function isSpaceKey(event: KeyboardEvent) {
     event.key === "Spacebar" ||
     event.code === "Space"
   );
+}
+
+/**
+ * 判断事件源是否位于可编辑控件内，避免搜索框或备注输入框输入空格时误触发预览。
+ */
+export function isEditableEventTarget(event: KeyboardEvent) {
+  return findEditableElement(event.target) !== null;
 }
 
 /**

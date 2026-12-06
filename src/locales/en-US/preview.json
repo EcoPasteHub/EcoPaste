@@ -2,6 +2,7 @@
   "empty": {
     "content": "No preview content",
     "files": "No file paths",
+    "imageLoadFailed": "Failed to load image",
     "imageMissing": "Image file does not exist",
     "text": "Empty text"
   },
@@ -20,9 +21,21 @@
     "filesLoaded": "{{count}} items loaded",
     "unknownSize": "Unknown size"
   },
+  "quickLook": {
+    "actualSize": "Actual size (100%)",
+    "close": "Close preview",
+    "closeHint": "Close (Esc / Space)",
+    "fitToScreen": "Fit to screen",
+    "hints": {
+      "close": "Space / Esc: Close",
+      "navigate": "↑ / ↓: Switch",
+      "paste": "Enter: Paste"
+    }
+  },
   "title": {
     "files": "{{count}} items",
     "image": "Image preview",
+    "loadFailed": "Failed to load",
     "loading": "Loading",
     "text": "Text preview"
   }

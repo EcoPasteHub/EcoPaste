@@ -15,7 +15,7 @@ use tauri::AppHandle;
 use crate::core::{AppError, Result};
 
 use super::model::{
-    Language, Settings, WINDOW_OPEN_GROUP_PREFIX, WINDOW_OPEN_SELECTION_ALL,
+    ImagePreviewSize, Language, Settings, WINDOW_OPEN_GROUP_PREFIX, WINDOW_OPEN_SELECTION_ALL,
     WINDOW_OPEN_SELECTION_PRESERVE,
 };
 
@@ -81,9 +81,10 @@ impl SettingsStore {
             .context("failed to serialize current settings for merge")?;
         deep_merge(&mut merged, patch);
 
-        let next: Settings = serde_json::from_value(merged)
+        let mut next: Settings = serde_json::from_value(merged)
             .map_err(|err| AppError::Other(anyhow::anyhow!("invalid settings patch: {err}")))?;
 
+        normalize_settings(&mut next);
         validate_settings(&next)?;
 
         let path = self.path();
@@ -96,9 +97,10 @@ impl SettingsStore {
     pub fn replace_from_file(&self, path: &Path) -> Result<Settings> {
         let content =
             fs::read_to_string(path).with_context(|| format!("failed to read {path:?}"))?;
-        let next: Settings = serde_json::from_str(&content)
+        let mut next: Settings = serde_json::from_str(&content)
             .map_err(|err| AppError::Other(anyhow::anyhow!("invalid settings file: {err}")))?;
 
+        normalize_settings(&mut next);
         validate_settings(&next)?;
 
         let path = self.path();
@@ -179,6 +181,14 @@ fn write_atomic(path: &Path, settings: &Settings) -> Result<()> {
     fs::rename(&tmp, path)
         .with_context(|| format!("failed to promote tmp settings to {path:?}"))?;
     Ok(())
+}
+
+/// 写入磁盘前归一化设置字段，避免旧配置文件切换到自定义高度时保留超界值。
+fn normalize_settings(settings: &mut Settings) {
+    if settings.clipboard.display.image_preview_size == ImagePreviewSize::Custom {
+        settings.clipboard.display.image_max_height =
+            settings.clipboard.display.image_preview_height();
+    }
 }
 
 /// 校验设置之间的跨字段约束，避免非法配置写入磁盘。
@@ -345,6 +355,66 @@ mod tests {
         assert_eq!(
             parsed.clipboard.window.select_group_on_open,
             crate::settings::WINDOW_OPEN_SELECTION_PRESERVE
+        );
+        assert_eq!(
+            parsed.clipboard.display.image_preview_size,
+            crate::settings::ImagePreviewSize::Medium
+        );
+        assert_eq!(
+            parsed.clipboard.display.image_max_height,
+            crate::settings::IMAGE_PREVIEW_HEIGHT_MEDIUM
+        );
+    }
+
+    #[test]
+    fn display_image_preview_height_resolves_presets_and_clamps_custom() {
+        let mut display = crate::settings::Display::default();
+        assert_eq!(
+            display.image_preview_height(),
+            crate::settings::IMAGE_PREVIEW_HEIGHT_MEDIUM
+        );
+
+        display.image_preview_size = crate::settings::ImagePreviewSize::Small;
+        assert_eq!(
+            display.image_preview_height(),
+            crate::settings::IMAGE_PREVIEW_HEIGHT_SMALL
+        );
+
+        display.image_preview_size = crate::settings::ImagePreviewSize::Large;
+        assert_eq!(
+            display.image_preview_height(),
+            crate::settings::IMAGE_PREVIEW_HEIGHT_LARGE
+        );
+
+        display.image_preview_size = crate::settings::ImagePreviewSize::Custom;
+        display.image_max_height = 64;
+        assert_eq!(
+            display.image_preview_height(),
+            crate::settings::IMAGE_PREVIEW_HEIGHT_MIN
+        );
+
+        display.image_max_height = 999;
+        assert_eq!(
+            display.image_preview_height(),
+            crate::settings::IMAGE_PREVIEW_HEIGHT_MAX
+        );
+
+        display.image_max_height = 240;
+        assert_eq!(display.image_preview_height(), 240);
+    }
+
+    #[test]
+    fn legacy_settings_with_only_image_max_height_upgrade_to_medium_preset() {
+        let legacy = r#"{"clipboard": {"display": {"imageMaxHeight": 64}}}"#;
+        let parsed: Settings = serde_json::from_str(legacy).unwrap();
+        assert_eq!(
+            parsed.clipboard.display.image_preview_size,
+            crate::settings::ImagePreviewSize::Medium
+        );
+        assert_eq!(parsed.clipboard.display.image_max_height, 64);
+        assert_eq!(
+            parsed.clipboard.display.image_preview_height(),
+            crate::settings::IMAGE_PREVIEW_HEIGHT_MEDIUM
         );
     }
 

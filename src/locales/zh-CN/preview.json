@@ -2,6 +2,7 @@
   "empty": {
     "content": "暂无预览内容",
     "files": "无文件路径",
+    "imageLoadFailed": "图片加载失败",
     "imageMissing": "图片文件不存在",
     "text": "空文本"
   },
@@ -20,9 +21,21 @@
     "filesLoaded": "{{count}} 项已加载",
     "unknownSize": "未知尺寸"
   },
+  "quickLook": {
+    "actualSize": "实际尺寸 (100%)",
+    "close": "关闭预览",
+    "closeHint": "关闭 (Esc / Space)",
+    "fitToScreen": "适应屏幕",
+    "hints": {
+      "close": "Space / Esc：关闭",
+      "navigate": "↑ / ↓：切换",
+      "paste": "Enter：粘贴"
+    }
+  },
   "title": {
     "files": "{{count}} 个项目",
     "image": "图片预览",
+    "loadFailed": "加载失败",
     "loading": "正在加载",
     "text": "文本预览"
   }

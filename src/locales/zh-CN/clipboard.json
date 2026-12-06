@@ -80,6 +80,10 @@
     "star": "收藏",
     "starActive": "取消收藏"
   },
+  "quickLook": {
+    "open": "快速预览图片",
+    "openHint": "快速预览 (Space)"
+  },
   "shortcuts": {
     "closePreviewFilterWindow": "关闭预览 / 筛选 / 窗口",
     "copySelected": "复制选中项",
@@ -96,7 +100,7 @@
     "pasteSelectedPlain": "粘贴选中项为纯文本",
     "pinSelected": "置顶 / 取消置顶",
     "pinWindow": "固定 / 取消固定窗口",
-    "previewSelected": "按住预览选中项",
+    "previewSelected": "快速预览图片 / 按住预览条目",
     "showShortcuts": "显示快捷键",
     "switchCategory": "切换分类",
     "switchCustomGroup": "切换自定义分组",

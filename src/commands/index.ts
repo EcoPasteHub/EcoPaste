@@ -78,10 +78,13 @@ export interface ShowContextSubmenuInput {
   itemId: string;
 }
 
+export type ClipboardPreviewMode = "popover" | "quickLook";
+
 export interface ClipboardPreviewState {
   requestId: number;
   sessionId: number;
   itemId: string;
+  mode: ClipboardPreviewMode;
   anchor: PreviewAnchorRect;
   scaleFactor: number;
   workArea: {
@@ -1331,11 +1334,12 @@ export const setClipboardWindowEditing = async (editing: boolean) => {
 export const showClipboardPreview = (
   itemId: string,
   anchor: PreviewAnchorRect,
+  mode: ClipboardPreviewMode = "popover",
 ) => {
   return call<ClipboardPreviewState | null>(
     TAURI_COMMAND.SHOW_CLIPBOARD_PREVIEW,
     "commands:labels.openPreview",
-    { anchor, itemId },
+    { anchor, itemId, mode },
   );
 };
 
