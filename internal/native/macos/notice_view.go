@@ -88,7 +88,6 @@ func newNoticeCard(host *noticeHost, id uint64) *noticeCard {
 	card.closeButton.Send(sel("setToolTip:"), nsString(i18n.T(i18n.NoticeClose)))
 	card.view.Send(sel("addSubview:"), card.closeButton)
 	card.closeButton.Send(sel("release"))
-	card.newActionButton()
 	card.spinner = objc.ID(class("NSProgressIndicator")).Send(sel("new"))
 	card.spinner.Send(sel("setStyle:"), int64(1))
 	card.spinner.Send(sel("setControlSize:"), int64(1))
@@ -124,7 +123,9 @@ func (c *noticeCard) apply(record *noticeRecord, status toast.Status) {
 	changed := c.data != record.content || c.repeats != record.repeats
 	c.status = status
 	if !changed {
-		c.actionButton.Send(sel("setEnabled:"), c.hasAction() && status != toast.Ending)
+		if c.actionButton != 0 {
+			c.actionButton.Send(sel("setEnabled:"), c.hasAction() && status != toast.Ending)
+		}
 		return
 	}
 	wasInitialized := c.data.Title != ""

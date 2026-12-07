@@ -69,6 +69,12 @@ func (c *noticeCard) newActionButton() {
 
 func (c *noticeCard) applyAction(previous *NoticeAction) {
 	available := c.hasAction()
+	if c.actionButton == 0 {
+		if !available {
+			return
+		}
+		c.newActionButton()
+	}
 	if previous != c.data.Action || !available {
 		c.actionButton.Send(sel("layer")).Send(sel("removeAnimationForKey:"), nsString(noticeActionAnimationKey))
 		c.actionNudged = false
@@ -108,6 +114,9 @@ func (c *noticeCard) activateAction() {
 }
 
 func (c *noticeCard) syncActionMotion(showing bool) {
+	if c.actionButton == 0 {
+		return
+	}
 	layer := c.actionButton.Send(sel("layer"))
 	if !showing || !c.hasAction() || reduceMotionEnabled() {
 		layer.Send(sel("removeAnimationForKey:"), nsString(noticeActionAnimationKey))
@@ -131,6 +140,9 @@ func (c *noticeCard) syncActionMotion(showing bool) {
 }
 
 func (c *noticeCard) closeAction() {
+	if c.actionButton == 0 {
+		return
+	}
 	c.actionButton.Send(sel("layer")).Send(sel("removeAnimationForKey:"), nsString(noticeActionAnimationKey))
 	discardIconButton(c.actionButton)
 	delete(noticeCardsByAction, c.actionButton)

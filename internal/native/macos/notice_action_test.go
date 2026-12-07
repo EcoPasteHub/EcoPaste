@@ -252,8 +252,8 @@ func TestNoticeActionLoadingStartsItsTimeoutOnlyAtCompletion(t *testing.T) {
 					return
 				}
 				waitNoticeRunLoop("", 150*time.Millisecond, func() bool { return !handle.active })
-				if !handle.active || noticeTimer != 0 || !objc.Send[bool](card.actionButton, sel("isHidden")) {
-					t.Error("loading with a future action became timed or exposed its action")
+				if !handle.active || noticeTimer != 0 || card.actionButton != 0 {
+					t.Error("loading with a future action became timed or allocated its action")
 					return
 				}
 				handle.Update(Notice{Kind: kind, Title: "Synthetic result", Duration: 300 * time.Millisecond, Action: action})
