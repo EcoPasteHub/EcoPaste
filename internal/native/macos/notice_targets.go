@@ -8,6 +8,7 @@ import (
 
 	"github.com/ebitengine/purego"
 	"github.com/ebitengine/purego/objc"
+	"github.com/nsgo-dev/nsgo/base/toast"
 )
 
 var (
@@ -38,16 +39,12 @@ func registerNoticeClasses() {
 		}},
 		{Cmd: sel("mouseEntered:"), Fn: func(self objc.ID, _ objc.SEL, _ objc.ID) {
 			if card := noticeCardsByView[self]; card != nil {
-				card.host.advancePaused(time.Now(), card.host.paused())
-				card.hovered = true
-				refreshNoticeTimer()
+				card.host.hoverStack(true, time.Now())
 			}
 		}},
-		{Cmd: sel("mouseExited:"), Fn: func(self objc.ID, _ objc.SEL, _ objc.ID) {
+		{Cmd: sel("mouseExited:"), Fn: func(self objc.ID, _ objc.SEL, event objc.ID) {
 			if card := noticeCardsByView[self]; card != nil {
-				card.host.advancePaused(time.Now(), true)
-				card.hovered = false
-				refreshNoticeTimer()
+				card.host.pointerExited(event)
 			}
 		}},
 		{Cmd: sel("viewDidChangeEffectiveAppearance"), Fn: func(self objc.ID, _ objc.SEL) {
@@ -60,6 +57,7 @@ func registerNoticeClasses() {
 	if err != nil {
 		panic(err)
 	}
+	registerNoticeStack()
 	noticeBorderClass, err = objc.RegisterClass("EcoPasteNoticeBorder", class("NSView"), nil, nil, []objc.MethodDef{
 		{Cmd: sel("drawRect:"), Fn: drawNoticeBorder},
 		{Cmd: sel("hitTest:"), Fn: func(objc.ID, objc.SEL, CGPoint) objc.ID { return 0 }},
@@ -95,8 +93,19 @@ func registerNoticeClasses() {
 			refreshNoticeTimer()
 		}},
 		{Cmd: sel("dismissNotice:"), Fn: func(_ objc.ID, _ objc.SEL, sender objc.ID) {
-			if card := noticeCardsByClose[sender]; card != nil && card.data.Kind != NoticeLoading {
+			if card := noticeCardsByClose[sender]; card != nil && !card.covered && card.status != toast.Ending && card.data.Kind != NoticeLoading {
 				card.host.dismiss(card.id, time.Now())
+			}
+		}},
+		{Cmd: sel("noticeFocusChanged:"), Fn: func(_ objc.ID, _ objc.SEL, sender objc.ID) {
+			card := noticeCardsByClose[sender]
+			if card == nil {
+				card = noticeCardsByAction[sender]
+			}
+			if card != nil {
+				now := time.Now()
+				card.host.consumeAdvance(now, true)
+				card.host.sync(now)
 			}
 		}},
 		{Cmd: sel("activateNotice:"), Fn: func(_ objc.ID, _ objc.SEL, sender objc.ID) {
@@ -152,6 +161,7 @@ func stopNoticeObservers() {
 	if noticeTarget == 0 {
 		return
 	}
+	objc.ID(class("NSObject")).Send(sel("cancelPreviousPerformRequestsWithTarget:"), noticeTarget)
 	objc.ID(class("NSNotificationCenter")).Send(sel("defaultCenter")).Send(sel("removeObserver:"), noticeTarget)
 	objc.ID(class("NSWorkspace")).Send(sel("sharedWorkspace")).Send(sel("notificationCenter")).
 		Send(sel("removeObserver:"), noticeTarget)

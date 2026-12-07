@@ -13,11 +13,22 @@ import (
 func TestNoticeLoadingCompletionKeepsItsVisibleSlot(t *testing.T) {
 	withNoticeLiveTimerHost(t, func(host *noticeHost) {
 		first := host.show(Notice{ID: "first", Kind: NoticeLoading, Title: "First operation"}, time.Now())
-		second := host.show(Notice{ID: "second", Kind: NoticeLoading, Title: "Second operation"}, time.Now())
+		var others []*NoticeHandle
+		for index := range noticeVisibleLimit - 1 {
+			others = append(others, host.show(Notice{ID: fmt.Sprintf("other-%d", index), Kind: NoticeLoading,
+				Title: fmt.Sprintf("Other operation %d", index)}, time.Now()))
+		}
 		waiting := host.show(Notice{ID: "waiting", Kind: NoticeLoading, Title: "Waiting operation"}, time.Now())
 		if !waitNoticeRunLoop("", time.Second, func() bool {
-			return noticeEntry(t, host, first.id).Status == toast.Present &&
-				noticeEntry(t, host, second.id).Status == toast.Present
+			if noticeEntry(t, host, first.id).Status != toast.Present {
+				return false
+			}
+			for _, handle := range others {
+				if noticeEntry(t, host, handle.id).Status != toast.Present {
+					return false
+				}
+			}
+			return true
 		}) {
 			t.Error("native timer did not present the active loading cards")
 			return
@@ -36,8 +47,13 @@ func TestNoticeLoadingCompletionKeepsItsVisibleSlot(t *testing.T) {
 			t.Error("completion did not release its slot or retire its expiry timer")
 			return
 		}
-		if !second.active || !waiting.active || host.manager.Len() != 2 {
+		if !waiting.active || host.manager.Len() != noticeVisibleLimit {
 			t.Error("automatic completion affected another running operation")
+		}
+		for _, handle := range others {
+			if !handle.active {
+				t.Error("automatic completion dismissed another running operation")
+			}
 		}
 	})
 }
@@ -46,7 +62,10 @@ func TestNoticeSameIDLoadingCompletionKeepsItsVisibleSlot(t *testing.T) {
 	withNoticeHost(t, 400, 440, 38, func(host *noticeHost) {
 		now := time.Now()
 		first := host.show(Notice{ID: "first", Kind: NoticeLoading, Title: "First operation"}, now)
-		host.show(Notice{ID: "second", Kind: NoticeLoading, Title: "Second operation"}, now)
+		for index := range noticeVisibleLimit - 1 {
+			host.show(Notice{ID: fmt.Sprintf("other-%d", index), Kind: NoticeLoading,
+				Title: fmt.Sprintf("Other operation %d", index)}, now)
+		}
 		waiting := host.show(Notice{ID: "waiting", Kind: NoticeLoading, Title: "Waiting operation"}, now)
 		card := host.cards[first.id]
 		for range 2 {

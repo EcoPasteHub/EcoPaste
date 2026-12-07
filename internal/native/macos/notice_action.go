@@ -53,7 +53,7 @@ func noticeTextWidth(n Notice, repeats int, width float64) float64 {
 func (c *noticeCard) hasAction() bool { return noticeHasAction(c.data) }
 
 func (c *noticeCard) newActionButton() {
-	c.actionButton = newIconButton()
+	c.actionButton = newNoticeButton()
 	c.actionButton.Send(sel("setBordered:"), false)
 	c.actionButton.Send(sel("setImage:"), systemSymbol("arrow.right"))
 	c.actionButton.Send(sel("setContentTintColor:"), objc.ID(classNSColor).Send(sel("controlAccentColor")))
@@ -99,7 +99,7 @@ func (c *noticeCard) applyAction(previous *NoticeAction) {
 }
 
 func (c *noticeCard) activateAction() {
-	if c.actionRunning || !c.hasAction() || c.status == toast.Ending || c.host.closed || !c.host.visible() ||
+	if c.actionRunning || c.covered || !c.hasAction() || c.status == toast.Ending || c.host.closed || !c.host.visible() ||
 		c.host.cards[c.id] != c {
 		return
 	}

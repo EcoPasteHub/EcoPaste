@@ -10,7 +10,7 @@ import (
 )
 
 const (
-	noticeVisibleLimit = 2
+	noticeVisibleLimit = 3
 	noticeQueueLimit   = 16
 	noticeMotionTime   = 180 * time.Millisecond
 	noticeTickInterval = 0.05
@@ -24,15 +24,19 @@ type noticeRecord struct {
 }
 
 type noticeHost struct {
-	owner      objc.ID
-	inset      float64
-	topInset   float64
-	manager    toast.Manager[uint64, *noticeRecord]
-	cards      map[uint64]*noticeCard
-	queueLabel objc.ID
-	used       uint64
-	wasVisible bool
-	closed     bool
+	owner       objc.ID
+	inset       float64
+	topInset    float64
+	manager     toast.Manager[uint64, *noticeRecord]
+	cards       map[uint64]*noticeCard
+	stack       objc.ID
+	tracking    objc.ID
+	stackBounds CGRect
+	hovered     bool
+	expanded    bool
+	used        uint64
+	wasVisible  bool
+	closed      bool
 }
 
 var (
@@ -47,6 +51,7 @@ func newNoticeHost(owner objc.ID, inset float64) *noticeHost {
 	registerNoticeOnce.Do(registerNoticeClasses)
 	startNoticeObservers()
 	host := &noticeHost{owner: owner, inset: inset, topInset: noticeMargin, cards: map[uint64]*noticeCard{}}
+	host.newStack()
 	host.manager.Limit = noticeVisibleLimit
 	host.syncMotion()
 	noticeHosts[host] = struct{}{}
@@ -213,10 +218,8 @@ func (h *noticeHost) paused() bool {
 	if h.controlFocused() {
 		return true
 	}
-	for _, card := range h.cards {
-		if card.hovered {
-			return true
-		}
+	if h.hovered {
+		return true
 	}
 	for _, entry := range h.manager.Visible() {
 		if entry.Status != toast.Ending && h.cards[entry.ID] == nil {
@@ -232,7 +235,7 @@ func (h *noticeHost) controlFocused() bool {
 	}
 	responder := h.window().Send(sel("firstResponder"))
 	for _, card := range h.cards {
-		if card.data.Kind != NoticeLoading && (responder == card.closeButton ||
+		if card.status != toast.Ending && card.data.Kind != NoticeLoading && (responder == card.closeButton ||
 			(card.data.Action != nil && responder == card.actionButton)) {
 			return true
 		}
@@ -241,6 +244,11 @@ func (h *noticeHost) controlFocused() bool {
 }
 
 func (h *noticeHost) advance(now time.Time) {
+	if h.expanded != (h.hovered || h.controlFocused()) {
+		h.consumeAdvance(now, true)
+		h.sync(now)
+		return
+	}
 	h.advancePaused(now, h.paused())
 }
 
@@ -303,6 +311,7 @@ func (h *noticeHost) sync(now time.Time) {
 			delete(h.cards, id)
 		}
 	}
+	h.expanded = h.hovered || h.controlFocused()
 	h.layout()
 	// NSGo panels keep a manual key loop. Integrate dynamic controls after their
 	// final layout without changing the window's navigation policy or focus.
@@ -325,6 +334,9 @@ func (h *noticeHost) visibilityChanged(now time.Time) {
 	// Reset the clock on either side of visibility/focus changes; a hidden
 	// interval must never be subtracted from a restored message's lifetime.
 	h.consumeAdvance(now, true)
+	if !h.visible() {
+		h.hovered = false
+	}
 	h.sync(now)
 }
 
@@ -359,10 +371,7 @@ func (h *noticeHost) close(allowResults bool) {
 		card.close()
 		delete(h.cards, id)
 	}
-	if h.queueLabel != 0 {
-		h.queueLabel.Send(sel("removeFromSuperview"))
-		h.queueLabel = 0
-	}
+	h.closeStack()
 	h.manager = toast.Manager[uint64, *noticeRecord]{}
 	h.owner = 0
 	delete(noticeHosts, h)

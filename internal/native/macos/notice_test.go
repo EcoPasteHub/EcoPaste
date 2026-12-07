@@ -115,18 +115,21 @@ func TestNoticeNativeCloseButtonDismissesWithoutRevival(t *testing.T) {
 func TestNoticeQueueIsBoundedAndWaitingMessagesKeepTheirLifetime(t *testing.T) {
 	withNoticeHost(t, 400, 440, 38, func(host *noticeHost) {
 		now := time.Now()
-		first := host.show(Notice{ID: "first", Title: "First", Duration: time.Second}, now)
-		second := host.show(Notice{ID: "second", Title: "Second", Duration: time.Second}, now)
-		waiting := host.show(Notice{ID: "waiting", Title: "Waiting", Duration: time.Second}, now)
-		if len(host.cards) != noticeVisibleLimit || host.manager.Waiting() != 1 || host.queueLabel == 0 {
-			t.Error("queue did not expose its two-card limit and waiting count")
+		var visible []*NoticeHandle
+		for index := range noticeVisibleLimit {
+			visible = append(visible, host.show(Notice{ID: fmt.Sprintf("visible-%d", index),
+				Title: fmt.Sprintf("Visible %d", index), Duration: time.Second}, now))
 		}
-		host.manager.Advance(now.Add(10*time.Second), true)
-		host.manager.Advance(now.Add(20*time.Second), true)
-		host.manager.Dismiss(first.id, now.Add(20*time.Second))
-		host.manager.Dismiss(second.id, now.Add(20*time.Second))
-		host.manager.Advance(now.Add(20*time.Second+noticeMotionTime), false)
-		host.sync(now.Add(20*time.Second + noticeMotionTime))
+		waiting := host.show(Notice{ID: "waiting", Title: "Waiting", Duration: time.Second}, now)
+		if len(host.cards) != noticeVisibleLimit || host.manager.Waiting() != 1 || host.cards[waiting.id] != nil {
+			t.Error("queue did not preserve its visible-card limit and waiting entry")
+		}
+		host.advancePaused(now.Add(10*time.Second), true)
+		host.advancePaused(now.Add(20*time.Second), true)
+		for _, handle := range visible {
+			host.manager.Dismiss(handle.id, now.Add(20*time.Second))
+		}
+		host.advancePaused(now.Add(20*time.Second+noticeMotionTime), false)
 		entry := noticeEntry(t, host, waiting.id)
 		if entry.Status == toast.Ending || host.cards[waiting.id] == nil {
 			t.Error("message expired while it was waiting or paused")
@@ -186,8 +189,9 @@ func TestNoticeSettingsHostUsesTheNativeRootBottom(t *testing.T) {
 			if card.frame.Origin.Y != noticeMargin {
 				t.Errorf("settings card is %v from the bottom, want %v", card.frame.Origin.Y, noticeMargin)
 			}
-			if card.view.Send(sel("superview")) != settings.view {
-				t.Error("settings card is not attached to the stationary native root")
+			if card.view.Send(sel("superview")) != settings.notices.stack ||
+				settings.notices.stack.Send(sel("superview")) != settings.view {
+				t.Error("settings stack is not attached to the stationary native root")
 			}
 		}
 	})
@@ -195,7 +199,7 @@ func TestNoticeSettingsHostUsesTheNativeRootBottom(t *testing.T) {
 
 func TestNoticeShortHostQueuesCardsThatWouldCoverItsTop(t *testing.T) {
 	withNoticeHost(t, 320, 200, 38, func(host *noticeHost) {
-		for index := range 3 {
+		for index := range noticeVisibleLimit + 1 {
 			host.show(Notice{ID: fmt.Sprintf("tall-%d", index), Kind: NoticeWarning,
 				Title: strings.Repeat("Long title ", 15), Message: strings.Repeat("Long explanation. ", 40)}, time.Now())
 		}
@@ -206,12 +210,6 @@ func TestNoticeShortHostQueuesCardsThatWouldCoverItsTop(t *testing.T) {
 		}
 		if host.manager.Waiting() == 0 {
 			t.Error("short host did not queue overflowing cards")
-		}
-		if host.queueLabel != 0 && !objc.Send[bool](host.queueLabel, sel("isHidden")) {
-			frame := objc.Send[CGRect](host.queueLabel, sel("frame"))
-			if frame.Origin.Y+frame.Size.Height > 200-noticeMargin {
-				t.Errorf("short host queue count escapes its safe top: %+v", frame)
-			}
 		}
 	})
 }
@@ -224,12 +222,14 @@ func TestNoticeOwnerCloseReleasesNativeChildrenAndTransitions(t *testing.T) {
 		host := newNoticeHost(owner, 38)
 		handle := host.show(Notice{Kind: NoticeLoading, Title: "Working"}, time.Now())
 		card := host.cards[handle.id]
-		spinner, closeButton, view := card.spinner, card.closeButton, card.view
+		spinner, closeButton, view, stack := card.spinner, card.closeButton, card.view, host.stack
 		spinner.Send(sel("retain"))
 		closeButton.Send(sel("retain"))
+		stack.Send(sel("retain"))
 		card.appearance.setTarget(0.2)
 		card.contentFade.setTarget(0.4)
 		card.positioning.setTarget(0.6)
+		card.reveal.setTarget(0.3)
 		host.close(false)
 		owner.Send(sel("release"))
 		pool.Send(sel("drain"))
@@ -239,12 +239,15 @@ func TestNoticeOwnerCloseReleasesNativeChildrenAndTransitions(t *testing.T) {
 		if noticeCardsByView[view] != nil || noticeCardsByClose[closeButton] != nil || iconButtonHovers[closeButton] != nil {
 			t.Error("closed host left native targets or hover state registered")
 		}
-		for _, transition := range []*transition{card.appearance, card.contentFade, card.positioning} {
+		for _, transition := range []*transition{card.appearance, card.contentFade, card.positioning, card.reveal} {
 			if _, exists := transitionFrames[transition]; exists || transition.held {
 				t.Error("closed host left a transition retaining its native view")
 			}
 		}
-		for name, child := range map[string]objc.ID{"spinner": spinner, "close": closeButton} {
+		if stack.Send(sel("superview")) != 0 {
+			t.Error("closed host left its stack attached to the owner")
+		}
+		for name, child := range map[string]objc.ID{"spinner": spinner, "close": closeButton, "stack": stack} {
 			if count := objc.Send[uint](child, sel("retainCount")); count != 1 {
 				t.Errorf("%s has %d retains after owner close, want only test reference", name, count)
 			}
@@ -277,12 +280,11 @@ func TestNoticeClosedOwnerCompletionUsesNonactivatingHUD(t *testing.T) {
 			if noticeHUDHost.paused() {
 				t.Error("non-key HUD incorrectly pauses its timer because it cannot become key")
 			}
-			card := noticeHUDHost.cards[handle.id]
-			card.hovered = true
+			noticeHUDHost.stack.Send(sel("mouseEntered:"), objc.ID(0))
 			if !noticeHUDHost.paused() {
 				t.Error("hover does not pause the HUD notice")
 			}
-			card.hovered = false
+			noticeHUDHost.stack.Send(sel("mouseExited:"), objc.ID(0))
 			handle.Dismiss()
 			handle.Update(Notice{Kind: NoticeError, Title: "Late result"})
 			assertNoticeDismissed(t, noticeHUDHost, handle, NoticeSuccess, "Finished")
@@ -373,22 +375,26 @@ func TestNoticeSnapshots(t *testing.T) {
 				for _, message := range pair {
 					host.show(message, time.Now())
 				}
-				for _, card := range host.cards {
-					card.appearance.snap(1)
-					card.positioning.snap(1)
-					card.contentFade.snap(1)
-				}
-				until := objc.ID(class("NSDate")).Send(sel("dateWithTimeIntervalSinceNow:"), 0.15)
-				objc.ID(class("NSRunLoop")).Send(sel("currentRunLoop")).Send(sel("runUntilDate:"), until)
-				owner.Send(sel("displayIfNeeded"))
-				rect := bounds(owner)
-				bitmap := owner.Send(sel("bitmapImageRepForCachingDisplayInRect:"), rect)
-				owner.Send(sel("cacheDisplayInRect:toBitmapImageRep:"), rect, bitmap)
-				data := bitmap.Send(sel("representationUsingType:properties:"), uint64(4),
-					objc.ID(class("NSDictionary")).Send(sel("dictionary")))
-				path := filepath.Join(directory, fmt.Sprintf("notice-%s-%d.png", theme.name, index+1))
-				if data == 0 || !objc.Send[bool](data, sel("writeToFile:atomically:"), nsString(path), true) {
-					t.Errorf("could not write native notice snapshot %s", path)
+				for _, expanded := range []bool{false, true} {
+					host.hoverStack(expanded, time.Now())
+					for _, card := range host.cards {
+						card.appearance.snap(1)
+						card.positioning.snap(1)
+						card.contentFade.snap(1)
+						card.reveal.snap(card.reveal.target)
+					}
+					until := objc.ID(class("NSDate")).Send(sel("dateWithTimeIntervalSinceNow:"), 0.15)
+					objc.ID(class("NSRunLoop")).Send(sel("currentRunLoop")).Send(sel("runUntilDate:"), until)
+					owner.Send(sel("displayIfNeeded"))
+					rect := bounds(owner)
+					bitmap := owner.Send(sel("bitmapImageRepForCachingDisplayInRect:"), rect)
+					owner.Send(sel("cacheDisplayInRect:toBitmapImageRep:"), rect, bitmap)
+					data := bitmap.Send(sel("representationUsingType:properties:"), uint64(4),
+						objc.ID(class("NSDictionary")).Send(sel("dictionary")))
+					path := filepath.Join(directory, fmt.Sprintf("notice-%s-%d-expanded-%v.png", theme.name, index+1, expanded))
+					if data == 0 || !objc.Send[bool](data, sel("writeToFile:atomically:"), nsString(path), true) {
+						t.Errorf("could not write native notice snapshot %s", path)
+					}
 				}
 				host.close(false)
 			}

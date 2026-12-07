@@ -52,7 +52,7 @@ func TestNoticeInteractionBoundariesReleaseCompletedExits(t *testing.T) {
 					if boundary == "visibility" {
 						host.visibilityChanged(time.Now())
 					} else {
-						view.Send(sel(boundary), objc.ID(0))
+						host.stack.Send(sel(boundary), objc.ID(0))
 					}
 					if host.manager.Len() != 0 || len(host.cards) != 0 || handle.active || handle.host != nil {
 						t.Error("interaction removed the manager entry without retiring its card and handle")
@@ -73,11 +73,10 @@ func TestNoticeHoverStopsClockAndExitResumesRemainingLifetime(t *testing.T) {
 		now := time.Now()
 		handle := host.show(Notice{Kind: NoticeInfo, Title: "Read at your own pace", Duration: time.Minute}, now)
 		host.advancePaused(now.Add(noticeMotionTime), false)
-		card := host.cards[handle.id]
 		if !host.needsClock() || noticeTimer == 0 {
 			t.Error("visible timed feedback has no lifecycle clock")
 		}
-		card.view.Send(sel("mouseEntered:"), objc.ID(0))
+		host.stack.Send(sel("mouseEntered:"), objc.ID(0))
 		if !host.paused() || host.needsClock() || noticeTimer != 0 {
 			t.Error("hover did not pause the timeout and stop the idle lifecycle clock")
 		}
@@ -85,7 +84,7 @@ func TestNoticeHoverStopsClockAndExitResumesRemainingLifetime(t *testing.T) {
 		if noticeEntry(t, host, handle.id).Status != toast.Present {
 			t.Error("time spent hovering consumed the remaining message lifetime")
 		}
-		card.view.Send(sel("mouseExited:"), objc.ID(0))
+		host.stack.Send(sel("mouseExited:"), objc.ID(0))
 		if host.paused() || !host.needsClock() || noticeTimer == 0 {
 			t.Error("leaving the card did not restart the lifecycle clock")
 		}

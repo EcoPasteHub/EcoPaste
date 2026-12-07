@@ -31,12 +31,13 @@ type noticeCard struct {
 	appearance    *transition
 	contentFade   *transition
 	positioning   *transition
+	reveal        *transition
 	frame         CGRect
-	fromY         float64
+	fromFrame     CGRect
 	data          Notice
 	repeats       int
 	status        toast.Status
-	hovered       bool
+	covered       bool
 	announced     string
 	actionNudged  bool
 	actionRunning bool
@@ -78,7 +79,7 @@ func newNoticeCard(host *noticeHost, id uint64) *noticeCard {
 	card.count.Send(sel("setAlignment:"), int64(2))
 	card.count.Send(sel("setTextColor:"), objc.ID(classNSColor).Send(sel("secondaryLabelColor")))
 	card.view.Send(sel("addSubview:"), card.count)
-	card.closeButton = newIconButton()
+	card.closeButton = newNoticeButton()
 	card.closeButton.Send(sel("setBordered:"), false)
 	card.closeButton.Send(sel("setImage:"), systemSymbol("xmark"))
 	card.closeButton.Send(sel("setContentTintColor:"), objc.ID(classNSColor).Send(sel("secondaryLabelColor")))
@@ -97,13 +98,12 @@ func newNoticeCard(host *noticeHost, id uint64) *noticeCard {
 	card.spinner.Send(sel("release"))
 	card.appearance = &transition{view: card.view, redraw: card.paintPosition}
 	card.positioning = &transition{view: card.view, value: 1, target: 1, redraw: card.paintPosition}
-	card.contentFade = &transition{view: card.content, value: 1, target: 1, redraw: func() {
-		card.content.Send(sel("setAlphaValue:"), card.contentFade.value)
-	}}
+	card.contentFade = &transition{view: card.content, value: 1, target: 1, redraw: card.paintContent}
+	card.reveal = &transition{view: card.view, value: 1, target: 1, redraw: card.paintContent}
 	noticeCardsByView[card.view] = card
 	noticeCardsByClose[card.closeButton] = card
 	card.view.Send(sel("setAlphaValue:"), 0.0)
-	host.owner.Send(sel("addSubview:"), card.view)
+	host.stack.Send(sel("addSubview:"), card.view)
 	return card
 }
 
@@ -121,10 +121,18 @@ func newNoticeLabel(size float64, emphasized bool) objc.ID {
 
 func (c *noticeCard) apply(record *noticeRecord, status toast.Status) {
 	changed := c.data != record.content || c.repeats != record.repeats
+	if status == toast.Ending && c.status != toast.Ending && c.frame.Size.Width > 0 {
+		c.clearControlFocus()
+		c.frame = c.currentFrame()
+		c.positioning.stop()
+		c.fromFrame = c.frame
+		c.positioning.value, c.positioning.target = 1, 1
+	}
 	c.status = status
+	c.closeButton.Send(sel("setEnabled:"), !c.covered && c.data.Kind != NoticeLoading && status != toast.Ending)
 	if !changed {
 		if c.actionButton != 0 {
-			c.actionButton.Send(sel("setEnabled:"), c.hasAction() && status != toast.Ending)
+			c.actionButton.Send(sel("setEnabled:"), !c.covered && c.hasAction() && status != toast.Ending)
 		}
 		return
 	}
@@ -211,11 +219,11 @@ func (c *noticeCard) position(frame CGRect) {
 	if c.frame == frame {
 		return
 	}
-	previousY := c.frame.Origin.Y
 	initialized := c.frame.Size.Width > 0
+	previous := c.currentFrame()
 	c.frame = frame
-	if initialized && c.host.visible() && !reduceMotionEnabled() && previousY != frame.Origin.Y {
-		c.fromY = previousY
+	if initialized && c.host.visible() && !reduceMotionEnabled() {
+		c.fromFrame = previous
 		c.positioning.snap(0)
 		c.positioning.setTarget(1)
 	} else {
@@ -226,7 +234,13 @@ func (c *noticeCard) position(frame CGRect) {
 
 func (c *noticeCard) paintPosition() {
 	frame := c.frame
-	frame.Origin.Y = c.fromY + (c.frame.Origin.Y-c.fromY)*c.positioning.value
+	progress := c.positioning.value
+	frame.Origin.X = c.fromFrame.Origin.X + (frame.Origin.X-c.fromFrame.Origin.X)*progress
+	frame.Origin.Y = c.fromFrame.Origin.Y + (frame.Origin.Y-c.fromFrame.Origin.Y)*progress
+	frame.Size.Width = c.fromFrame.Size.Width + (frame.Size.Width-c.fromFrame.Size.Width)*progress
+	if frame.Size.Width > 0 {
+		frame.Size.Height = c.measure(frame.Size.Width)
+	}
 	if !reduceMotionEnabled() {
 		frame.Origin.Y -= 6 * (1 - c.appearance.value)
 	}
@@ -234,10 +248,62 @@ func (c *noticeCard) paintPosition() {
 	c.view.Send(sel("setAlphaValue:"), c.appearance.value)
 }
 
+func (c *noticeCard) currentFrame() CGRect {
+	frame := objc.Send[CGRect](c.view, sel("frame"))
+	if !reduceMotionEnabled() {
+		frame.Origin.Y += 6 * (1 - c.appearance.value)
+	}
+	return frame
+}
+
+func (c *noticeCard) setCovered(covered bool) {
+	if covered && !c.covered {
+		c.clearControlFocus()
+	}
+	c.covered = covered
+	c.view.Send(sel("setAccessibilityHidden:"), covered)
+	c.closeButton.Send(sel("setHidden:"), covered || c.data.Kind == NoticeLoading)
+	c.closeButton.Send(sel("setEnabled:"), !covered && c.data.Kind != NoticeLoading && c.status != toast.Ending)
+	if c.actionButton != 0 {
+		c.actionButton.Send(sel("setHidden:"), covered || !c.hasAction())
+		c.actionButton.Send(sel("setEnabled:"), !covered && c.hasAction() && c.status != toast.Ending)
+	}
+	target := 1.0
+	if covered {
+		target = 0
+	}
+	if !c.host.visible() || reduceMotionEnabled() {
+		c.reveal.snap(target)
+	} else {
+		c.reveal.setTarget(target)
+	}
+}
+
+func (c *noticeCard) paintContent() {
+	alpha := c.reveal.value
+	c.content.Send(sel("setAlphaValue:"), c.contentFade.value*alpha)
+	c.count.Send(sel("setAlphaValue:"), alpha)
+	c.closeButton.Send(sel("setAlphaValue:"), alpha)
+	if c.actionButton != 0 {
+		c.actionButton.Send(sel("setAlphaValue:"), alpha)
+	}
+}
+
+func (c *noticeCard) clearControlFocus() {
+	window := c.host.window()
+	if window == 0 {
+		return
+	}
+	responder := window.Send(sel("firstResponder"))
+	if responder != 0 && (responder == c.closeButton || responder == c.actionButton) {
+		window.Send(sel("makeFirstResponder:"), objc.ID(0))
+	}
+}
+
 func (c *noticeCard) syncVisibility(status toast.Status) {
 	showing := c.host.visible()
-	c.syncActionMotion(showing && status != toast.Ending)
-	if c.data.Kind == NoticeLoading && showing && status != toast.Ending {
+	c.syncActionMotion(showing && !c.covered && status != toast.Ending)
+	if c.data.Kind == NoticeLoading && showing && !c.covered && status != toast.Ending {
 		c.spinner.Send(sel("startAnimation:"), objc.ID(0))
 	} else {
 		c.spinner.Send(sel("stopAnimation:"), objc.ID(0))
@@ -250,7 +316,7 @@ func (c *noticeCard) syncVisibility(status toast.Status) {
 	} else {
 		c.appearance.setTarget(target)
 	}
-	if showing && status != toast.Ending {
+	if showing && !c.covered && status != toast.Ending {
 		c.announce()
 	}
 }
@@ -351,9 +417,17 @@ func (c *noticeCard) announce() {
 }
 
 func (c *noticeCard) close() {
+	c.clearControlFocus()
+	for _, button := range []objc.ID{c.closeButton, c.actionButton} {
+		if button != 0 && noticeTarget != 0 {
+			objc.ID(class("NSObject")).Send(sel("cancelPreviousPerformRequestsWithTarget:selector:object:"),
+				noticeTarget, sel("noticeFocusChanged:"), button)
+		}
+	}
 	c.appearance.stop()
 	c.contentFade.stop()
 	c.positioning.stop()
+	c.reveal.stop()
 	c.spinner.Send(sel("stopAnimation:"), objc.ID(0))
 	discardIconButton(c.closeButton)
 	c.closeAction()

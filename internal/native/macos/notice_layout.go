@@ -3,7 +3,6 @@
 package macos
 
 import (
-	"github.com/EcoPasteHub/EcoPaste/internal/i18n"
 	"github.com/ebitengine/purego/objc"
 	"github.com/nsgo-dev/nsgo/base/toast"
 )
@@ -36,9 +35,6 @@ func (h *noticeHost) fitVisible() {
 	for _, entry := range h.manager.Visible() {
 		height += measuredNoticeHeight(entry.Value, width) + noticeGap
 	}
-	if h.manager.Len() > noticeVisibleLimit {
-		height += 20
-	}
 	if height-noticeGap > available {
 		h.manager.Limit = 1
 	}
@@ -59,7 +55,7 @@ func measuredNoticeHeight(record *noticeRecord, width float64) float64 {
 	return max(48, height+2*noticeMargin)
 }
 
-// Manager intentionally keeps every Ending entry visible. Reserve the two
+// Manager intentionally keeps every Ending entry visible. Reserve the bounded
 // physical slots for those exits before promoting new cards, so a burst of
 // dismiss/show events cannot stack fading cards over the search field.
 func (h *noticeHost) renderedEntries() []toast.Entry[uint64, *noticeRecord] {
@@ -97,45 +93,96 @@ func (h *noticeHost) layout() {
 	area := bounds(h.owner).Size
 	width := min(noticeWidth, max(120, area.Width-2*noticeMargin))
 	entries := h.renderedEntries()
-	y := h.inset
+	var live []toast.Entry[uint64, *noticeRecord]
 	for _, entry := range entries {
+		if entry.Status != toast.Ending {
+			live = append(live, entry)
+		}
+	}
+	if h == noticeHUDHost {
+		h.sizeHUD(entries, live, width)
+		area = bounds(h.owner).Size
+	}
+	y := h.inset
+	stackBounds := CGRect{}
+	for index := len(live) - 1; index >= 0; index-- {
+		entry := live[index]
 		card := h.cards[entry.ID]
 		if card == nil {
 			continue
 		}
-		height := card.measure(width)
-		frame := CGRect{Origin: CGPoint{X: (area.Width - width) / 2, Y: y}, Size: CGSize{Width: width, Height: height}}
+		rank := len(live) - 1 - index
+		cardWidth := width
+		if !h.expanded {
+			cardWidth *= 1 - noticeCollapsedScaleStep*float64(rank)
+			y = h.inset + noticeCollapsedPeek*float64(rank)
+		}
+		height := card.measure(cardWidth)
+		cardY := y
+		if h == noticeHUDHost {
+			cardY = area.Height - y - height
+		}
+		frame := CGRect{Origin: CGPoint{X: (area.Width - cardWidth) / 2, Y: cardY}, Size: CGSize{Width: cardWidth, Height: height}}
+		card.setCovered(!h.expanded && rank > 0)
 		card.position(frame)
+		stackBounds = unionNoticeRect(stackBounds, frame)
 		y += height + noticeGap
 	}
-	if h.manager.Waiting() > 0 {
-		if h.queueLabel == 0 {
-			h.queueLabel = objc.ID(classNSTextField).Send(sel("labelWithString:"), nsString(""))
-			h.queueLabel.Send(sel("setFont:"), systemFont(11))
-			h.queueLabel.Send(sel("setTextColor:"), objc.ID(classNSColor).Send(sel("secondaryLabelColor")))
-			h.queueLabel.Send(sel("setAlignment:"), int64(1))
-			h.owner.Send(sel("addSubview:"), h.queueLabel)
+	// Reorder siblings oldest first so the newest surface covers the older
+	// cards. Leaving cards keep their current geometry above the live stack.
+	for _, entry := range live {
+		if card := h.cards[entry.ID]; card != nil {
+			h.stack.Send(sel("addSubview:positioned:relativeTo:"), card.view, int64(1), objc.ID(0))
 		}
-		h.queueLabel.Send(sel("setStringValue:"), nsString(i18n.Tf(i18n.NoticeQueued, h.manager.Waiting())))
-		h.queueLabel.Send(sel("setHidden:"), y+16 > area.Height-h.topInset)
-		setFrame(h.queueLabel, (area.Width-width)/2, y, width, 16)
-	} else if h.queueLabel != 0 {
-		h.queueLabel.Send(sel("setHidden:"), true)
 	}
-	if h == noticeHUDHost && noticeHUD != 0 {
-		height := max(60, y+noticeMargin)
-		if h.manager.Waiting() > 0 {
-			height += 20
+	for _, entry := range entries {
+		if card := h.cards[entry.ID]; card != nil && entry.Status == toast.Ending {
+			stackBounds = unionNoticeRect(stackBounds, card.frame)
+			h.stack.Send(sel("addSubview:positioned:relativeTo:"), card.view, int64(1), objc.ID(0))
 		}
-		frame := objc.Send[CGRect](noticeHUD, sel("frame"))
-		top := frame.Origin.Y + frame.Size.Height
-		frame.Size.Height = height
-		frame.Origin.Y = top - height
-		noticeHUD.Send(sel("setFrame:display:"), frame, true)
 	}
+	h.trackStack(stackBounds)
 	for _, entry := range entries {
 		if card := h.cards[entry.ID]; card != nil {
 			card.syncVisibility(entry.Status)
+		}
+	}
+}
+
+func (h *noticeHost) sizeHUD(entries, live []toast.Entry[uint64, *noticeRecord], width float64) {
+	previousHeight := bounds(h.owner).Size.Height
+	bottom, distance := 0.0, h.inset
+	for index := len(live) - 1; index >= 0; index-- {
+		rank := len(live) - 1 - index
+		cardWidth := width
+		if !h.expanded {
+			cardWidth *= 1 - noticeCollapsedScaleStep*float64(rank)
+			distance = h.inset + noticeCollapsedPeek*float64(rank)
+		}
+		height := measuredNoticeHeight(live[index].Value, cardWidth)
+		bottom = max(bottom, distance+height)
+		distance += height + noticeGap
+	}
+	for _, entry := range entries {
+		if card := h.cards[entry.ID]; card != nil && entry.Status == toast.Ending {
+			bottom = max(bottom, previousHeight-card.frame.Origin.Y)
+		}
+	}
+	height := max(60, bottom+noticeMargin)
+	frame := objc.Send[CGRect](noticeHUD, sel("frame"))
+	if frame.Size.Height == height {
+		return
+	}
+	frame.Origin.Y += frame.Size.Height - height
+	frame.Size.Height = height
+	noticeHUD.Send(sel("setFrame:display:"), frame, true)
+	// The HUD is anchored to the screen's top. Shift local coordinates with
+	// its growing content area so the front card stays beneath the pointer.
+	for _, card := range h.cards {
+		if card.frame.Size.Width > 0 {
+			card.frame.Origin.Y += height - previousHeight
+			card.fromFrame.Origin.Y += height - previousHeight
+			card.paintPosition()
 		}
 	}
 }

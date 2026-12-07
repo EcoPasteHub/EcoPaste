@@ -9,11 +9,12 @@
 | 参考 | 已核实的能力与取舍 |
 | --- | --- |
 | [Raycast Toast API](https://developers.raycast.com/api-reference/feedback/toast) / [HUD](https://developers.raycast.com/api-reference/feedback/hud) | 可变 Toast 支持 Animated 原地转 Success/Failure；HUD 提供隐藏窗口时的反馈。采用操作句柄与无焦点 HUD，不复制其私有界面实现。 |
-| [Sonner 源码](https://github.com/emilkowalski/sonner/blob/main/src/index.tsx) / [文档](https://sonner.emilkowal.ski/) | 稳定 ID 更新、加载常驻、有限可见数、暂停倒计时、退出后再移除。采用这些生命周期规则；窄面板不使用 Web 的大幅滑动、拖拽与展开卡堆。 |
+| [Sonner 源码](https://github.com/emilkowalski/sonner/blob/main/src/index.tsx) / [文档](https://sonner.emilkowal.ski/) | 稳定 ID 更新、加载常驻、有限可见数、暂停倒计时、退出后再移除。采用这些生命周期规则，折叠堆叠参考下述 NSGo 实现；不引入 Web 渲染或拖拽交互。 |
 | [shadcn Sonner](https://ui.shadcn.com/docs/components/radix/sonner) / [源码](https://github.com/shadcn-ui/ui/blob/main/apps/v4/registry/new-york-v4/ui/sonner.tsx) | 主题适配集中处理图标与表面 tokens，生命周期复用 Sonner。采用语义内容与单一原生视觉实现分离。 |
 | [Linear](https://linear.app/now) | 产品视觉参考：辅助反馈克制、柔和边框、一致的间距和层级。不推断其未公开的 Toast 状态或动画实现。 |
 | [Hapigo](https://www.hapigo.com/) | 菜单栏应用的轻量悬浮反馈可作为视觉参考；未找到可验证的公开 Toast 实现。 |
-| [NSGo v0.4.0 Manager](https://github.com/nsgo-dev/nsgo/blob/v0.4.0/base/toast/manager.go) / [官方 Toaster](https://github.com/nsgo-dev/nsgo/blob/v0.4.0/ui/toast.go) | 当前依赖已提供无渲染、无定时器的 `base/toast.Manager`，覆盖队列、优先级、合并、暂停与进入/显示/退出。复用 Manager，AppKit 自己渲染；不引入第三方依赖，不使用通用 `ui.Toasts` 替代原生控件。 |
+| [NSGo v0.4.0 Manager](https://github.com/nsgo-dev/nsgo/blob/v0.4.0/base/toast/manager.go) / [官方 Toaster](https://github.com/nsgo-dev/nsgo/blob/v0.4.0/ui/toast.go) | 首次实现时的依赖已提供无渲染、无定时器的 `base/toast.Manager`，覆盖队列、优先级、合并、暂停与进入/显示/退出。复用 Manager，AppKit 自己渲染；不引入第三方依赖，不使用通用 `ui.Toasts` 替代原生控件。 |
+| [NSGo Gallery](https://nsgo.dev/gallery/) / [v0.5.0 Stack](https://github.com/nsgo-dev/nsgo/blob/v0.5.0/base/toast/toast.go) / [v0.5.0 Toaster](https://github.com/nsgo-dev/nsgo/blob/v0.5.0/ui/toast.go) | 折叠改动对照固定版本的 Go 源码：最新卡片位于前景、默认三层、层距 14pt、每层缩窄 5%，悬停展开且暂停寿命；`ui.Toasts` 的展开间距为 8pt。采用布局和交互逻辑，继续用 AppKit、既有 Manager 与共享 Transition 实现。 |
 | [NSVisualEffectView](https://developer.apple.com/documentation/appkit/nsvisualeffectview) / [NSProgressIndicator](https://developer.apple.com/documentation/appkit/nsprogressindicator) / [辅助功能显示设置](https://developer.apple.com/documentation/appkit/nsworkspace/accessibilitydisplayshouldreducemotion) | 材质视图不覆写绘制；边框由独立视图绘制。加载用原生 spinner；尊重减少动态效果、减少透明度与 VoiceOver。 |
 
 Raycast、Hapigo 和 Linear 在本次仅作为官方 API/产品设计参考，不能把它们的产品实现称为开源；源码层面的实现依据来自 Sonner、shadcn 和 NSGo。
@@ -21,9 +22,9 @@ Raycast、Hapigo 和 Linear 在本次仅作为官方 API/产品设计参考，�
 ### 视觉与交互方案
 
 - 中性系统材质卡片，12pt 圆角、14pt 内边距；13pt 主文案、12pt 辅助说明，状态图标只做局部语义强调；设置窗口展示图标沿用 Kubai，关闭按钮使用系统符号，加载使用 `NSProgressIndicator`。
-- 历史面板底部居中，位于条数 footer 上方；设置窗口底部居中，避免遮挡顶部导航与搜索。每个窗口拥有独立消息队列，最多两条完整可见，其余排队，队列总数受限。
+- 历史面板底部居中，位于条数 footer 上方；设置窗口底部居中，避免遮挡顶部导航与搜索。每个窗口拥有独立消息队列，默认三张折叠堆叠，最新卡片在前，悬停展开、离开收起；短窗口可降为一张，其余排队，不显示排队计数文案。
 - 托盘操作或触发窗口已经隐藏时，用当前屏幕安全区域内的非激活 HUD，不唤起剪贴板、不改变 key window。消息句柄保持原操作归属，结果不能由其他窗口的后续操作覆盖。
-- success/info 默认约 4 秒，warning/error 更长，loading 常驻直到业务更新或代码清理；hover、Toast 关闭按钮的活动键盘焦点、不可见窗口暂停倒计时，排队阶段不计时。可见窗口失去 key 焦点后仍计时。终态提供手动关闭；loading 不显示关闭按钮，也不接受用户关闭操作。
+- success/info 默认约 4 秒，warning/error 更长，loading 常驻直到业务更新或代码清理；堆叠悬停、Toast 关闭/操作按钮的活动键盘焦点、不可见窗口暂停倒计时，排队阶段不计时。活动按钮焦点保持展开，可见窗口失去 key 焦点后仍计时。终态提供手动关闭；loading 不显示关闭按钮，也不接受用户关闭操作。
 - 相同 ID 更新现有消息、重新计时；无 ID 的相同状态/文案合并并显示重复次数。异步操作保留自己的句柄，加载原地转结果；手动关闭后，迟到结果不使消息复活。
 - 出现/退出使用短距离位移和透明度变化；原地状态更新轻量淡入。统一复用 `transition.go` 帧驱动，不新增独立动画计时器；生命周期检查只在需要时运行。减少动态效果时立即完成过渡。
 - 文案自动换行并限制卡片高度，完整说明可通过原生 tooltip 与辅助功能读取；禁止使用剪贴板原文作为提示标题或去重键。
@@ -40,11 +41,11 @@ Raycast、Hapigo 和 Linear 在本次仅作为官方 API/产品设计参考，�
 
 ### 实际实现
 
-- `internal/native/macos/notice*.go` 按公共 API、队列、布局、原生事件和卡片视图拆分。复用当前固定的 NSGo v0.4.0 `base/toast.Manager`，没有新增依赖或修改依赖版本。
-- 队列上限 16 条，最多两张卡片；短窗口自动降为一张。退出中的卡片也占用物理展示槽，避免连续关闭时遮挡搜索区域。超限时淘汰等待项，不挤走用户正在阅读的卡片。
+- `internal/native/macos/notice*.go` 按公共 API、队列、布局、原生事件和卡片视图拆分。当前固定依赖为 NSGo v0.5.0，沿用 `base/toast.Manager`；本轮折叠改动没有新增依赖或修改版本。
+- 队列上限 16 条，默认最多三张卡片折叠，展开后分离；短窗口自动降为一张。队列仍按优先级、同优先级先进先出调度，多余消息不显示计数标签。退出中的卡片也占用物理展示槽，避免连续关闭时遮挡搜索区域。超限时淘汰等待项，不挤走用户正在阅读的卡片。
 - 同 ID 替换并使旧句柄失效；无 ID 的相同消息合并次数。加载句柄支持原地更新；已显示消息更新时保留至少原有优先级，避免加载完成后被等待任务挤回队列。手动关闭、窗口销毁和应用关闭分别处理，退出前创建的句柄不能在新生命周期中复活。窗口隐藏或关闭后仍有效的异步结果转入 HUD。
-- 只有需要推进生命周期时才启用共享 20Hz `NSTimer`；悬停、窗口隐藏或 Toast 关闭按钮持有活动键盘焦点时暂停寿命，交互结束后恢复。可见固定面板与 HUD 均不依赖窗口是否为 key 或应用是否 active。卡片动画与关闭按钮复用现有 Transition，销毁时停止 spinner、tracking 与过渡并释放原生引用。
-- HUD 使用非激活、不能成为 key/main 的原生 `NSPanel`，首次显示时选定鼠标所在屏幕，连续操作期间不随鼠标跨屏跳动。减少透明度实时切换为不透明系统背景，减少动态效果立即完成过渡；辅助功能提供完整文案与公告。
+- 只有需要推进生命周期时才启用共享 20Hz `NSTimer`；堆叠悬停、窗口隐藏或 Toast 关闭/操作按钮持有活动键盘焦点时暂停寿命，交互结束后恢复。可见固定面板与 HUD 均不依赖窗口是否为 key 或应用是否 active。卡片动画与按钮复用现有 Transition，销毁时停止 spinner、tracking 与过渡并释放原生引用。
+- HUD 使用非激活、不能成为 key/main 的原生 `NSPanel`，首次显示时选定鼠标所在屏幕，连续操作期间不随鼠标跨屏跳动；顶部锚点在展开和收起时保持前景卡片的屏幕位置。减少透明度实时切换为不透明系统背景，减少动态效果立即完成过渡；辅助功能提供完整文案与公告。
 - 设置页检查更新先通过 `Scope.Post` 回到图线程，再读取 Scope 上下文并请求更新，避免 worker 直接访问动态图状态。
 
 ### 迁移结果
@@ -149,7 +150,7 @@ macos.ShowNotice(macos.Notice{
 
 ### 仍需人工验收
 
-自动化和开发构建已通过；未将以下项目记为已通过：真实多屏/Spaces、窗口合成材质、VoiceOver 实际播报与键盘遍历、跨应用粘贴和托盘/快捷键完整回归，以及真实文件选择、备份导入导出和重启流程。应使用独立开发身份与临时数据完成这些验收，不以合成 AppKit 测试替代真实操作。
+此前自动化和开发构建已通过，本轮折叠改动的最终结果见文末；未将以下项目记为已通过：真实多屏/Spaces、窗口合成材质、VoiceOver 实际播报与键盘遍历、跨应用粘贴和托盘/快捷键完整回归，以及真实文件选择、备份导入导出和重启流程。应使用独立开发身份与临时数据完成这些验收，不以合成 AppKit 测试替代真实操作。
 
 ### NSGo v0.5.0 复核（2026-12-07）
 
@@ -160,3 +161,23 @@ macos.ShowNotice(macos.Notice{
 CI 暴露既有测试假定用户始终启用动画和按钮 Tab 导航。本次只修正测试前提：关闭回归分别运行普通动画和减少动态效果，严格区分退出动画中的 Ending 与立即移除，并验证迟到 Update/Action 不会恢复提示、事件和回调最终释放；不改变生产关闭行为或展示时长。
 
 键盘链按原生 `canBecomeKeyView` 验证按钮是否应参与 Tab，符合条件时实际遍历箭头、关闭及搜索，不覆盖系统偏好或手写 key loop。焦点计时回归先检查 `acceptsFirstResponder`：可聚焦时要求真实第一响应者为箭头、暂停后移开恢复；不可聚焦时要求原生导航排除箭头且计时不暂停，两个分支均使用真实 NSTimer 检查自动移除。预览位置测试另覆盖局部 legacy/overlay 滚动条，保持按选中行实际可见范围定位的既有语义。真实系统偏好组合和远端 CI 的结果见升级记录；物理键盘与 VoiceOver 仍未人工验收。
+
+### 折叠消息堆叠（2026-12-07）
+
+对照 [NSGo Gallery](https://nsgo.dev/gallery/) 及固定 v0.5.0 的 [`base/toast/toast.go`](https://github.com/nsgo-dev/nsgo/blob/v0.5.0/base/toast/toast.go)、[`ui/toast.go`](https://github.com/nsgo-dev/nsgo/blob/v0.5.0/ui/toast.go)，将原先两张平铺卡片改为默认三层折叠，移除“等待中的消息”及对应排队数量文案。继续使用 AppKit 卡片、原生按钮与 spinner、既有 Manager 和统一 `transition.go`，不替换为通用 UI 组件，也不新增动画计时器。
+
+- 最新卡片位于前景，后层每层露出 14pt、宽度缩小 5%；悬停后按 8pt 间距展开，离开收起，展开期间暂停寿命。卡片与堆叠视图的原生进入/离开事件统一按堆叠边界判断，包含卡片间隙，避免跨卡片移动时反复收起；堆叠区域外保留点击穿透。
+- 仍保留上限 16 条的有限队列，同优先级先进先出，错误/警告/Loading 优先；短窗口可降为一张以保留搜索、导航与 footer 空间。退出卡片固定位置并继续占用受限物理槽位，后续消息在空间释放后展示。
+- 折叠后层隐藏内容、关闭/操作按钮及辅助功能内容，同时拦截排入事件队列的迟到 action；不可见 Loading 停止 spinner，展开后恢复。活动原生按钮焦点保持展开，即使消息常驻且生命周期时钟已停止也能通过延迟焦点回调收起；销毁时取消待执行回调。
+- HUD 从屏幕顶部向下展开，调整窗口高度时同步局部坐标，前景卡片保持在原屏幕锚点；不改变非激活窗口与消息归属策略。折叠、展开、内容显隐和位置变化复用共享 Transition，减少动态效果时立即完成。
+
+#### 本轮验证
+
+2026-12-07，已补充或适配折叠布局、卡片原生悬停事件、间隙跟踪区域、后层控件与迟到 action、键盘焦点、HUD 锚点、队列寿命、Loading 与资源清理的原生回归，最终代码通过以下检查：
+
+- `git diff --check`、全部 Go 文件的 `gofmt -l` 与 `CGO_ENABLED=0 go vet ./...`。
+- `CGO_ENABLED=0 go test ./... -count=1 -timeout=120s`，同时生成深浅色、折叠/展开的 16 张合成 AppKit 位图，抽查两种外观和展开状态的布局。
+- `CGO_ENABLED=1 go test -race ./... -count=1 -timeout=180s`；CGO 仅用于 Go race 检测，普通构建保持关闭。
+- 使用固定 v0.5.0 CLI 运行 `check cmd/ecopaste`、`test` 和 `build -id com.ayangweb.eco-paste.dev -output build/dev cmd/ecopaste`。NSGo test 为 569 passed、0 failed、2 skipped；开发构建成功。
+
+用户于同日实际试用后确认本次 Toast 功能正常。临时独立窗口测试文件已删除，不进入交付代码。真实多屏/Spaces、VoiceOver 实际播报与物理键盘遍历、完整跨应用粘贴及备份/托盘/快捷键流程仍沿用上文人工验收边界，不因本次 Toast 验收而记为通过。

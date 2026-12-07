@@ -400,7 +400,7 @@ func TestNoticeActionSettingsCommandUsesItsOwnHost(t *testing.T) {
 			return
 		}
 		card := host.cards[entries[0].ID]
-		if card == nil || card.view.Send(sel("superview")) != settings.view {
+		if card == nil || card.view.Send(sel("superview")) != host.stack || host.stack.Send(sel("superview")) != settings.view {
 			t.Error("settings action card is attached to a different window")
 			return
 		}

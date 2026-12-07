@@ -178,6 +178,7 @@ func TestNoticeTransferReusesDestinationWithoutEvictingOtherOperations(t *testin
 			older.Update(Notice{Title: "Obsolete update"})
 			older.Dismiss()
 			newer.Update(Notice{ID: "different-update-id", Kind: NoticeError, Title: "Current recovery", Duration: -1, Action: action})
+			target.hoverStack(true, time.Now())
 			card.actionButton.Send(sel("performClick:"), objc.ID(0))
 			if calls != 1 || card.data.Title != "Current recovery" || card.data.ID != "shared-operation" {
 				t.Error("the transferred handle could not update or execute its current action")
