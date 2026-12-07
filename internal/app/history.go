@@ -22,7 +22,10 @@ type historyModel struct {
 	openSettings func(string)
 }
 
-var inputTrusted = keystroke.Trusted
+var (
+	inputTrusted = macos.AccessibilityGranted
+	postPaste    = keystroke.SendPaste
+)
 
 func newHistoryModel(runtime *clipboardRuntime, store *settings.Store) *historyModel {
 	return &historyModel{
@@ -253,7 +256,12 @@ func (m *historyModel) activateItem(ctx context.Context, id string, paste bool) 
 	return paste, paste || cfg.Content.CopyThenHideWindow, nil
 }
 
-func (m *historyModel) SendPaste() error { return keystroke.SendPaste() }
+func (m *historyModel) SendPaste() error {
+	if !inputTrusted() {
+		return keystroke.ErrPermission
+	}
+	return postPaste()
+}
 
 // Drag builds the pasteboard representation a row offers when it is
 // dragged out of the panel.
@@ -407,17 +415,17 @@ func (m *historyModel) fillFilesRow(ctx context.Context, row *ui.HistoryItem, it
 	if len(files) == 1 && len(entries) == 1 && !entries[0].Exists {
 		row.Title += i18n.T(i18n.ItemMissing)
 	}
-	// A single copied file that is itself an image reads as an image
-	// preview only when its pixels can actually be decoded. Files inside
-	// protected folders without Full Disk Access still have metadata, so a
-	// failed read must fall through to the regular file layout instead of
-	// leaving a card with just the file name.
-	if len(files) == 1 && len(entries) == 1 && entries[0].Exists && entries[0].IsImage {
-		if width, height, ok := macos.ImagePixelSize(entries[0].Path); ok {
-			row.ImageWidth = width
-			row.ImageHeight = height
-			row.ImagePath = entries[0].Path
-			return
+	// TCC can deny metadata too, so a single image path needs permission recovery
+	// even when Stat failed. Authorization still does not guarantee readability.
+	if len(files) == 1 && len(entries) == 1 && entries[0].IsImage {
+		row.NeedsFullDiskAccess = !fullDiskAccessGranted()
+		if entries[0].Exists && !row.NeedsFullDiskAccess {
+			if width, height, ok := macos.ImagePixelSize(entries[0].Path); ok {
+				row.ImageWidth = width
+				row.ImageHeight = height
+				row.ImagePath = entries[0].Path
+				return
+			}
 		}
 	}
 	// Every file, single or in a group, lists on its own line with its

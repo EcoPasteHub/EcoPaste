@@ -214,6 +214,7 @@
     "openUnsupported": "该记录不支持打开",
     "pasteEvent": "创建粘贴键盘事件失败",
     "pastePermission": "需要开启辅助功能权限才能自动粘贴",
+    "fullDiskAccessPermission": "需要开启完全磁盘访问权限才能预览图片文件",
     "pasteRelease": "创建粘贴按键释放事件失败",
     "readApp": "读取来源应用: %w",
     "readDataDir": "读取数据目录 %s: %w",

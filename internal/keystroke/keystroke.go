@@ -29,7 +29,6 @@ var (
 	cgEventSetFlags            func(event uintptr, flags uint64)
 	cgEventPost                func(tap uint32, event uintptr)
 	cfRelease                  func(value uintptr)
-	axIsProcessTrusted         func() bool
 )
 
 func init() {
@@ -48,23 +47,11 @@ func init() {
 		panic(err)
 	}
 	purego.RegisterLibFunc(&cfRelease, coreFoundation, "CFRelease")
-
-	services, err := purego.Dlopen("/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices",
-		purego.RTLD_GLOBAL|purego.RTLD_NOW)
-	if err != nil {
-		panic(err)
-	}
-	purego.RegisterLibFunc(&axIsProcessTrusted, services, "AXIsProcessTrusted")
 }
 
-// Trusted reports whether the app may post input events.
-func Trusted() bool { return axIsProcessTrusted() }
-
-// SendPaste posts Command-V to the frontmost application.
+// SendPaste posts Command-V to the frontmost application. The caller must check
+// the application's shared accessibility grant before posting input events.
 func SendPaste() error {
-	if !Trusted() {
-		return ErrPermission
-	}
 	source := uintptr(0)
 	down := cgEventCreateKeyboardEvent(source, keyV, true)
 	if down == 0 {

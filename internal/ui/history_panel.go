@@ -29,17 +29,18 @@ type historyPanel struct {
 	filter  *core.Signal[string]
 	group   *core.Signal[string]
 
-	behavior      macos.PanelBehavior
-	query         string
-	filterValue   string
-	groupID       string
-	selectedID    string
-	pinned        bool
-	scrollTop     atomic.Bool
-	pageSize      int
-	request       atomic.Int64
-	visible       bool
-	cancelRequest context.CancelFunc
+	behavior               macos.PanelBehavior
+	query                  string
+	filterValue            string
+	groupID                string
+	selectedID             string
+	pinned                 bool
+	scrollTop              atomic.Bool
+	pageSize               int
+	request                atomic.Int64
+	visible                bool
+	cancelRequest          context.CancelFunc
+	fullDiskAccessNotified bool
 
 	language      i18n.Language
 	pendingSearch func() bool
@@ -221,6 +222,17 @@ func (p *historyPanel) load(keyword, activeFilter, groupID string, appendRows bo
 			p.total.Set(page.Total)
 			p.hasMore.Set(page.HasMore)
 			p.loading.Set(false)
+			needsFullDiskAccess := false
+			for _, item := range next {
+				if item.NeedsFullDiskAccess {
+					needsFullDiskAccess = true
+					break
+				}
+			}
+			if needsFullDiskAccess && !p.fullDiskAccessNotified {
+				p.notices.fullDiskAccessRequired()
+			}
+			p.fullDiskAccessNotified = needsFullDiskAccess
 			// Apply a pending "select first" intent even when the rows did not
 			// change, so switching views always starts at the top.
 			p.ref.Command("applyPendingSelection", nil)
@@ -385,6 +397,7 @@ func (p *historyPanel) setVisible(visible bool) {
 	}
 	p.visible = visible
 	if !visible {
+		p.fullDiskAccessNotified = false
 		p.cancelPendingSearch()
 		p.cancelLoad()
 		p.actions.clearPreview()

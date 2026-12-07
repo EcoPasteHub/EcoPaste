@@ -308,8 +308,7 @@ func (v *SettingsView) applyTab(name string) {
 	if window != 0 && objc.Send[bool](window, sel("isVisible")) {
 		animateIn(v.pageViews[name], settingsPageTransitionDuration)
 	}
-	// Permission status can only change while the user is in System Settings;
-	// refresh once when the page shows and again when the app becomes active.
+	// The global permission observer keeps these cached grants up to date.
 	if name == "system" {
 		v.refreshPermissionLabels()
 	}

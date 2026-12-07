@@ -12,6 +12,7 @@ import (
 	"github.com/EcoPasteHub/EcoPaste/internal/database"
 	"github.com/EcoPasteHub/EcoPaste/internal/i18n"
 	"github.com/EcoPasteHub/EcoPaste/internal/settings"
+	"github.com/EcoPasteHub/EcoPaste/internal/ui"
 )
 
 func TestDescribeFileEntries(t *testing.T) {
@@ -85,6 +86,7 @@ func BenchmarkDescribeFileEntriesMissing(b *testing.B) {
 }
 
 func TestFilePreviewMode(t *testing.T) {
+	stubFullDiskAccess(t, true)
 	root := t.TempDir()
 	imagePath := filepath.Join(root, "photo.png")
 	writeTestImage(t, imagePath)
@@ -105,6 +107,7 @@ func TestFilePreviewUnreadableImageFallsBackToText(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("permissions do not restrict root")
 	}
+	stubFullDiskAccess(t, true)
 	root := t.TempDir()
 	imagePath := filepath.Join(root, "photo.png")
 	writeTestImage(t, imagePath)
@@ -119,6 +122,9 @@ func TestFilePreviewUnreadableImageFallsBackToText(t *testing.T) {
 	}
 	if preview.ImagePath != "" {
 		t.Errorf("unreadable image used preview path %q", preview.ImagePath)
+	}
+	if preview.NeedsFullDiskAccess {
+		t.Error("authorized unreadable file reported missing Full Disk Access")
 	}
 	if preview.Title != i18n.T(i18n.PreviewTitleFiles) || !strings.Contains(preview.Text, imagePath) {
 		t.Errorf("preview = %+v", preview)
@@ -170,6 +176,7 @@ func TestFilePreviewSingleNonImage(t *testing.T) {
 }
 
 func TestHistoryFileRowPreviewsReadableImage(t *testing.T) {
+	stubFullDiskAccess(t, true)
 	root := t.TempDir()
 	imagePath := filepath.Join(root, "photo.png")
 	writeTestImage(t, imagePath)
@@ -195,6 +202,7 @@ func TestHistoryFileRowFallsBackForUnreadableImage(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("permissions do not restrict root")
 	}
+	stubFullDiskAccess(t, true)
 	root := t.TempDir()
 	imagePath := filepath.Join(root, "photo.png")
 	writeTestImage(t, imagePath)
@@ -215,6 +223,9 @@ func TestHistoryFileRowFallsBackForUnreadableImage(t *testing.T) {
 	if row.ImagePath != "" {
 		t.Errorf("unreadable image used preview path %q", row.ImagePath)
 	}
+	if row.NeedsFullDiskAccess {
+		t.Error("authorized unreadable file reported missing Full Disk Access")
+	}
 	if len(row.Files) != 1 {
 		t.Fatalf("files = %+v, want one file entry", row.Files)
 	}
@@ -222,6 +233,114 @@ func TestHistoryFileRowFallsBackForUnreadableImage(t *testing.T) {
 	if entry.Name != "photo.png" || !entry.IsImage || entry.IsDir || entry.Missing {
 		t.Errorf("file entry = %+v", entry)
 	}
+}
+
+func TestFileImageFollowsFullDiskAccessChanges(t *testing.T) {
+	setGranted := stubFullDiskAccess(t, false)
+	imagePath := filepath.Join(t.TempDir(), "photo.png")
+	writeTestImage(t, imagePath)
+	model, id := filePreviewModel(t, []string{imagePath}, "f")
+	ctx := context.Background()
+	for _, test := range []struct {
+		name    string
+		granted bool
+	}{
+		{"denied", false},
+		{"granted", true},
+		{"revoked", false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			setGranted(test.granted)
+			page, err := model.List(ctx, ui.HistoryQuery{Limit: 10})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(page.Items) != 1 || page.Items[0].ID != id {
+				t.Fatalf("file page = %+v", page)
+			}
+			row := page.Items[0]
+			preview, err := model.Preview(ctx, id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if row.NeedsFullDiskAccess != !test.granted || preview.NeedsFullDiskAccess != !test.granted {
+				t.Errorf("permission recovery flags: row=%t preview=%t, granted=%t", row.NeedsFullDiskAccess, preview.NeedsFullDiskAccess, test.granted)
+			}
+			if test.granted {
+				if row.ImagePath != imagePath || row.ImageWidth != 2 || row.ImageHeight != 3 || len(row.Files) != 0 {
+					t.Errorf("authorized row = %+v", row)
+				}
+				if preview.ImagePath != imagePath {
+					t.Errorf("authorized preview path = %q", preview.ImagePath)
+				}
+				return
+			}
+			if row.ImagePath != "" || row.ImageWidth != 0 || row.ImageHeight != 0 || len(row.Files) != 1 {
+				t.Fatalf("unauthorized row = %+v", row)
+			}
+			if row.Title != "photo.png" || !strings.HasPrefix(row.FileSummary, "图片 · ") {
+				t.Errorf("unauthorized file metadata = %q, %q", row.Title, row.FileSummary)
+			}
+			file := row.Files[0]
+			if file.Name != "photo.png" || !file.IsImage || file.IsDir || file.Missing {
+				t.Errorf("unauthorized file entry = %+v", file)
+			}
+			if preview.ImagePath != "" || !strings.Contains(preview.Text, imagePath) {
+				t.Errorf("unauthorized preview = %+v", preview)
+			}
+		})
+	}
+}
+
+func TestFilePermissionRecoveryMatchesImagePaths(t *testing.T) {
+	stubFullDiskAccess(t, false)
+	root := t.TempDir()
+	imagePath := filepath.Join(root, "photo.png")
+	textPath := filepath.Join(root, "notes.txt")
+	folderPath := filepath.Join(root, "folder.png")
+	writeTestImage(t, imagePath)
+	if err := os.WriteFile(textPath, []byte("notes"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(folderPath, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		name        string
+		paths       []string
+		types       string
+		needsAccess bool
+	}{
+		{"text", []string{textPath}, "f", false},
+		{"unavailable image metadata", []string{filepath.Join(root, "missing.png")}, "f", true},
+		{"folder with image suffix", []string{folderPath}, "d", false},
+		{"unavailable folder metadata", []string{filepath.Join(root, "missing-folder.png")}, "d", false},
+		{"multiple images", []string{imagePath, imagePath}, "f,f", false},
+		{"image and text", []string{imagePath, textPath}, "f,f", false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			model, id := filePreviewModel(t, test.paths, test.types)
+			page, err := model.List(context.Background(), ui.HistoryQuery{Limit: 10})
+			if err != nil {
+				t.Fatal(err)
+			}
+			preview, err := model.Preview(context.Background(), id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(page.Items) != 1 || page.Items[0].NeedsFullDiskAccess != test.needsAccess || preview.NeedsFullDiskAccess != test.needsAccess {
+				t.Fatalf("permission recovery flags: page=%+v preview=%+v, want needsAccess=%t", page, preview, test.needsAccess)
+			}
+		})
+	}
+}
+
+func stubFullDiskAccess(t *testing.T, granted bool) func(bool) {
+	t.Helper()
+	previous := fullDiskAccessGranted
+	fullDiskAccessGranted = func() bool { return granted }
+	t.Cleanup(func() { fullDiskAccessGranted = previous })
+	return func(value bool) { granted = value }
 }
 
 func TestHistoryFileRowSummaryAndMissingTitle(t *testing.T) {

@@ -10,24 +10,25 @@ import (
 // HistoryItem is one row the list can show without knowing how history
 // is stored.
 type HistoryItem struct {
-	ID            string
-	GroupID       string
-	Kind          string
-	SubKind       string
-	Title         string
-	SourceApp     string
-	SourceAppIcon string
-	FileSummary   string
-	Note          string
-	ImagePath     string
-	ImageWidth    int
-	ImageHeight   int
-	Files         []macos.HistoryFile
-	CreatedAt     time.Time
-	Favorite      bool
-	Pinned        bool
-	CanDelete     bool
-	DeleteConfirm bool
+	ID                  string
+	GroupID             string
+	Kind                string
+	SubKind             string
+	Title               string
+	SourceApp           string
+	SourceAppIcon       string
+	FileSummary         string
+	Note                string
+	ImagePath           string
+	ImageWidth          int
+	ImageHeight         int
+	Files               []macos.HistoryFile
+	CreatedAt           time.Time
+	Favorite            bool
+	Pinned              bool
+	CanDelete           bool
+	DeleteConfirm       bool
+	NeedsFullDiskAccess bool
 }
 
 // HistoryPage is one page of history rows.
@@ -54,14 +55,15 @@ type GroupOption struct {
 
 // HistoryPreview is the full content behind one list row.
 type HistoryPreview struct {
-	Enabled    bool
-	Kind       string
-	Title      string
-	Meta       string
-	Text       string
-	RichText   string
-	RichFormat string
-	ImagePath  string
+	Enabled             bool
+	Kind                string
+	Title               string
+	Meta                string
+	Text                string
+	RichText            string
+	RichFormat          string
+	ImagePath           string
+	NeedsFullDiskAccess bool
 }
 
 // HistorySearchBehavior controls whether a hidden panel keeps its query.

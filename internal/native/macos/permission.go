@@ -19,11 +19,59 @@ const (
 var (
 	accessibilityCheckOnce sync.Once
 	axIsProcessTrusted     func() bool
+	permissionGrants       = permissionCache{detect: func() permissionState {
+		return permissionState{
+			accessibility:  detectAccessibility(),
+			fullDiskAccess: detectFullDiskAccess(),
+		}
+	}}
 )
 
-// AccessibilityGranted reports whether macOS allows the app to post input
-// events, which automatic paste needs.
+type permissionState struct {
+	accessibility  bool
+	fullDiskAccess bool
+}
+
+type permissionCache struct {
+	mu          sync.Mutex
+	initialized bool
+	state       permissionState
+	detect      func() permissionState
+}
+
+func (c *permissionCache) current() permissionState {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.initialized {
+		c.refreshLocked()
+	}
+	return c.state
+}
+
+func (c *permissionCache) refresh() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.refreshLocked()
+}
+
+func (c *permissionCache) refreshLocked() bool {
+	previous := c.state
+	c.state = c.detect()
+	c.initialized = true
+	return previous != c.state
+}
+
+// AccessibilityGranted returns the shared cached grant used by automatic paste.
 func AccessibilityGranted() bool {
+	return permissionGrants.current().accessibility
+}
+
+// FullDiskAccessGranted returns the shared cached grant used by file previews.
+func FullDiskAccessGranted() bool {
+	return permissionGrants.current().fullDiskAccess
+}
+
+func detectAccessibility() bool {
 	accessibilityCheckOnce.Do(func() {
 		services, err := purego.Dlopen("/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices",
 			purego.RTLD_GLOBAL|purego.RTLD_NOW)
@@ -35,9 +83,8 @@ func AccessibilityGranted() bool {
 	return axIsProcessTrusted != nil && axIsProcessTrusted()
 }
 
-// FullDiskAccessGranted probes a TCC-protected database; reading it only
-// succeeds after the user grants full disk access.
-func FullDiskAccessGranted() bool {
+// A readable TCC database provides the existing full-disk-access capability probe.
+func detectFullDiskAccess() bool {
 	paths := []string{"/Library/Application Support/com.apple.TCC/TCC.db"}
 	if home, err := os.UserHomeDir(); err == nil {
 		paths = append(paths, filepath.Join(home, "Library/Application Support/com.apple.TCC/TCC.db"))

@@ -29,6 +29,14 @@ func Run(app *core.Scope) {
 	activation := instanceRequests(app)
 	var history ui.HistoryModel
 	var runtime *clipboardRuntime
+	stopPermissions := macos.ObservePermissions(func() {
+		app.Post(func() {
+			if runtime != nil {
+				runtime.Signal()
+			}
+		})
+	})
+	app.OnQuit(func(context.Context) { stopPermissions() })
 	var openSettings func()
 	var hotKeys *hotKeySet
 	var tray *desktop.Tray

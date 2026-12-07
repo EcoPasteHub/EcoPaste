@@ -214,6 +214,7 @@
     "openUnsupported": "This item cannot be opened",
     "pasteEvent": "Unable to create the paste key event",
     "pastePermission": "Accessibility permission is required to paste automatically",
+    "fullDiskAccessPermission": "Full Disk Access is required to preview image files",
     "pasteRelease": "Unable to create the paste key release event",
     "readApp": "Read source app: %w",
     "readDataDir": "Read data directory %s: %w",

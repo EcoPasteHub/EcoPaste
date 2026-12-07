@@ -177,6 +177,9 @@ func (a *itemActions) showPreview(id string) {
 			if !content.Enabled {
 				return
 			}
+			if content.NeedsFullDiskAccess {
+				a.notices.fullDiskAccessRequired()
+			}
 			a.preview.Set(macos.PreviewContent{
 				Active:     true,
 				Kind:       content.Kind,

@@ -45,3 +45,9 @@ func (n *windowNotices) failureWithAction(id string, title i18n.Key, err error, 
 func (n *windowNotices) success(title i18n.Key) {
 	n.show(macos.Notice{Kind: macos.NoticeSuccess, Title: i18n.T(title)})
 }
+
+func (n *windowNotices) fullDiskAccessRequired() {
+	n.failureWithAction("full-disk-access-permission", i18n.NoticeOperationFailed,
+		i18n.Error(i18n.ErrorFullDiskAccessPermission),
+		macos.NewNoticeAction(i18n.T(i18n.PermissionOpenSettings), macos.OpenFullDiskAccessSettings))
+}

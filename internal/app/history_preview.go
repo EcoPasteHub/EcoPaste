@@ -12,6 +12,8 @@ import (
 	"github.com/EcoPasteHub/EcoPaste/internal/ui"
 )
 
+var fullDiskAccessGranted = macos.FullDiskAccessGranted
+
 func (m *historyModel) Preview(ctx context.Context, id string) (ui.HistoryPreview, error) {
 	cfg := m.clipboardConfig()
 	if !cfg.Preview.SpaceEnabled {
@@ -51,10 +53,15 @@ func fillFilesPreview(preview *ui.HistoryPreview, item *database.Item) {
 	preview.Title = i18n.T(i18n.PreviewTitleFiles)
 	preview.Meta = previewMeta(item, fileSummary(entries, len(files)))
 	preview.Text = filePreviewText(entries, len(files))
-	if len(entries) == 1 && entries[0].Exists && entries[0].IsImage {
-		if _, _, ok := macos.ImagePixelSize(entries[0].Path); ok {
-			preview.ImagePath = entries[0].Path
-		}
+	if len(entries) != 1 || !entries[0].IsImage {
+		return
+	}
+	preview.NeedsFullDiskAccess = !fullDiskAccessGranted()
+	if preview.NeedsFullDiskAccess || !entries[0].Exists {
+		return
+	}
+	if _, _, ok := macos.ImagePixelSize(entries[0].Path); ok {
+		preview.ImagePath = entries[0].Path
 	}
 }
 
