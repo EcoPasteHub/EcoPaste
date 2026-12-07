@@ -85,7 +85,11 @@ func registerPreviewTargets() {
 				p := panelsByPopover[self]
 				// Hiding an offscreen anchor keeps the preview session open
 				// so scrolling back can restore it on the selected row.
-				if p == nil || !p.previewing || p.previewAnchorHide {
+				if p == nil || p.previewAnchorHide {
+					return
+				}
+				p.clearPreviewContent()
+				if !p.previewing {
 					return
 				}
 				p.previewing = false
@@ -169,8 +173,14 @@ func (p *Panel) buildPreviewContent() {
 func (p *Panel) setPreview(content PreviewContent) {
 	if !content.Active {
 		if p.previewing {
+			shown := p.previewPopover != 0 && objc.Send[bool](p.previewPopover, sel("isShown"))
 			p.previewing = false
 			p.closePreview()
+			// A visible popover keeps its content through the closing animation;
+			// an unshown preview has no close callback to release it later.
+			if !shown {
+				p.clearPreviewContent()
+			}
 			p.updateEmptyState()
 			p.makeSearchFirstResponder()
 		}
@@ -194,6 +204,14 @@ func (p *Panel) setPreview(content PreviewContent) {
 	p.showPreviewAtSelection()
 
 	p.updateEmptyState()
+}
+
+func (p *Panel) clearPreviewContent() {
+	p.previewImage.Send(sel("setImage:"), objc.ID(0))
+	p.previewImageSize = CGSize{}
+	p.previewText.Send(sel("setString:"), nsString(""))
+	p.previewTitle.Send(sel("setStringValue:"), nsString(""))
+	p.previewMeta.Send(sel("setStringValue:"), nsString(""))
 }
 
 func (p *Panel) setPreviewImage(image objc.ID, width, height float64, meta string) {
