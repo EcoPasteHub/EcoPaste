@@ -23,6 +23,7 @@
 | [06-cleanup-report.md](./06-cleanup-report.md) | 旧栈清理范围、历史参考入口和验证边界 |
 | [07-nsgo-upgrade-log.md](./07-nsgo-upgrade-log.md) | NSGo v0.4.0 与依赖升级记录、新特性评估结论 |
 | [08-performance-audit.md](./08-performance-audit.md) | 性能、定时任务与资源生命周期排查、基准及验证边界 |
+| [11-project-optimization.md](./11-project-optimization.md) | 全项目逐模块检查、优化顺序与本轮验证 |
 
 ## 证据来源
 

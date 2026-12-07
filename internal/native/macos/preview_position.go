@@ -23,7 +23,7 @@ func (p *Panel) buildPreviewPopover() {
 // Positioning belongs to the native selection/layout path, independently of
 // asynchronous preview loading (which may even return identical content).
 func (p *Panel) showPreviewAtSelection() {
-	if !p.previewing || p.previewPopover == 0 || p.previewAnchorHide {
+	if !p.previewing || p.previewPopover == 0 || p.previewAnchorHide || p.previewClosing {
 		return
 	}
 	anchor, visible := p.previewAnchor()
@@ -50,7 +50,8 @@ func (p *Panel) showPreviewAtSelection() {
 }
 
 func (p *Panel) closePreview() {
-	if p.previewPopover != 0 && objc.Send[bool](p.previewPopover, sel("isShown")) {
+	if p.previewPopover != 0 && !p.previewClosing && objc.Send[bool](p.previewPopover, sel("isShown")) {
+		p.previewClosing = true
 		p.previewPopover.Send(sel("close"))
 	}
 }

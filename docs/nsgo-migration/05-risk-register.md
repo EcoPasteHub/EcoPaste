@@ -67,7 +67,7 @@
 | R-48 | 存储 | 多实例同时访问同一数据目录 | 高 | 中 | 按数据根加实例锁；开发和正式环境隔离 | 出现 `database is locked` |
 | R-49 | 许可 | 新依赖许可证/维护状态不合适 | 中 | 低 | 引入前评估 license、维护活跃度、跨平台；记录 ADR | 无法再分发或无人维护 |
 | R-50 | 范围 | 提前做 Windows/Linux 抽象拖慢 macOS | 中 | 中 | 当前只实现 macOS；接口按现有需求最小化 | 出现无使用方的平台接口 |
-| R-51 | 预览生命周期 | 动画关闭后立即重开，旧 `popoverDidClose` 清除新内容并发出 `hidePreview` | 中 | 中 | 2026-12-07 复核升级前 521fc86c / 076c7ba9 / e8fe4334 的 CI 均已失败；定位 `preview.go` 的 `setPreview` / `popoverDidClose` 与 `preview_position.go` 的 `isShown` 分支。保留 `TestPreviewKeepsReopenedContentAfterAnimatedClose`，另按预览模块处理关闭完成与重开仲裁；本次依赖升级不改无关生产逻辑 | 该测试继续失败，或用户快速关闭/重开预览后内容消失 |
+| R-51 | 预览生命周期 | 动画关闭后立即重开，旧 `popoverDidClose` 清除新内容并发出 `hidePreview` | 中 | 中 | 2026-12-08：通过 `popoverWillClose` / `popoverDidClose` 仲裁关闭阶段，延后重开并合并为最新请求，期间再次关闭则取消重开；保留原生动画与离屏会话。回归与验证见 11 全项目优化记录；历史升级前 521fc86c / 076c7ba9 / e8fe4334 的 CI 失败保留为依据 | 运行循环或 CI 回归失败，或真实快速关闭/重开仍丢失内容 |
 | R-52 | 退出生命周期 | 既有 OnQuit 同步等待 AppKit 主线程导致退出清理超时 | 中 | 中 | 2026-12-07 隔离开发版真机退出记录 `an OnQuit handler outlasted its time`；基线已存在的首个 `CloseNotices`、权限观察停止与热键清理均经同步 `onMain`，而 NSGo 退出时主线程正在等待 graph。需在独立生命周期修复中协调原生清理，不在本轮权限选型中改动 Toast/热键退出行为；权限协调器的取消/owner 清理已由自动测试覆盖 | 退出日志出现超时，清理 handler 未全部执行 |
 | R-53 | 权限重置 | 重置目标过宽、失败后继续或旧任务晚完成影响新授权 | 中 | 高 | 仅允许 `Accessibility` / `SystemPolicyAllFiles`，使用当前 Bundle ID 并拒绝空白/非法身份；固定 `/usr/bin/tccutil`、10 秒与 context 取消、串行执行。每次前往授权重置已有授权是用户明确行为；失败停止，替换/退出取消旧任务且忽略晚回调。自动测试不改真实 TCC，开发版真机验证另记权限文档 | 影响其它应用权限、重置失败仍打开设置，或新授权被旧任务撤销 |
 

@@ -83,6 +83,8 @@ type Panel struct {
 	previewImage       objc.ID
 	previewImageSize   CGSize
 	previewAnchorHide  bool
+	previewClosing     bool
+	previewPending     PreviewContent
 	drag               func(string) (DragPayload, bool)
 	dragFiles          []string
 	hoverRow           int

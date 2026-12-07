@@ -81,11 +81,26 @@ func registerPreviewTargets() {
 	}
 	popoverDelegateClass, err = objc.RegisterClass("EcoPastePopoverDelegate", class("NSObject"), nil, nil,
 		[]objc.MethodDef{
+			{Cmd: sel("popoverWillClose:"), Fn: func(self objc.ID, _ objc.SEL, _ objc.ID) {
+				if p := panelsByPopover[self]; p != nil {
+					p.previewClosing = true
+				}
+			}},
 			{Cmd: sel("popoverDidClose:"), Fn: func(self objc.ID, _ objc.SEL, _ objc.ID) {
 				p := panelsByPopover[self]
+				if p == nil {
+					return
+				}
+				p.previewClosing = false
+				if p.previewPending.Active {
+					content := p.previewPending
+					p.previewPending = PreviewContent{}
+					p.setPreview(content)
+					return
+				}
 				// Hiding an offscreen anchor keeps the preview session open
 				// so scrolling back can restore it on the selected row.
-				if p == nil || p.previewAnchorHide {
+				if p.previewAnchorHide {
 					return
 				}
 				p.clearPreviewContent()
@@ -172,13 +187,14 @@ func (p *Panel) buildPreviewContent() {
 
 func (p *Panel) setPreview(content PreviewContent) {
 	if !content.Active {
+		p.previewPending = PreviewContent{}
 		if p.previewing {
-			shown := p.previewPopover != 0 && objc.Send[bool](p.previewPopover, sel("isShown"))
+			closing := p.previewClosing || (p.previewPopover != 0 && objc.Send[bool](p.previewPopover, sel("isShown")))
 			p.previewing = false
 			p.closePreview()
 			// A visible popover keeps its content through the closing animation;
 			// an unshown preview has no close callback to release it later.
-			if !shown {
+			if !closing {
 				p.clearPreviewContent()
 			}
 			p.updateEmptyState()
@@ -188,6 +204,13 @@ func (p *Panel) setPreview(content PreviewContent) {
 	}
 
 	p.previewing = true
+	// Keep the closing view unchanged until AppKit finishes its animation;
+	// only the latest request needs rendering after didClose.
+	if p.previewClosing {
+		p.previewPending = content
+		p.updateEmptyState()
+		return
+	}
 	p.previewTitle.Send(sel("setStringValue:"), nsString(content.Title))
 	p.previewMeta.Send(sel("setStringValue:"), nsString(content.Meta))
 

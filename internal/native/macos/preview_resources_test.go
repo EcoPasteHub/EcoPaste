@@ -177,14 +177,61 @@ func TestPreviewKeepsReopenedContentAfterAnimatedClose(t *testing.T) {
 		panel.setPreview(PreviewContent{})
 		content.Title = "Reopened preview"
 		panel.setPreview(content)
-		until := objc.ID(class("NSDate")).Send(sel("dateWithTimeIntervalSinceNow:"), 0.5)
-		objc.ID(class("NSRunLoop")).Send(sel("mainRunLoop")).Send(sel("runUntilDate:"), until)
+		waitForPreviewClose(panel)
 		if !panel.previewing || !objc.Send[bool](panel.previewPopover, sel("isShown")) {
 			t.Error("a pending native close dismissed the reopened preview")
 		}
 		assertPreviewResourceContent(t, panel, content)
 		panel.setPreview(PreviewContent{})
 	})
+}
+
+func TestPreviewKeepsLatestContentAfterNativeAnimatedClose(t *testing.T) {
+	withPreviewPanel(t, func(panel *Panel) {
+		panel.cx = previewTestEmitter(func(string, any) {})
+		panel.previewPopover.Send(sel("setAnimates:"), true)
+		panel.previewPopover.Send(sel("close"))
+		for _, title := range []string{"First request", "Latest request"} {
+			panel.setPreview(PreviewContent{Active: true, Title: title, Text: title})
+		}
+		waitForPreviewClose(panel)
+		if !panel.previewing || !objc.Send[bool](panel.previewPopover, sel("isShown")) {
+			t.Error("native close discarded the replacement preview")
+		}
+		if goString(panel.previewTitle.Send(sel("stringValue"))) != "Latest request" ||
+			goString(panel.previewText.Send(sel("string"))) != "Latest request" {
+			t.Error("native close did not retain the latest requested content")
+		}
+		panel.setPreview(PreviewContent{})
+	})
+}
+
+func TestPreviewCanCancelReopenDuringAnimatedClose(t *testing.T) {
+	content := previewResourceTestContent(t)
+	withPreviewPanel(t, func(panel *Panel) {
+		panel.cx = previewTestEmitter(func(name string, _ any) {
+			t.Errorf("programmatic close unexpectedly emitted %q", name)
+		})
+		panel.setPreview(content)
+		panel.previewPopover.Send(sel("setAnimates:"), true)
+		panel.setPreview(PreviewContent{})
+		panel.setPreview(content)
+		panel.setPreview(PreviewContent{})
+		waitForPreviewClose(panel)
+		if panel.previewing || objc.Send[bool](panel.previewPopover, sel("isShown")) {
+			t.Error("cancelled replacement reopened the preview")
+		}
+		assertPreviewResourcesCleared(t, panel)
+	})
+}
+
+func waitForPreviewClose(panel *Panel) {
+	loop := objc.ID(class("NSRunLoop")).Send(sel("mainRunLoop"))
+	deadline := time.Now().Add(time.Second)
+	for panel.previewClosing && time.Now().Before(deadline) {
+		until := objc.ID(class("NSDate")).Send(sel("dateWithTimeIntervalSinceNow:"), 0.01)
+		loop.Send(sel("runUntilDate:"), until)
+	}
 }
 
 func TestPreviewReleasesContentWhenAnimatedCloseCompletes(t *testing.T) {
