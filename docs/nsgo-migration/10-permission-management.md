@@ -4,7 +4,7 @@
 
 ## 选型结论
 
-复用项目已固定的 **NSGo v0.5.0**：`Scope.PermissionStatus` 检测、`Scope.RequestPermission` 请求、`Scope.OpenPermissionSettings` 跳转，以及 `desktop.GuidePermission` 原生授权引导。不新增 Go 或 Swift 依赖，不升级 NSGo，不替换 AppKit 设置页和历史面板。
+复用项目已固定的 **NSGo v0.5.0**：`Scope.PermissionStatus` 检测、`Scope.RequestPermission` 请求、`Scope.OpenPermissionSettings` 跳转，以及 `desktop.GuidePermission` 原生授权引导。不新增 Go 或 Swift 依赖，不升级 NSGo，不替换 AppKit 设置页和历史面板。按用户明确要求，每次从应用内前往授权时，先用 macOS 自带的 `tccutil` 重置当前应用的对应权限，再进入上述 NSGo 流程。
 
 NSGo 的引导已有 PermissionFlow 的 Go 实现来源：其 [NOTICE](https://github.com/nsgo-dev/nsgo/blob/v0.5.0/NOTICE) 说明 macOS 引导移植自 MyGo permissionflow，遵循 PermissionFlow 的面板、拖拽和布局行为，且未复制 Swift 源码。项目直接复用这套实现，比再维护一份 Swift 桥接更合适。
 
@@ -59,19 +59,21 @@ NSGo 的引导已有 PermissionFlow 的 Go 实现来源：其 [NOTICE](https://g
 
 ## 集成边界
 
-`internal/app` 的权限协调器持有根 Scope，统一发起异步检测、用户请求、设置跳转和引导。`internal/native/macos` 只保存连贯的共享 `PermissionState`，更新原生状态标签、转发用户动作和系统事件；不让 UI 分别检测或维护另一份授权结果。
+`internal/app` 的权限协调器持有根 Scope，统一编排异步检测、权限重置、用户请求、设置跳转和引导。`internal/native/macos` 保存连贯的共享 `PermissionState`，更新原生状态标签、转发用户动作和系统事件，并提供窄的 `ResetPermission` 系统命令能力；不让 UI 分别检测或维护另一份授权结果。
 
-- 启动只检测，只有用户触发权限操作时才请求；自动粘贴失败沿用现有可操作提示，不在冷启动弹出权限提示。
+- 启动与被动刷新只检测。每次点击设置页或 Toast 的前往授权入口，都执行 `reset → RequestPermission → OpenPermissionSettings → GuidePermission`；重置失败立即反馈并停止，不跳过重置直接打开设置。
 - 辅助功能和完全磁盘访问一轮检测完成后统一更新快照，保留 unknown/unavailable；异步回调与重试必须服从 owner/当前请求生命周期，避免旧结果覆盖新状态。
 - 原生观察应用/窗口恢复焦点、系统设置往返、唤醒及会话恢复；应用合并密集刷新请求。普通焦点返回也刷新，以覆盖用户在外部更改权限、非激活历史面板重获 key 等情况。
-- 引导停止函数归应用持有；新流程、关闭和退出时取消旧流程并释放回调。设置无法打开时反馈失败，不能把“已尝试打开”显示成授权成功。
+- 引导和重置任务归应用持有。每次点击均开始新流程，包括已授权以及同一权限仍在引导时；替换、关闭和退出取消旧任务并释放回调。重置串行执行，避免旧进程晚完成后撤销新流程；过期完成回调不得发起请求或打开设置。设置无法打开时反馈失败，不能把“已尝试打开”显示成授权成功。
 - 自动粘贴前仍做一次即时 AX 原生布尔检查，覆盖异步 Scope 状态尚未刷新时撤销权限的窗口。该窄检查只保护实际输入注入，不形成第二套请求或 UI 状态管理。
 - 保留本轮开始前工作区已有的文件图片预览权限门槛：完全磁盘访问 unknown 时保守地不放行该分支。它是现有产品门槛，不把“文件可读取”提升为 FDA 已授权；后续若调整门槛应单独作产品决策。
-- 保持独立开发身份和数据目录；调研与测试不修改用户 TCC 数据库，不以终端继承的权限替代签名应用的验收。
+- `ResetPermission(ctx, permission, bundleID)` 在后台执行固定的 `/usr/bin/tccutil reset <service> <bundleID>`，仅允许辅助功能 `Accessibility` 和完全磁盘访问 `SystemPolicyAllFiles`；不经 shell、不提权，最多等待 10 秒并尊重取消。空白或非法 Bundle ID 直接报错，绝不执行全局重置。
+- 重置目标取当前应用身份：开发版 `com.ayangweb.eco-paste.dev`，正式版 `com.ayangweb.eco-paste`，不写死成另一构建的身份。保持独立开发数据目录，不直接读写 TCC 数据库文件，不以终端继承的权限替代签名应用的验收。
+- 这是用户明确要求的产品行为：点击前往授权会撤销当前应用对应的现有授权，即使标签已显示已授权也照常重置；用户需在系统设置中重新授权。
 
 ## 验证
 
-已通过：
+以下是 2026-12-07 初次 NSGo 集成、尚未加入自动重置步骤时的验证记录：
 
 - 全仓格式检查、`CGO_ENABLED=0 go vet ./...`、`CGO_ENABLED=0 go test ./...`、`CGO_ENABLED=1 go test -race ./...`。
 - 11 项 `internal/app/permissions_test.go` 回归覆盖无窗口 application Scope、被动检测、合并与原子发布、Unknown/Unavailable、授权及取消、重复与替换、设置打开失败、过期结果、线程与 owner 销毁。`nsgotest` 模拟系统授权，不改变真实 TCC。
@@ -80,6 +82,14 @@ NSGo 的引导已有 PermissionFlow 的 Go 实现来源：其 [NOTICE](https://g
 - 上述 Swift Package 构建与纯 Go 桥接对照实验通过，用于选型可行性验证。
 - 独立开发 Bundle、临时 `ECOPASTE_HOME`，真实界面显示两项未授权；点击完全磁盘访问打开对应系统页，点击辅助功能打开 macOS 27 的「设备控制和数据访问」页。未切换授权、未操作生产数据；结束后测试实例和本轮打开的系统设置均退出。
 
-验证边界：未实际拖入应用或更改系统授权，因此真实首次申请/拒绝/授予/撤销、重启后状态、跨应用粘贴、受保护文件预览、引导位置/拖拽、深浅色、键盘和 VoiceOver 仍待人工验收。引导的生命周期已用官方测试后端覆盖，不能据此声称浮窗与拖拽已真机通过。
+前序验证边界：未实际拖入应用或更改系统授权，因此真实首次申请/拒绝/授予/撤销、重启后状态、跨应用粘贴、受保护文件预览、引导位置/拖拽、深浅色、键盘和 VoiceOver 仍待人工验收。引导的生命周期已用官方测试后端覆盖，不能据此声称浮窗与拖拽已真机通过。
 
-本轮退出冒烟发现既有 `OnQuit` 主线程等待超时，已记录 `05-risk-register.md` 的 R-52：首个 Toast 清理同步等待 AppKit，但平台主线程正在等待 graph 退出。该问题在基线已有，未扩展本轮范围修改全应用退出路径；不把真机退出日志标记为完全通过。
+初次集成退出冒烟发现既有 `OnQuit` 主线程等待超时，已记录 `05-risk-register.md` 的 R-52：首个 Toast 清理同步等待 AppKit，但平台主线程正在等待 graph 退出。该问题在基线已有，未扩展本轮范围修改全应用退出路径；不把真机退出日志标记为完全通过。
+
+追加“每次前往授权先重置”后的验证：
+
+- 格式检查、`CGO_ENABLED=0 go vet ./...`、`CGO_ENABLED=0 go test ./...` 通过；`CGO_ENABLED=1 go test -race ./...` 复验通过。
+- 20 项应用权限测试（17 项协调器、3 项真实异步 worker）及 4 项原生重置测试覆盖顺序、重置成功前等待、失败短路、已授权/重复点击、被动刷新不重置、当前身份透传、串行等待、取消和过期回调。单测注入 runner，不执行真实 TCC 重置；worker 另用非空 linker Bundle ID 验证身份透传。
+- 固定 NSGo v0.5.0 的 `check cmd/ecopaste`、`test cmd/ecopaste`、独立开发身份 `build` 通过；`nsgo test` 仍为 0 个独立场景，不计作界面验收。
+- 独立开发 Bundle 与临时数据目录下，在应用内点击完全磁盘访问两次、辅助功能一次，均完成重置后进入对应系统设置页；运行日志没有重置失败。本次未用终端手工重置代替应用流程，未切换授权开关或操作生产数据。实际重新授予、从已授权状态真实撤销、跨应用粘贴仍待人工验收；退出仍出现既有 R-52 日志。
+- 首次全仓 race 中，既有 `TestNoticePanelTimerRenewsUpdatesAndIgnoresSupersededHandles` 的真实时间断言失败一次。该项设置 400ms 寿命后等待 250ms，原生布局与调度也计入寿命；本轮未改其 Toast 实现或测试。随后该项单独、整个原生包以及全仓 race 复验通过，保留该波动记录，不认定首次检查全绿。

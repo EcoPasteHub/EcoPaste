@@ -17,6 +17,7 @@ type permissionFixture struct {
 	state     macos.PermissionState
 	published []macos.PermissionState
 	changes   int
+	resets    []core.Permission
 }
 
 func startPermissionFixture(t *testing.T) *permissionFixture {
@@ -26,6 +27,11 @@ func startPermissionFixture(t *testing.T) *permissionFixture {
 	}}
 	f.app = nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		f.manager = newPermissionManager(cx, func() { f.changes++ })
+		f.manager.backend.reset = func(p core.Permission, done func(error)) func() {
+			f.resets = append(f.resets, p)
+			done(nil)
+			return func() {}
+		}
 		f.manager.publish = func(state macos.PermissionState) bool {
 			f.published = append(f.published, state)
 			changed := f.state != state
@@ -46,7 +52,7 @@ func TestPermissionRefreshIsPassiveAndPublishesWholeState(t *testing.T) {
 	if f.state != want || len(f.published) != 1 || f.changes != 1 {
 		t.Fatalf("initial refresh = %+v, publications %v, changes %d", f.state, f.published, f.changes)
 	}
-	if f.app.Permissions[core.PermissionAccessibility] != core.PermissionNotAsked || len(f.app.PermissionSettings) != 0 || f.app.Guide != "" {
+	if f.app.Permissions[core.PermissionAccessibility] != core.PermissionNotAsked || len(f.app.PermissionSettings) != 0 || f.app.Guide != "" || len(f.resets) != 0 {
 		t.Fatal("passive check requested permission or opened settings")
 	}
 	f.manager.Refresh()
@@ -61,7 +67,7 @@ func TestPermissionRefreshIsPassiveAndPublishesWholeState(t *testing.T) {
 	f.manager.Refresh()
 	f.app.Settle()
 	f.app.Advance(permissionRefreshDelay)
-	if f.state.Accessibility != core.PermissionDenied || f.state.FullDiskAccess != core.PermissionUnavailable {
+	if f.state.Accessibility != core.PermissionDenied || f.state.FullDiskAccess != core.PermissionUnavailable || len(f.resets) != 0 {
 		t.Fatalf("non-granted states were collapsed: %+v", f.state)
 	}
 }
@@ -71,6 +77,7 @@ func TestPermissionManagerRunsInWindowlessApplicationScope(t *testing.T) {
 	var published []macos.PermissionState
 	app := nsgotest.StartApp(t, func(cx *core.Scope) {
 		manager = newPermissionManager(cx, nil)
+		manager.backend.reset = completePermissionReset
 		manager.publish = func(state macos.PermissionState) bool {
 			published = append(published, state)
 			return true
@@ -104,21 +111,23 @@ func TestPermissionManagerRunsInWindowlessApplicationScope(t *testing.T) {
 	}
 }
 
-func TestPermissionRequestSharesGuideAndRefreshesOnGrant(t *testing.T) {
+func TestPermissionRequestRestartsGuideAndRefreshesOnGrant(t *testing.T) {
 	f := startPermissionFixture(t)
 	f.app.Permissions[core.PermissionAccessibility] = core.PermissionDenied
 	f.app.Permissions[core.PermissionFullDiskAccess] = core.PermissionUnknown
 	var results []error
 	done := func(err error) { results = append(results, err) }
 	f.manager.RequestPermission(core.PermissionAccessibility, done)
+	f.app.Settle()
 	f.manager.RequestPermission(core.PermissionAccessibility, done)
 	f.app.Settle()
-	if f.app.Guide != core.PermissionAccessibility || len(results) != 0 ||
-		!slices.Equal(f.app.PermissionSettings, []core.Permission{core.PermissionAccessibility}) {
-		t.Fatalf("guide = %q, settings %v, callbacks %v", f.app.Guide, f.app.PermissionSettings, results)
+	if f.app.Guide != core.PermissionAccessibility || len(results) != 1 || results[0] != nil ||
+		!slices.Equal(f.app.PermissionSettings, []core.Permission{core.PermissionAccessibility, core.PermissionAccessibility}) ||
+		!slices.Equal(f.resets, []core.Permission{core.PermissionAccessibility, core.PermissionAccessibility}) {
+		t.Fatalf("guide = %q, resets %v, settings %v, callbacks %v", f.app.Guide, f.resets, f.app.PermissionSettings, results)
 	}
 	f.app.GrantPermission(core.PermissionAccessibility)
-	if f.app.Guide != "" || len(results) != 2 || results[0] != nil || results[1] != nil {
+	if f.app.Guide != "" || len(results) != 2 || results[1] != nil {
 		t.Fatalf("grant guide = %q, callbacks %v", f.app.Guide, results)
 	}
 	f.app.Advance(permissionRefreshDelay)
@@ -127,8 +136,8 @@ func TestPermissionRequestSharesGuideAndRefreshesOnGrant(t *testing.T) {
 	}
 	f.manager.RequestPermission(core.PermissionAccessibility, done)
 	f.app.Settle()
-	if len(results) != 3 || results[2] != nil || len(f.app.PermissionSettings) != 2 || f.app.Guide != "" {
-		t.Fatalf("already granted request = %v, settings %v, guide %q", results, f.app.PermissionSettings, f.app.Guide)
+	if len(results) != 3 || results[2] != nil || len(f.app.PermissionSettings) != 3 || len(f.resets) != 3 || f.app.Guide != "" {
+		t.Fatalf("already granted request = %v, resets %v, settings %v, guide %q", results, f.resets, f.app.PermissionSettings, f.app.Guide)
 	}
 }
 
@@ -220,6 +229,9 @@ func TestPermissionRequestRejectsUnavailableAndUnsupported(t *testing.T) {
 				f.app.Guide != "" || len(f.app.PermissionSettings) != 0 {
 				t.Fatalf("unavailable request = %v (%d callbacks), guide %q, settings %v", result, calls, f.app.Guide, f.app.PermissionSettings)
 			}
+			if permission == core.PermissionCamera && len(f.resets) != 0 {
+				t.Fatalf("unsupported permission reset %v", f.resets)
+			}
 		})
 	}
 	for _, request := range []func(core.Permission, func(error)){
@@ -275,7 +287,7 @@ func TestPermissionRefreshMayBeCalledFromOtherGoroutines(t *testing.T) {
 	workers.Wait()
 	f.app.Settle()
 	f.app.Advance(permissionRefreshDelay)
-	if len(f.published) != 1 || len(f.app.PermissionSettings) != 0 || f.app.Guide != "" {
+	if len(f.published) != 1 || len(f.app.PermissionSettings) != 0 || f.app.Guide != "" || len(f.resets) != 0 {
 		t.Fatalf("concurrent refreshes = %v, settings %v, guide %q", f.published, f.app.PermissionSettings, f.app.Guide)
 	}
 }
@@ -313,6 +325,7 @@ func TestPermissionManagerStopsWhenOwnerDisappears(t *testing.T) {
 		shown = core.NewSignal(cx, true)
 		return core.Show{When: shown.Get, Then: func(cx *core.Scope) core.Node {
 			manager = newPermissionManager(cx, nil)
+			manager.backend.reset = completePermissionReset
 			manager.publish = func(macos.PermissionState) bool { return false }
 			return core.View{}
 		}}

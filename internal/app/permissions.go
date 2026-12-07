@@ -1,6 +1,7 @@
 package app
 
 import (
+	"log/slog"
 	"time"
 
 	"github.com/EcoPasteHub/EcoPaste/internal/i18n"
@@ -13,19 +14,21 @@ const permissionRefreshDelay = 80 * time.Millisecond
 
 type permissionBackend struct {
 	check        func(core.Permission, func(core.PermissionStatus))
+	reset        func(core.Permission, func(error)) func()
 	request      func(core.Permission, func(core.PermissionStatus))
 	openSettings func(core.Permission, func(bool))
 	guide        func(core.Permission, func(core.PermissionStatus)) func()
 }
 
 type permissionAction struct {
-	permission core.Permission
-	callbacks  []func(error)
-	stop       func()
+	permission  core.Permission
+	done        func(error)
+	cancelReset func()
+	stop        func()
 }
 
-// permissionManager owns only the app's two permission flows. NSGo owns the
-// system APIs and the guide; passive refreshes never ask for permission.
+// permissionManager coordinates the app's two permission flows. Passive
+// refreshes never reset a grant or ask for permission.
 type permissionManager struct {
 	cx          *core.Scope
 	backend     permissionBackend
@@ -41,7 +44,7 @@ func newPermissionManager(cx *core.Scope, changed func()) *permissionManager {
 	m := &permissionManager{
 		cx: cx, publish: macos.SetPermissionState, changed: changed,
 		backend: permissionBackend{
-			check: cx.PermissionStatus, request: cx.RequestPermission,
+			check: cx.PermissionStatus, reset: newPermissionReset(cx, macos.ResetPermission), request: cx.RequestPermission,
 			openSettings: cx.OpenPermissionSettings,
 			guide: func(p core.Permission, done func(core.PermissionStatus)) func() {
 				return desktop.GuidePermission(cx, p, desktop.GuideOptions{Name: "EcoPaste"}, done)
@@ -99,7 +102,7 @@ func (m *permissionManager) refresh(generation uint64) {
 }
 
 // RequestPermission runs only after a user invokes an action that needs access.
-// Duplicate actions share one flow, and another permission ends the prior guide.
+// Every action resets the app's corresponding grant before opening settings.
 func (m *permissionManager) RequestPermission(p core.Permission, done func(error)) {
 	if m == nil {
 		answerPermissionAction(done, i18n.Error(i18n.ErrorPermissionUnavailable))
@@ -113,28 +116,44 @@ func (m *permissionManager) RequestPermission(p core.Permission, done func(error
 			answerPermissionAction(done, i18n.Error(i18n.ErrorPermissionUnavailable))
 			return
 		}
-		if m.action != nil && m.action.permission == p {
-			m.action.callbacks = append(m.action.callbacks, done)
-			return
-		}
 		if m.action != nil {
 			m.finish(m.action, nil)
 			if m.closed {
 				return
 			}
 		}
-		action := &permissionAction{permission: p, callbacks: []func(error){done}}
+		action := &permissionAction{permission: p, done: done}
 		m.action = action
-		m.backend.request(p, func(status core.PermissionStatus) {
+		cancel := m.backend.reset(p, func(err error) {
 			if !m.current(action) {
 				return
 			}
-			if status == core.PermissionUnavailable {
-				m.complete(action, status)
+			m.Refresh()
+			if err != nil {
+				slog.Error("reset system permission", "module", "app.permissions", "permission", p, "error", err)
+				m.finish(action, i18n.Error(i18n.ErrorPermissionReset))
 				return
 			}
-			m.openSettings(action, status)
+			m.request(action)
 		})
+		if m.current(action) {
+			action.cancelReset = cancel
+		} else if cancel != nil {
+			cancel()
+		}
+	})
+}
+
+func (m *permissionManager) request(action *permissionAction) {
+	m.backend.request(action.permission, func(status core.PermissionStatus) {
+		if !m.current(action) {
+			return
+		}
+		if status == core.PermissionUnavailable {
+			m.complete(action, status)
+			return
+		}
+		m.openSettings(action, status)
 	})
 }
 
@@ -184,14 +203,16 @@ func (m *permissionManager) finish(action *permissionAction, err error) {
 		return
 	}
 	m.action = nil
+	if action.cancelReset != nil {
+		action.cancelReset()
+		action.cancelReset = nil
+	}
 	if action.stop != nil {
 		action.stop()
 		action.stop = nil
 	}
-	for _, done := range action.callbacks {
-		answerPermissionAction(done, err)
-	}
-	action.callbacks = nil
+	answerPermissionAction(action.done, err)
+	action.done = nil
 }
 
 // Close runs on the NSGo graph goroutine, as OnQuit and owner cleanup do.
@@ -207,7 +228,11 @@ func (m *permissionManager) Close() {
 	}
 	if action := m.action; action != nil {
 		m.action = nil
-		action.callbacks = nil
+		action.done = nil
+		if action.cancelReset != nil {
+			action.cancelReset()
+			action.cancelReset = nil
+		}
 		if action.stop != nil {
 			action.stop()
 			action.stop = nil

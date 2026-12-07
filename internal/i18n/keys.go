@@ -481,6 +481,7 @@ const (
 	ErrorPastePermission          = Key("error.pastePermission")
 	ErrorFullDiskAccessPermission = Key("error.fullDiskAccessPermission")
 	ErrorPermissionSettings       = Key("error.permissionSettings")
+	ErrorPermissionReset          = Key("error.permissionReset")
 	ErrorPermissionUnavailable    = Key("error.permissionUnavailable")
 	ErrorOpenLinkParse            = Key("error.openLinkParse")
 	ErrorOpenLink                 = Key("error.openLink")

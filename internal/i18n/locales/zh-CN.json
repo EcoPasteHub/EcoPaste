@@ -246,6 +246,7 @@
     "unknownSetting": "未知设置项 %q",
     "writeDataFile": "写入数据文件 %s: %w",
     "permissionSettings": "无法打开系统权限设置，请稍后重试",
+    "permissionReset": "无法重置当前应用的权限，请稍后重试",
     "permissionUnavailable": "当前无法使用此权限，请稍后重试"
   },
   "file": {
@@ -389,7 +390,7 @@
   "permission": {
     "granted": "已授权",
     "notGranted": "未授权",
-    "openSettings": "打开设置",
+    "openSettings": "前往授权",
     "limited": "部分授权",
     "notAsked": "未请求",
     "notGated": "无需授权",
@@ -562,9 +563,9 @@
       "checking": "检查中…",
       "fullDisk": "完全磁盘访问",
       "fullDiskDetail": "读取受系统保护的目录和文件时需要。",
-      "intro": "这些权限由 macOS 管理，授权后立即生效。",
-      "openSettings": "打开系统设置…",
-      "openSettingsA11y": "打开%s系统设置",
+      "intro": "每次前往授权都会先重置对应权限，再打开系统设置；已授予的权限也会重置。",
+      "openSettings": "前往授权…",
+      "openSettingsA11y": "重置%s权限并打开系统设置",
       "system": "系统权限"
     },
     "position": {

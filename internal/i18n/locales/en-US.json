@@ -246,6 +246,7 @@
     "unknownSetting": "Unknown setting %q",
     "writeDataFile": "Write data file %s: %w",
     "permissionSettings": "Could not open the system permission settings. Please try again.",
+    "permissionReset": "Could not reset this app's permission. Please try again.",
     "permissionUnavailable": "This permission is currently unavailable. Please try again."
   },
   "file": {
@@ -389,7 +390,7 @@
   "permission": {
     "granted": "Granted",
     "notGranted": "Not Granted",
-    "openSettings": "Open Settings",
+    "openSettings": "Authorize",
     "limited": "Limited",
     "notAsked": "Not Requested",
     "notGated": "Not Required",
@@ -562,9 +563,9 @@
       "checking": "Checking…",
       "fullDisk": "Full Disk Access",
       "fullDiskDetail": "Needed to read files in protected folders.",
-      "intro": "macOS manages these permissions; changes take effect immediately after granting.",
-      "openSettings": "Open System Settings…",
-      "openSettingsA11y": "Open %s system settings",
+      "intro": "Each authorization action resets the corresponding permission before opening System Settings, including permissions already granted.",
+      "openSettings": "Authorize…",
+      "openSettingsA11y": "Reset %s permission and open System Settings",
       "system": "System Permissions"
     },
     "position": {
