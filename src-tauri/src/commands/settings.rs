@@ -77,6 +77,8 @@ pub async fn update_settings(app: AppHandle, patch: serde_json::Value) -> Result
 /// 恢复所有设置默认值，保留历史记录与资源文件。
 #[tauri::command]
 pub async fn reset_settings(app: AppHandle) -> Result<Settings> {
+    crate::clipboard_crypto::clear_default_password()
+        .map_err(|err| crate::clipboard_crypto::credential_error(&app, err))?;
     let next = app.state::<SettingsStore>().reset()?;
 
     apply_reset_side_effects(&app, &next);

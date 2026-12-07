@@ -538,8 +538,8 @@ pub async fn list_clipboard_items(
         attach_file_entries(&pool, &file_icon_store, item, file_entry_limit).await?;
         attach_color_preview(item);
         attach_display_created_at(item, &now);
-        redact_sensitive_list_item(item, redact_sensitive);
         item.available_actions = compute_available_actions(item);
+        redact_sensitive_list_item(item, redact_sensitive);
     }
     let has_more = q.offset + (items.len() as i64) < total;
     Ok(ClipboardItemPage {
@@ -574,8 +574,8 @@ pub async fn get_clipboard_item(
         attach_file_entries(&pool, &file_icon_store, item, file_entry_limit).await?;
         attach_color_preview(item);
         attach_display_created_at(item, &Local::now());
-        redact_sensitive_list_item(item, redact_sensitive);
         item.available_actions = compute_available_actions(item);
+        redact_sensitive_list_item(item, redact_sensitive);
     }
     Ok(item)
 }
@@ -747,7 +747,18 @@ fn compute_available_actions(item: &ClipboardItem) -> Vec<ClipboardAction> {
     actions.push(ClipboardAction::Paste);
 
     match item.kind {
-        ClipboardKind::Text => actions.push(ClipboardAction::PasteAsPlainText),
+        ClipboardKind::Text => {
+            actions.push(ClipboardAction::PasteAsPlainText);
+            if item
+                .summary
+                .as_deref()
+                .is_some_and(crate::clipboard_crypto::has_encrypted_prefix)
+            {
+                actions.push(ClipboardAction::Decrypt);
+            } else {
+                actions.push(ClipboardAction::Encrypt);
+            }
+        }
         ClipboardKind::Files => actions.push(ClipboardAction::PasteAsPath),
         ClipboardKind::Image => {}
     }
@@ -1781,6 +1792,17 @@ mod tests {
         let actions = compute_available_actions(&text_item(None, false));
 
         assert!(!actions.contains(&ClipboardAction::SaveImage));
+    }
+
+    #[test]
+    fn text_actions_distinguish_encrypted_items_from_plain_text() {
+        let mut item = text_item(None, false);
+        item.summary = Some("ordinary text".to_owned());
+        assert!(compute_available_actions(&item).contains(&ClipboardAction::Encrypt));
+        item.summary = Some("-----BEGIN ECOPASTE ENCRYPTED V1-----\nencoded".to_owned());
+        let actions = compute_available_actions(&item);
+        assert!(actions.contains(&ClipboardAction::Decrypt));
+        assert!(!actions.contains(&ClipboardAction::Encrypt));
     }
 
     #[test]

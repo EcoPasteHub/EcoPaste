@@ -2,6 +2,7 @@ mod admin;
 mod autostart;
 mod backup;
 mod clipboard;
+mod clipboard_crypto;
 mod commands;
 mod core;
 mod db;
@@ -99,6 +100,9 @@ pub fn run() {
             commands::set_run_as_admin,
             commands::restart_as_admin,
             commands::read_clipboard,
+            commands::transform_clipboard_text,
+            commands::set_clipboard_crypto_password,
+            commands::clear_clipboard_crypto_password,
             commands::list_clipboard_items,
             commands::open_external_url,
             commands::list_clipboard_groups,

@@ -14,6 +14,7 @@ import type {
   SettingValue,
 } from "../types/preferences";
 import { translatePreferenceSection } from "../utils/preferenceI18n";
+import CryptoPasswordControl from "./CryptoPasswordControl";
 import PreferenceCountTag from "./PreferenceCountTag";
 import PreferenceSettingRow from "./PreferenceSettingRow";
 import SourceAppsTransfer from "./SourceAppsTransfer";
@@ -103,7 +104,10 @@ const PreferenceSection: FC<PreferenceSectionProps> = (props) => {
         </div>
 
         <PreferenceCountTag>
-          {t("common:units.items", { count: section.settings.length })}
+          {t("common:units.items", {
+            count:
+              section.settings.length + (section.id === "sensitive" ? 1 : 0),
+          })}
         </PreferenceCountTag>
       </div>
 
@@ -123,6 +127,7 @@ const PreferenceSection: FC<PreferenceSectionProps> = (props) => {
             />
           );
         })}
+        {section.id === "sensitive" && <CryptoPasswordControl />}
       </div>
     </motion.section>
   );

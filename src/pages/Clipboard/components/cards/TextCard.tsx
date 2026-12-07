@@ -1,4 +1,5 @@
 import type { CSSProperties, FC, MouseEvent } from "react";
+import { useTranslation } from "react-i18next";
 import { useSnapshot } from "valtio";
 import Highlight from "@/components/Highlight";
 import { clipboardViewState } from "@/stores/clipboardView";
@@ -23,12 +24,17 @@ interface TextCardProps extends ClipboardItem {
  */
 const TextCard: FC<TextCardProps> = (props) => {
   const { summary, subKind, colorPreview, isLinkActive, onOpenLink } = props;
+  const { t } = useTranslation("clipboard");
   const { keyword } = useSnapshot(clipboardViewState);
   const { clipboard } = useSnapshot(settingsState);
   const textMaxLines = clipboard.display.textMaxLines;
   const lineClampClass = textLineClampClass(textMaxLines);
   const isOpenableLink =
     isLinkActive && (subKind === "url" || subKind === "email");
+
+  if (props.availableActions?.includes("decrypt")) {
+    return <span>{t("crypto.encryptedContent")}</span>;
+  }
 
   if (subKind === "color" && colorPreview) {
     const style: CSSProperties = {

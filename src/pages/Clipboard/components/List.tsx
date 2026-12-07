@@ -1,5 +1,6 @@
 import { useMount } from "ahooks";
-import { Empty, Spin } from "antd";
+import type { InputRef } from "antd";
+import { Empty, Input, Modal, Spin } from "antd";
 import type { TFunction } from "i18next";
 import type {
   FC,
@@ -24,6 +25,7 @@ import {
   saveClipboardImageToFile,
   toggleClipboardItemFavorite,
   toggleClipboardItemPinned,
+  transformClipboardText,
   updateClipboardItemGroup,
   writeToClipboard,
 } from "@/commands";
@@ -53,6 +55,7 @@ import type {
 } from "@/types/clipboard";
 import type { ItemAction } from "@/types/settings";
 import { cn } from "@/utils/cn";
+import { getMessageApi } from "@/utils/feedback";
 import { isMac } from "@/utils/is";
 import type { WindowVisibilityPayload } from "../hooks/previewController";
 import {
@@ -90,6 +93,13 @@ const List: FC = () => {
   const [isModifierPressed, setIsModifierPressed] = useState(false);
   const [customGroups, setCustomGroups] = useState<ClipboardGroupRecord[]>([]);
   const [noteTarget, setNoteTarget] = useState<ClipboardItem | null>(null);
+  const [cryptoTarget, setCryptoTarget] = useState<{
+    id: string;
+    decrypting: boolean;
+  } | null>(null);
+  const [cryptoPassword, setCryptoPassword] = useState("");
+  const [cryptoBusy, setCryptoBusy] = useState(false);
+  const cryptoInputRef = useRef<InputRef>(null);
   const virtuosoRef = useRef<VirtuosoHandle>(null);
   const isAtTopRef = useRef(true);
   const itemElementMapRef = useRef(new Map<string, HTMLDivElement>());
@@ -526,6 +536,12 @@ const List: FC = () => {
     if (!target) return;
 
     switch (action) {
+      case "encrypt":
+      case "decrypt":
+        if (previewSession?.itemId === target.id) closePreview("crypto");
+        setCryptoPassword("");
+        setCryptoTarget({ decrypting: action === "decrypt", id: target.id });
+        return;
       case "paste":
         closePreview("paste");
         pasteClipboardItem(target.id, false);
@@ -812,8 +828,71 @@ const List: FC = () => {
         onClose={handleCloseNote}
         onSaved={handleNoteSaved}
       />
+      <Modal
+        afterOpenChange={handleCryptoAfterOpenChange}
+        confirmLoading={cryptoBusy}
+        onCancel={handleCryptoCancel}
+        onOk={handleCryptoSubmit}
+        open={cryptoTarget !== null}
+        title={t(
+          cryptoTarget?.decrypting ? "crypto.decrypt" : "crypto.encrypt",
+        )}
+      >
+        <p>{t("crypto.passwordHint")}</p>
+        <Input.Password
+          onChange={handleCryptoPasswordChange}
+          ref={cryptoInputRef}
+          value={cryptoPassword}
+        />
+        {!cryptoTarget?.decrypting && <p>{t("crypto.messageLimit")}</p>}
+      </Modal>
     </div>
   );
+
+  function handleCryptoPasswordChange(
+    event: React.ChangeEvent<HTMLInputElement>,
+  ) {
+    setCryptoPassword(event.target.value);
+  }
+
+  function handleCryptoAfterOpenChange(open: boolean) {
+    if (!open) return;
+    requestAnimationFrame(() => {
+      cryptoInputRef.current?.focus();
+    });
+  }
+
+  function handleCryptoCancel() {
+    if (cryptoBusy) return;
+    setCryptoTarget(null);
+    setCryptoPassword("");
+  }
+
+  async function handleCryptoSubmit() {
+    if (!cryptoTarget || cryptoBusy) return;
+    setCryptoBusy(true);
+    try {
+      const saved = await transformClipboardText(
+        cryptoTarget.id,
+        cryptoPassword,
+        cryptoTarget.decrypting,
+      );
+      if (saved) {
+        const messageKey = cryptoTarget.decrypting
+          ? "crypto.decrypted"
+          : "crypto.encrypted";
+        getMessageApi().success(t(messageKey));
+      } else {
+        getMessageApi().warning(t("crypto.notSaved"));
+      }
+      setCryptoTarget(null);
+      setCryptoPassword("");
+    } catch {
+      // The command wrapper displays the error and the dialog remains open.
+    } finally {
+      setCryptoBusy(false);
+    }
+  }
 
   function renderVirtuoso(props: VirtuosoScrollerChildrenProps) {
     const { scrollerRef } = props;

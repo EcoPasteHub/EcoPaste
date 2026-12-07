@@ -49,6 +49,15 @@
       "plain": "Plain backup recognized."
     }
   },
+  "crypto": {
+    "clear": "Clear password",
+    "cleared": "Default password cleared",
+    "description": "Stored in system credentials and excluded from backups.",
+    "manage": "Manage",
+    "placeholder": "Enter a new default password",
+    "saved": "Default password saved",
+    "title": "Default encryption password"
+  },
   "schema": {
     "captureKinds": {
       "files": "Files and Folders",
@@ -332,7 +341,7 @@
       },
       "diagnostics": {
         "resetPreferences": {
-          "confirmContent": "This restores every preference to its default value, but keeps clipboard history records.",
+          "confirmContent": "This restores preferences to their defaults and clears the default encryption password, but keeps clipboard history records.",
           "confirmTitle": "Reset all preferences?",
           "controlLabel": "Reset",
           "description": "Restore all preference defaults while keeping history records.",
