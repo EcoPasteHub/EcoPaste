@@ -17,7 +17,7 @@
 
 | ID | 类别 | 风险 | 影响 | 概率 | 缓解措施 | 触发条件 |
 | --- | --- | --- | --- | --- | --- | --- |
-| R-01 | 框架 | NSGo 0.x API 仍可能变动（已发布 v0.1.0–v0.4.0 稳定版本） | 高 | 中 | 固定稳定 tag；升级先评估官方新 API/特性；`internal/native` 与 `internal/ui` 做适配层；升级单独提交并跑完整矩阵 | NSGo 升级导致编译失败或行为变化 |
+| R-01 | 框架 | NSGo 0.x API 仍可能变动（已发布 v0.1.0–v0.5.0 稳定版本） | 高 | 中 | 固定稳定 tag；升级先评估官方新 API/特性；`internal/native` 与 `internal/ui` 做适配层；升级单独提交并跑完整矩阵 | NSGo 升级导致编译失败或行为变化 |
 | R-02 | 框架 | NSGo 内部实现变更影响 `core.Native`、`desktop`、`Scope` | 高 | 高 | 业务层不直接依赖 NSGo 细节；adapter 收口；保留替换能力 | 需要改业务代码才能适配 NSGo 升级 |
 | R-03 | 工具链 | NSGo 要求 Go 1.27.4+，本机/CI 版本不一致 | 中 | 中 | `go.mod` 固定最低版本；CI 固定 Go 版本；记录验证版本 | 本机能构建、CI 失败或反之 |
 | R-04 | 原生桥 | `purego` + Objective-C runtime 调用复杂，签名/内存管理易错 | 高 | 高 | 每个桥接函数小步验证；统一封装；开启 race/崩溃日志；优先使用 NSGo 已有封装 | 随机 crash、selector 不存在、对象提前释放 |
@@ -30,7 +30,7 @@
 | R-11 | 数据 | 图片文件名/分片路径不一致 | 中 | 中 | 验证入库、文件写入、备份恢复后可定位图片 | 图片无法显示 |
 | R-12 | 搜索 | FTS5 trigram 对 1–2 字符无效 | 中 | 高 | 保留 `LIKE` 兜底；中文按字符计数 | 短关键词搜索为空 |
 | R-13 | 搜索 | FTS 查询语法/转义不一致 | 中 | 高 | 统一 query builder；特殊字符测试集 | 引号/星号/括号导致报错 |
-| R-14 | 搜索 | SQLite 依赖升级影响查询行为 | 中 | 中 | 固定依赖版本；验证查询结果和触发器 | 排序或查询回归 |
+| R-14 | 搜索/依赖 | SQLite 依赖升级影响查询行为，libc 生成代码存在精确版本约束 | 中 | 中 | 固定版本；验证查询、触发器、扫描与锁文件。2026-12-07 为保留 macOS Xfsctl 修复使用 libc v1.83.0，偏离 SQLite v1.64.0 要求的 v1.80.1；源码、全量/race 与上游 Fsctl 测试通过，真实网络卷待验收，依据见 07 升级记录 | 查询/锁回归，或后续 SQLite/libc 修改生成 ABI 或固定值 |
 | R-15 | 剪贴板 | NSGo 内置剪贴板不支持 HTML/RTF/文件写入/监听 | 高 | 高 | 自建 `NSPasteboard` 服务；不依赖 `Scope` 基础能力 | 富文本粘贴丢失格式 |
 | R-16 | 剪贴板 | 多格式写入被拆成多次 clear/write | 高 | 中 | 单个 `NSPasteboardItem` 一次写多表示 | 目标 App 只拿到纯文本 |
 | R-17 | 剪贴板 | changeCount 轮询漏采/重采 | 高 | 中 | 120ms 轮询；记录 last changeCount；入库前去重 | 快速连续复制丢内容 |
@@ -67,6 +67,7 @@
 | R-48 | 存储 | 多实例同时访问同一数据目录 | 高 | 中 | 按数据根加实例锁；开发和正式环境隔离 | 出现 `database is locked` |
 | R-49 | 许可 | 新依赖许可证/维护状态不合适 | 中 | 低 | 引入前评估 license、维护活跃度、跨平台；记录 ADR | 无法再分发或无人维护 |
 | R-50 | 范围 | 提前做 Windows/Linux 抽象拖慢 macOS | 中 | 中 | 当前只实现 macOS；接口按现有需求最小化 | 出现无使用方的平台接口 |
+| R-51 | 预览生命周期 | 动画关闭后立即重开，旧 `popoverDidClose` 清除新内容并发出 `hidePreview` | 中 | 中 | 2026-12-07 复核升级前 521fc86c / 076c7ba9 / e8fe4334 的 CI 均已失败；定位 `preview.go` 的 `setPreview` / `popoverDidClose` 与 `preview_position.go` 的 `isShown` 分支。保留 `TestPreviewKeepsReopenedContentAfterAnimatedClose`，另按预览模块处理关闭完成与重开仲裁；本次依赖升级不改无关生产逻辑 | 该测试继续失败，或用户快速关闭/重开预览后内容消失 |
 
 ## 3. 重点风险的处理方案
 

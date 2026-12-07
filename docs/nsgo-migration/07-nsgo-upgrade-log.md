@@ -26,11 +26,53 @@ GitHub Releases 与 Go module 元数据均确认最新正式版为 **v0.5.0**，
 
 ### 验证结果
 
-Go 1.27.4 / darwin-arm64，模块与本地 CLI 均为 v0.5.0：格式、`git diff --check`、`go vet ./...`、`go test ./... -count=1`、`go test -race ./... -count=1`、`go build ./...`、`staticcheck ./...`、`go mod verify`、`go mod tidy -diff`、`nsgo check cmd/ecopaste` 和独立开发身份 `nsgo build` 全部通过。普通构建与检查使用 CGO_ENABLED=0，race 使用 CGO_ENABLED=1。`nsgo test cmd/ecopaste` 正常退出但为 **0 个场景**，不计作额外 UI 验收。
+本地使用 Go 1.27.4 / darwin-arm64，模块与本地 CLI 均为 v0.5.0：格式、`git diff --check`、`go vet ./...`、`go test ./... -count=1`、`go test -race ./... -count=1`、`go build ./...`、`staticcheck ./...`、`go mod verify`、`go mod tidy -diff`、`nsgo check cmd/ecopaste` 和独立开发身份 `nsgo build` 全部通过。普通构建与检查使用 CGO_ENABLED=0，race 使用 CGO_ENABLED=1。`nsgo test cmd/ecopaste` 正常退出但为 **0 个场景**，不计作额外 UI 验收。
 
 新增主线程回归重复三轮通过，验证实际 NSRunLoop 中 worker 调度、GC 后回调、嵌套主线程执行以及调用返回前结果可见；全部原生 Toast、操作入口、真实 NSTimer 自动关闭、Loading 转终态、键盘导航、跨宿主转移、预览及事件资源测试也通过普通与 race 全量测试。独立审查确认 block 的原生复制、Release 和 monitor 退出路径保留。新打包资源规则通过开发包验证，无需放宽 allowlist。
 
 真实授权、物理键盘、VoiceOver、托盘/全局快捷键、跨应用粘贴和真实多屏/Spaces 未作人工验收，仍按功能清单跟踪，不以编译或合成原生测试替代。
+
+## 2026-12-07 · 全部项目依赖盘点与更新
+
+NSGo 升级单独提交；其余依赖完成官方变更评估后另行更新，不混入业务重构，也不更改数据库 schema、备份加密参数或文件格式。
+
+| 依赖 | 更新前 | 更新后 | 本项目相关变化 |
+| --- | --- | --- | --- |
+| `golang.org/x/crypto` | v0.59.0 | **v0.60.0** | 主要为 NaCl/SSH 修改；实际使用的 `argon2`、`chacha20poly1305` 生产源码在两 tag 间相同，备份协议不变。 |
+| `modernc.org/sqlite` | v1.63.0 | **v1.64.0** | Go 1.27 直接扫描数值、字符串和 `sql.Null*`，持久 prepare 使用 `SQLITE_PREPARE_PERSISTENT`，连接关闭清理遗留 statement。新增 VFS 加密为 opt-in，本项目不启用。 |
+| `modernc.org/libc`（间接） | v1.82.14 | **v1.83.0** | Darwin 与共享生产源码相对原版本没有行为差异，保留较新版本的 macOS 文件锁修复；与 SQLite 固定值的偏离见下文。 |
+| `github.com/ncruces/go-strftime`（间接） | v1.1.0 | **v1.2.0** | 修正 `%j` 对未补零年内日序的解析，公共 API 不变。 |
+
+官方依据：[crypto tag 比较](https://go.googlesource.com/crypto/+log/refs/tags/v0.59.0..refs/tags/v0.60.0)、[SQLite v1.64.0 CHANGELOG](https://gitlab.com/cznic/sqlite/-/blob/v1.64.0/CHANGELOG.md)、[SQLite 固定版本说明](https://gitlab.com/cznic/sqlite/-/blob/v1.64.0/doc.go)、[libc tag 比较](https://gitlab.com/cznic/libc/-/compare/v1.82.14...v1.83.0)、[strftime tag 比较](https://github.com/ncruces/go-strftime/compare/v1.1.0...v1.2.0)。均使用实际下载的对应 tag 源码复核变更。
+
+### libc 的明确兼容性例外
+
+SQLite v1.64.0 文档要求下游使用与其 `go.mod` **精确相同的 libc v1.80.1**，不是普通的最低版本建议。本项目此前已使用 v1.82.14。本次没有降回 v1.80.1：官方后续 [macOS `Xfsctl` 修复](https://gitlab.com/cznic/libc/-/commit/96df60ba0f43113902ce47d72ea71eb2d682c30e) 指出 SQLite 在 AFP/SMB 卷锁文件时会进入旧版本未实现的 panic 路径；应用支持自定义数据目录，不能丢弃这一修复。
+
+因此选择 v1.83.0 是有记录的兼容性例外，**不代表 SQLite 上游已为这一组合提供兼容保证**。v1.82.14 → v1.83.0 的 Darwin/shared 生产源码保持一致，主要版本差异为 Linux 生成文件、模块要求与 Windows 弃用说明。使用实际组合 `libc v1.83.0 + memory v1.13.1 + strftime v1.2.0` 在隔离临时模块运行上游 `TestFsctl` 通过：本机 APFS 同步、缺失路径和 AFP 锁请求能正常返回结果/错误，而不是 panic。项目数据库、FTS、nullable 扫描、并发 worker、存储切换、明文/加密备份往返测试也通过普通与 race 全量检查。真实 SMB/AFP 挂载仍未验证；后续 SQLite 更新须重新检查其生成代码与 libc 固定值，不能仅依赖版本号或当前测试。
+
+### 盘点完整性与未强制加入的模块
+
+`go list -m -u -json all` 与 `CGO_ENABLED=0 go list -deps -test -json ./...` 联合检查：模块图共 72 项（含主模块），当前 Darwin 程序及项目测试闭包共 420 个包、22 个外部模块；**go.mod 的 31 个 require（11 个直接、20 个间接）均无可更新版本**。其余直接依赖 `purego`、`renameio/v2`、`go-i18n/v2`、`nsgo-icons-kubai`、`blake3`、`x/image`、`x/text`、`lumberjack` 已为最新稳定版。
+
+全模块图仍包含六个上游选择的非最新版本，均不进入当前 Darwin 应用或本项目测试的实际包闭包；不为它们额外增加根 require：
+
+| 模块 | 未强制更新的原因 |
+| --- | --- |
+| `MoeForge/moego` alpha.3 → alpha.5 | NSGo 模块声明携带；当前主模块不需要，且仅为预发布。 |
+| `dop251/goja` → 2026-12-03 commit | Kubai 上游生成工具依赖；当前主模块不需要。 |
+| `google/pprof` → 2026-12-02 commit | 仅 `sqlite.test → pprof/profile`。 |
+| `zeebo/assert` v1.1.0 → v1.3.1 | 仅 `blake3.test → assert`。 |
+| `x/tools` v0.52.0 → v0.53.0 | 仅 `libc.test → go/packages`。 |
+| `modernc.org/gc/v3` v3.2.0 → v3.2.1 | 仅 `libc.test → ccgo/v4/lib → internal/secret_sauce → gc/v3`。 |
+
+Go 1.27.4 与 CI 的 `actions/checkout@v7.0.1`、`actions/setup-go@v7.1.0` 也已核对官方发布元数据，均无需变更。仓库没有 npm、Cargo、Python 清单或单独固定的 Sparkle 框架版本；不为“更新全部依赖”恢复旧技术栈。部分 `go.mod` 间接依赖由上游不同 build tag / 测试需求保留，交由 `go mod tidy` 管理，不代表 EcoPaste 新增跨平台支持。
+
+### 最终验证
+
+四项升级后的最终模块组合再次在本地通过完整矩阵：gofmt、diff check、vet、全量普通/race 测试、build、staticcheck、模块 verify/tidy、NSGo check/test 与独立开发包构建。NSGo CLI 仍为 v0.5.0，`nsgo test` 仍为 0 个独立场景。`govulncheck v1.10.0 ./...` 当前返回 **No vulnerabilities found**，结论仅限当前目标与可达代码，不等于清除了默认分支的历史 Dependabot 告警。未验证真实网络卷、系统权限、物理键盘、VoiceOver、跨应用粘贴和发布签名。
+
+远端 CI 不能记为全通过：v0.5.0 提交 [4d67cbc4 的运行](https://github.com/EcoPasteHub/EcoPaste/actions/runs/47766021728) 暴露了依赖宿主动态效果、键盘导航和滚动条偏好的测试前提，以及既有 `TestPreviewKeepsReopenedContentAfterAnimatedClose` 竞态。复核升级前的 [521fc86c](https://github.com/EcoPasteHub/EcoPaste/actions/runs/47755746948)、[076c7ba9](https://github.com/EcoPasteHub/EcoPaste/actions/runs/47761457193) 与 [e8fe4334](https://github.com/EcoPasteHub/EcoPaste/actions/runs/47764965318) 均已出现相同的预览失败，因此不能归为 NSGo v0.5.0 新回归。预览问题按仓库“无关 bug 不顺手修”规则登记，不修改生产逻辑、不跳过测试；定位与后续范围见风险登记。
 
 ## 0. 本次升级（v0.3.4 → v0.4.0）
 
