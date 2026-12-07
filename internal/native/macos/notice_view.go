@@ -3,7 +3,6 @@
 package macos
 
 import (
-	"fmt"
 	"math"
 
 	"github.com/EcoPasteHub/EcoPaste/internal/i18n"
@@ -23,7 +22,6 @@ type noticeCard struct {
 	content       objc.ID
 	title         objc.ID
 	message       objc.ID
-	count         objc.ID
 	closeButton   objc.ID
 	actionButton  objc.ID
 	spinner       objc.ID
@@ -35,11 +33,9 @@ type noticeCard struct {
 	frame         CGRect
 	fromFrame     CGRect
 	data          Notice
-	repeats       int
 	status        toast.Status
 	covered       bool
 	announced     string
-	actionNudged  bool
 	actionRunning bool
 }
 
@@ -75,10 +71,6 @@ func newNoticeCard(host *noticeHost, id uint64) *noticeCard {
 	card.message.Send(sel("setMaximumNumberOfLines:"), int64(3))
 	card.message.Send(sel("setTextColor:"), objc.ID(classNSColor).Send(sel("secondaryLabelColor")))
 	card.content.Send(sel("addSubview:"), card.message)
-	card.count = newNoticeLabel(10, false)
-	card.count.Send(sel("setAlignment:"), int64(2))
-	card.count.Send(sel("setTextColor:"), objc.ID(classNSColor).Send(sel("secondaryLabelColor")))
-	card.view.Send(sel("addSubview:"), card.count)
 	card.closeButton = newNoticeButton()
 	card.closeButton.Send(sel("setBordered:"), false)
 	card.closeButton.Send(sel("setImage:"), systemSymbol("xmark"))
@@ -120,7 +112,9 @@ func newNoticeLabel(size float64, emphasized bool) objc.ID {
 }
 
 func (c *noticeCard) apply(record *noticeRecord, status toast.Status) {
-	changed := c.data != record.content || c.repeats != record.repeats
+	previous := c.data
+	changed := !sameNoticePresentation(previous, record.content)
+	c.data = record.content
 	if status == toast.Ending && c.status != toast.Ending && c.frame.Size.Width > 0 {
 		c.clearControlFocus()
 		c.frame = c.currentFrame()
@@ -136,10 +130,8 @@ func (c *noticeCard) apply(record *noticeRecord, status toast.Status) {
 		}
 		return
 	}
-	wasInitialized := c.data.Title != ""
-	previousAction := c.data.Action
-	c.data, c.repeats = record.content, record.repeats
-	c.applyAction(previousAction)
+	wasInitialized := previous.Title != ""
+	c.applyAction()
 	dismissible := c.data.Kind != NoticeLoading
 	if !dismissible {
 		window := c.host.window()
@@ -155,9 +147,6 @@ func (c *noticeCard) apply(record *noticeRecord, status toast.Status) {
 	c.title.Send(sel("setStringValue:"), nsString(c.data.Title))
 	c.message.Send(sel("setStringValue:"), nsString(c.data.Message))
 	c.message.Send(sel("setHidden:"), c.data.Message == "")
-	c.count.Send(sel("setHidden:"), c.repeats < 2)
-	c.count.Send(sel("setStringValue:"), nsString(fmt.Sprintf("×%d", c.repeats)))
-	c.count.Send(sel("setAccessibilityLabel:"), nsString(i18n.Tf(i18n.NoticeRepeated, c.repeats)))
 	c.view.Send(sel("setAccessibilityLabel:"), nsString(noticeKindTitle(c.data.Kind)+": "+c.data.Title))
 	helpKey := i18n.NoticeHelp
 	if !dismissible {
@@ -177,7 +166,7 @@ func (c *noticeCard) apply(record *noticeRecord, status toast.Status) {
 }
 
 func (c *noticeCard) measure(width float64) float64 {
-	textWidth := noticeTextWidth(c.data, c.repeats, width)
+	textWidth := noticeTextWidth(c.data, width)
 	titleHeight := noticeLabelHeight(c.title, textWidth, 16, 34)
 	messageHeight := 0.0
 	if c.data.Message != "" {
@@ -194,13 +183,10 @@ func (c *noticeCard) measure(width float64) float64 {
 		setFrame(c.message, textX, top-titleHeight-messageHeight, textWidth, messageHeight-3)
 	}
 	setFrame(c.closeButton, width-noticeMargin-20, height-noticeMargin-20, 22, 22)
-	countX := width - noticeMargin - 50
 	if c.hasAction() {
 		setFrame(c.actionButton, width-noticeMargin-22-noticeActionGap-noticeActionSize,
 			(height-noticeActionSize)/2, noticeActionSize, noticeActionSize)
-		countX -= noticeActionSize + 2*noticeActionGap
 	}
-	setFrame(c.count, countX, height-noticeMargin-16, 26, 16)
 	iconY := height - noticeMargin - noticeIconSize + 1
 	setFrame(c.spinner, noticeMargin, iconY, noticeIconSize, noticeIconSize)
 	if c.icon != nil {
@@ -282,7 +268,6 @@ func (c *noticeCard) setCovered(covered bool) {
 func (c *noticeCard) paintContent() {
 	alpha := c.reveal.value
 	c.content.Send(sel("setAlphaValue:"), c.contentFade.value*alpha)
-	c.count.Send(sel("setAlphaValue:"), alpha)
 	c.closeButton.Send(sel("setAlphaValue:"), alpha)
 	if c.actionButton != 0 {
 		c.actionButton.Send(sel("setAlphaValue:"), alpha)

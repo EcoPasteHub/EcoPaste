@@ -3,6 +3,7 @@
 package macos
 
 import (
+	"math"
 	"strings"
 
 	"github.com/ebitengine/purego/objc"
@@ -13,6 +14,8 @@ const (
 	noticeActionSize         = 26.0
 	noticeActionGap          = 6.0
 	noticeActionAnimationKey = "noticeActionNudge"
+	noticeActionShift        = 3.0
+	noticeActionLegDuration  = 0.36
 )
 
 // NoticeAction is immutable. Reuse an instance to merge identical anonymous
@@ -39,13 +42,10 @@ func noticeHasAction(n Notice) bool {
 	return n.Kind != NoticeLoading && n.Action != nil && n.Action.label != "" && n.Action.perform != nil
 }
 
-func noticeTextWidth(n Notice, repeats int, width float64) float64 {
+func noticeTextWidth(n Notice, width float64) float64 {
 	textWidth := width - 2*noticeMargin - noticeIconSize - 10 - 22
 	if noticeHasAction(n) {
 		textWidth -= noticeActionSize + 2*noticeActionGap
-	}
-	if repeats > 1 {
-		textWidth -= 28
 	}
 	return max(1, textWidth)
 }
@@ -67,7 +67,7 @@ func (c *noticeCard) newActionButton() {
 	noticeCardsByAction[c.actionButton] = c
 }
 
-func (c *noticeCard) applyAction(previous *NoticeAction) {
+func (c *noticeCard) applyAction() {
 	available := c.hasAction()
 	if c.actionButton == 0 {
 		if !available {
@@ -75,11 +75,8 @@ func (c *noticeCard) applyAction(previous *NoticeAction) {
 		}
 		c.newActionButton()
 	}
-	if previous != c.data.Action || !available {
-		c.actionButton.Send(sel("layer")).Send(sel("removeAnimationForKey:"), nsString(noticeActionAnimationKey))
-		c.actionNudged = false
-	}
 	if !available {
+		c.actionButton.Send(sel("layer")).Send(sel("removeAnimationForKey:"), nsString(noticeActionAnimationKey))
 		window := c.host.window()
 		if window != 0 && window.Send(sel("firstResponder")) == c.actionButton {
 			window.Send(sel("makeFirstResponder:"), objc.ID(0))
@@ -122,18 +119,18 @@ func (c *noticeCard) syncActionMotion(showing bool) {
 		layer.Send(sel("removeAnimationForKey:"), nsString(noticeActionAnimationKey))
 		return
 	}
-	if c.actionNudged {
+	if layer.Send(sel("animationForKey:"), nsString(noticeActionAnimationKey)) != 0 {
 		return
 	}
-	c.actionNudged = true
-	// A finite Core Animation hint leaves the model frame and hit target fixed,
-	// and needs no extra Go timer or perpetual animation while feedback is idle.
+	// Core Animation owns the continuous motion without moving the model frame
+	// or hit target. Starting halfway through a leg keeps the initial arrow centered.
 	animation := objc.ID(class("CABasicAnimation")).Send(sel("animationWithKeyPath:"), nsString("transform.translation.x"))
-	animation.Send(sel("setFromValue:"), objc.ID(class("NSNumber")).Send(sel("numberWithDouble:"), 0.0))
-	animation.Send(sel("setToValue:"), objc.ID(class("NSNumber")).Send(sel("numberWithDouble:"), 2.0))
-	animation.Send(sel("setDuration:"), 0.55)
+	animation.Send(sel("setFromValue:"), objc.ID(class("NSNumber")).Send(sel("numberWithDouble:"), -noticeActionShift))
+	animation.Send(sel("setToValue:"), objc.ID(class("NSNumber")).Send(sel("numberWithDouble:"), noticeActionShift))
+	animation.Send(sel("setDuration:"), noticeActionLegDuration)
+	animation.Send(sel("setTimeOffset:"), noticeActionLegDuration/2)
 	animation.Send(sel("setAutoreverses:"), true)
-	animation.Send(sel("setRepeatCount:"), float32(2))
+	animation.Send(sel("setRepeatCount:"), float32(math.MaxFloat32))
 	animation.Send(sel("setTimingFunction:"), objc.ID(class("CAMediaTimingFunction")).Send(
 		sel("functionWithName:"), nsString("easeInEaseOut")))
 	layer.Send(sel("addAnimation:forKey:"), animation, nsString(noticeActionAnimationKey))

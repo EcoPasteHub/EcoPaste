@@ -56,7 +56,7 @@ func TestBackupOverwriteStagesBeforePostingRestart(t *testing.T) {
 	runtime := &clipboardRuntime{ctx: ctx, paths: &storage.Paths{State: state}}
 	runBackupOverwrite(app, runtime, archive, "")
 	runBackupOverwrite(app, runtime, archive, "")
-	if len(notices) != 1 || notices[0].Kind != macos.NoticeLoading {
+	if len(notices) != 1 || notices[0].Kind != macos.NoticeLoading || notices[0].ID != backupOverwriteNoticeID {
 		t.Fatalf("backup staging feedback = %+v, want one loading notice", notices)
 	}
 	select {

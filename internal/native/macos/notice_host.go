@@ -18,9 +18,9 @@ const (
 
 type noticeRecord struct {
 	content    Notice
-	repeats    int
 	handle     *NoticeHandle
 	invocation uint64
+	retired    bool
 }
 
 type noticeHost struct {
@@ -87,17 +87,7 @@ func (h *noticeHost) show(n Notice, now time.Time) *NoticeHandle {
 		if !sameID && !sameText {
 			continue
 		}
-		if record.handle != nil {
-			record.handle.active = false
-		}
-		handle.host, handle.id = h, entry.ID
-		repeats := 1
-		if sameText || (sameID && record.content == n) {
-			repeats = record.repeats + 1
-		}
-		h.manager.PushPriority(entry.ID, &noticeRecord{content: n, repeats: repeats, handle: handle, invocation: handle.invocation},
-			noticeDuration(n), h.priorityForUpdate(entry.ID, n), now)
-		h.sync(now)
+		h.replace(handle, entry.ID, record, n, now)
 		return handle
 	}
 	h.adopt(handle, n, now)
@@ -128,27 +118,26 @@ func (h *noticeHost) adopt(handle *NoticeHandle, n Notice, now time.Time) {
 			// A detached exit has no handle, but still owns its Show order.
 			if record.invocation > handle.invocation {
 				handle.active, handle.host = false, nil
+				forgetNoticeOperation(handle)
 				return
 			}
-			if record.handle != nil && record.handle != handle {
-				record.handle.active = false
-			}
-			handle.host, handle.id = h, entry.ID
-			h.manager.PushPriority(entry.ID, &noticeRecord{content: n, repeats: 1, handle: handle, invocation: handle.invocation},
-				noticeDuration(n), h.priorityForUpdate(entry.ID, n), now)
-			h.sync(now)
+			h.replace(handle, entry.ID, record, n, now)
 			return
 		}
 	}
 	if !h.trimQueue(now) {
 		handle.host = nil
+		if n.Kind != NoticeLoading {
+			handle.active = false
+			forgetNoticeOperation(handle)
+		}
 		h.sync(now)
 		return
 	}
 	noticeSequence++
 	h.used = noticeSequence
 	handle.host, handle.id = h, noticeSequence
-	h.manager.PushPriority(handle.id, &noticeRecord{content: n, repeats: 1, handle: handle, invocation: handle.invocation},
+	h.manager.PushPriority(handle.id, &noticeRecord{content: n, handle: handle, invocation: handle.invocation},
 		noticeDuration(n), noticePriority(n), now)
 	h.sync(now)
 }
@@ -170,6 +159,10 @@ func (h *noticeHost) trimQueue(now time.Time) bool {
 		}
 		if handle := entry.Value.handle; handle != nil {
 			handle.host = nil
+			if entry.Value.content.Kind != NoticeLoading {
+				handle.active = false
+				forgetNoticeOperation(handle)
+			}
 		}
 		entry.Value.handle = nil
 		h.manager.Dismiss(entry.ID, now)
@@ -183,12 +176,31 @@ func (h *noticeHost) update(handle *NoticeHandle, n Notice, now time.Time) {
 	previous, ok := h.manager.Get(handle.id)
 	if !ok || previous.handle != handle {
 		handle.active = false
+		forgetNoticeOperation(handle)
 		return
 	}
 	n.ID = previous.content.ID
 	n = normalizedNotice(n)
-	h.manager.PushPriority(handle.id, &noticeRecord{content: n, repeats: 1, handle: handle, invocation: handle.invocation},
-		noticeDuration(n), h.priorityForUpdate(handle.id, n), now)
+	h.replace(handle, handle.id, previous, n, now)
+}
+
+func (h *noticeHost) replace(handle *NoticeHandle, id uint64, record *noticeRecord, n Notice, now time.Time) {
+	unchanged := sameNoticePresentation(record.content, n)
+	if record.handle != nil && record.handle != handle {
+		record.handle.active = false
+		forgetNoticeOperation(record.handle)
+	}
+	handle.host, handle.id = h, id
+	record.content, record.handle, record.invocation = n, handle, handle.invocation
+	record.retired = false
+	h.manager.PushPriority(id, record, noticeDuration(n), h.priorityForUpdate(id, n), now)
+	if card := h.cards[id]; unchanged && card != nil && card.status != toast.Ending {
+		// Renew the manager's clock and callback ownership without touching the
+		// native content, layout, focus or an animation already in progress.
+		card.data = n
+		refreshNoticeTimer()
+		return
+	}
 	h.sync(now)
 }
 
@@ -196,6 +208,7 @@ func (h *noticeHost) detach(handle *NoticeHandle, now time.Time) {
 	if record, ok := h.manager.Get(handle.id); ok && record.handle == handle {
 		record.handle = nil
 		h.manager.Dismiss(handle.id, now)
+		h.consumeAdvance(now, h.paused())
 		h.sync(now)
 	}
 	handle.host = nil
@@ -206,6 +219,7 @@ func (h *noticeHost) dismiss(id uint64, now time.Time) {
 		record.handle.active = false
 	}
 	h.manager.Dismiss(id, now)
+	h.consumeAdvance(now, h.paused())
 	h.sync(now)
 }
 
@@ -268,6 +282,7 @@ func (h *noticeHost) consumeAdvance(now time.Time, paused bool) bool {
 	for _, entry := range result.Removed {
 		if handle := entry.Value.handle; handle != nil {
 			handle.active, handle.host = false, nil
+			forgetNoticeOperation(handle)
 		}
 	}
 	return result.Changed
@@ -342,6 +357,13 @@ func (h *noticeHost) visibilityChanged(now time.Time) {
 
 func (h *noticeHost) needsClock() bool {
 	if !h.visible() {
+		// A hidden owner still needs to release dismissed cards and operation
+		// ownership after their exit; visibility only pauses display lifetimes.
+		for _, entry := range h.manager.Entries() {
+			if entry.Status == toast.Ending {
+				return true
+			}
+		}
 		return false
 	}
 	paused := h.paused()
@@ -365,6 +387,9 @@ func (h *noticeHost) close(allowResults bool) {
 		if handle := entry.Value.handle; handle != nil {
 			handle.host = nil
 			handle.active = allowResults && entry.Value.content.Kind == NoticeLoading && handle.active
+			if !handle.active {
+				forgetNoticeOperation(handle)
+			}
 		}
 	}
 	for id, card := range h.cards {

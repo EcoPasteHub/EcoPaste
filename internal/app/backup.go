@@ -72,7 +72,7 @@ func importBackupWithUI(app *core.Scope, runtime *clipboardRuntime, store *setti
 
 func runBackupExport(app *core.Scope, runtime *clipboardRuntime, path string, mode backup.Mode, password string) {
 	parent := runtime.ctx
-	progress := showNotice(macos.Notice{Kind: macos.NoticeLoading, Title: i18n.T(i18n.NoticeBackupExporting)})
+	progress := showNotice(macos.Notice{ID: backupExportNoticeID, Kind: macos.NoticeLoading, Title: i18n.T(i18n.NoticeBackupExporting)})
 	go func() {
 		ctx, cancel := context.WithTimeout(parent, 5*time.Minute)
 		defer cancel()
@@ -150,7 +150,7 @@ func runBackupOverwrite(app *core.Scope, runtime *clipboardRuntime, path, passwo
 		return
 	}
 	parent := runtime.ctx
-	progress := showNotice(macos.Notice{Kind: macos.NoticeLoading, Title: i18n.T(i18n.NoticeBackupImporting)})
+	progress := showNotice(macos.Notice{ID: backupOverwriteNoticeID, Kind: macos.NoticeLoading, Title: i18n.T(i18n.NoticeBackupImporting)})
 	go func() {
 		_, err := runWithTimeoutValue(runtime, 10*time.Minute, func(ctx context.Context, rt *clipboardRuntime) (backup.ImportPlan, error) {
 			return backup.StageImport(ctx, path, password, rt.paths.State)
@@ -182,7 +182,7 @@ func runBackupOverwrite(app *core.Scope, runtime *clipboardRuntime, path, passwo
 
 func runBackupMerge(app *core.Scope, runtime *clipboardRuntime, path, password string, store *settings.Store, reloadHotkeys func() error) {
 	parent := runtime.ctx
-	progress := showNotice(macos.Notice{Kind: macos.NoticeLoading, Title: i18n.T(i18n.NoticeBackupMerging)})
+	progress := showNotice(macos.Notice{ID: backupMergeNoticeID, Kind: macos.NoticeLoading, Title: i18n.T(i18n.NoticeBackupMerging)})
 	go func() {
 		ctx, cancel := context.WithTimeout(parent, 10*time.Minute)
 		defer cancel()

@@ -325,7 +325,6 @@
     "operationFailed": "操作未完成",
     "stack": "消息提示",
     "stackHelp": "悬停展开消息，移出后收起；展开或键盘操作时暂停自动关闭。可激活此组切换展开状态。",
-    "repeated": "已重复 %d 次",
     "settingsFailed": "设置未能保存",
     "settingsReset": "设置已重置",
     "storageMeasuring": "正在计算存储用量…",

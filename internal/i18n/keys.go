@@ -13,7 +13,6 @@ const (
 	NoticeClose               = Key("notice.close")
 	NoticeHelp                = Key("notice.help")
 	NoticeLoadingHelp         = Key("notice.loadingHelp")
-	NoticeRepeated            = Key("notice.repeated")
 	NoticeStack               = Key("notice.stack")
 	NoticeStackHelp           = Key("notice.stackHelp")
 	NoticeOperationFailed     = Key("notice.operationFailed")

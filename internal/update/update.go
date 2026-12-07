@@ -4,18 +4,41 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"sync/atomic"
 
 	"github.com/EcoPasteHub/EcoPaste/internal/i18n"
 	"github.com/EcoPasteHub/EcoPaste/internal/native/macos"
 	"github.com/nsgo-dev/nsgo/core"
 )
 
+const checkUpdatesNoticeID = "check-updates"
+
+type noticeHandle interface {
+	Update(macos.Notice)
+	Dismiss()
+}
+
+var (
+	showNotice      = func(n macos.Notice) noticeHandle { return macos.ShowNotice(n) }
+	checkForUpdates = func(cx *core.Scope, done func(core.UpdateCheck)) {
+		cx.CheckForUpdates(false, done)
+	}
+	confirmUpdate = macos.Confirm
+	openUpdateURL = macos.OpenURL
+	// A native dialog can outlive the toast invocation that opened it.
+	updateCheckSequence atomic.Uint64
+)
+
 // CheckNow asks the platform updater for a newer release. Sparkle owns
 // its download, signature verification, install and restart on macOS.
 func CheckNow(cx *core.Scope) {
 	parent := cx.Context()
-	progress := macos.ShowNotice(macos.Notice{Kind: macos.NoticeLoading, Title: i18n.T(i18n.NoticeUpdateChecking)})
-	cx.CheckForUpdates(false, func(result core.UpdateCheck) {
+	invocation := updateCheckSequence.Add(1)
+	progress := showNotice(macos.Notice{ID: checkUpdatesNoticeID, Kind: macos.NoticeLoading, Title: i18n.T(i18n.NoticeUpdateChecking)})
+	checkForUpdates(cx, func(result core.UpdateCheck) {
+		if updateCheckSequence.Load() != invocation {
+			return
+		}
 		if result.Shown || parent.Err() != nil || errors.Is(result.Err, context.Canceled) {
 			progress.Dismiss()
 			return
@@ -26,11 +49,13 @@ func CheckNow(cx *core.Scope) {
 		title, message := Describe(result, macos.AppVersion())
 		if result.Err == nil && result.Version != "" && result.URL != "" {
 			progress.Dismiss()
-			if macos.Confirm(title, message, i18n.T(i18n.UpdateOpenDownload)) {
-				if err := macos.OpenURL(result.URL); err != nil {
-					macos.ShowNotice(macos.Notice{Kind: macos.NoticeError,
-						Title: i18n.T(i18n.UpdateCheckFailedTitle), Message: err.Error()})
-				}
+			confirmed := confirmUpdate(title, message, i18n.T(i18n.UpdateOpenDownload))
+			if !confirmed || parent.Err() != nil || updateCheckSequence.Load() != invocation {
+				return
+			}
+			if err := openUpdateURL(result.URL); err != nil && parent.Err() == nil && updateCheckSequence.Load() == invocation {
+				showNotice(macos.Notice{ID: checkUpdatesNoticeID, Kind: macos.NoticeError,
+					Title: i18n.T(i18n.UpdateCheckFailedTitle), Message: err.Error()})
 			}
 			return
 		}

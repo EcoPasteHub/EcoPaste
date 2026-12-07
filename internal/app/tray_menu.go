@@ -92,7 +92,7 @@ func (t trayMenu) readClipboard() {
 		return
 	}
 	parent := t.runtime.ctx
-	progress := showNotice(macos.Notice{Kind: macos.NoticeLoading, Title: i18n.T(i18n.NoticeClipboardReading)})
+	progress := showNotice(macos.Notice{ID: clipboardReadNoticeID, Kind: macos.NoticeLoading, Title: i18n.T(i18n.NoticeClipboardReading)})
 	go func() {
 		ctx, cancel := context.WithTimeout(parent, 30*time.Second)
 		defer cancel()
@@ -128,7 +128,7 @@ func (t trayMenu) clearHistory() {
 		return
 	}
 	parent := t.runtime.ctx
-	progress := showNotice(macos.Notice{Kind: macos.NoticeLoading, Title: i18n.T(i18n.NoticeHistoryClearing)})
+	progress := showNotice(macos.Notice{ID: historyClearNoticeID, Kind: macos.NoticeLoading, Title: i18n.T(i18n.NoticeHistoryClearing)})
 	go func() {
 		err := runWithTimeout(t.runtime, time.Minute, func(ctx context.Context, rt *clipboardRuntime) error {
 			return rt.clearHistory(ctx, choice == macos.ClearHistoryAll)
@@ -160,7 +160,7 @@ func (t trayMenu) showStorageUsage() {
 		return
 	}
 	parent := t.runtime.ctx
-	progress := showNotice(macos.Notice{Kind: macos.NoticeLoading, Title: i18n.T(i18n.NoticeStorageMeasuring)})
+	progress := showNotice(macos.Notice{ID: storageUsageNoticeID, Kind: macos.NoticeLoading, Title: i18n.T(i18n.NoticeStorageMeasuring)})
 	go func() {
 		usage, err := t.runtime.storageUsage()
 		t.app.Post(func() {
@@ -187,7 +187,7 @@ func (t trayMenu) cleanCache() {
 		return
 	}
 	parent := t.runtime.ctx
-	progress := showNotice(macos.Notice{Kind: macos.NoticeLoading, Title: i18n.T(i18n.NoticeCacheCleaning)})
+	progress := showNotice(macos.Notice{ID: cacheCleanNoticeID, Kind: macos.NoticeLoading, Title: i18n.T(i18n.NoticeCacheCleaning)})
 	go func() {
 		ctx, cancel := context.WithTimeout(parent, time.Minute)
 		defer cancel()

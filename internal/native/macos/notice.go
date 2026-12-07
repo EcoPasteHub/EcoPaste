@@ -22,8 +22,10 @@ const (
 	NoticeLoading
 )
 
-// Notice is lightweight feedback. A stable ID replaces a previous notice in the
-// same window. Duration overrides the default; a negative duration is sticky.
+// Notice is lightweight feedback. A stable ID identifies an operation separately
+// from its content. ShowNotice shares IDs across entry points; window commands
+// keep IDs local to their owner. Identical feedback only renews its lifetime.
+// Duration overrides the default; a negative value is sticky.
 // Loading stays until updated or programmatically dismissed; it has no user
 // close action while the operation is running.
 type Notice struct {
@@ -47,12 +49,48 @@ type NoticeHandle struct {
 	active     bool
 }
 
+var noticeOperationHandles = map[string]*NoticeHandle{}
+
 // ShowNotice shows feedback in the current EcoPaste window or a nonactivating
-// HUD when the app has no visible window. It never changes keyboard focus.
+// HUD when the app has no visible window. An explicit ID keeps its existing
+// visible owner across entry points. It never changes keyboard focus.
 func ShowNotice(n Notice) *NoticeHandle {
 	var handle *NoticeHandle
-	onMain(func() { handle = currentNoticeHost().show(n, time.Now()) })
+	onMain(func() {
+		now := time.Now()
+		handle = noticeOperationHost(n.ID, now).show(n, now)
+		if n.ID != "" && handle.active {
+			noticeOperationHandles[n.ID] = handle
+		}
+	})
 	return handle
+}
+
+func noticeOperationHost(id string, now time.Time) *noticeHost {
+	previous := noticeOperationHandles[id]
+	if previous == nil {
+		return currentNoticeHost()
+	}
+	if host := previous.host; host != nil && !host.closed {
+		if record, ok := host.manager.Get(previous.id); ok && record.handle == previous {
+			if host.window() == 0 || host.visible() {
+				return host
+			}
+			// A relocated public operation has only one presentation, even when
+			// its original window is shown again before the source exit finishes.
+			record.retired = true
+			host.detach(previous, now)
+		}
+	}
+	previous.active = false
+	forgetNoticeOperation(previous)
+	return currentNoticeHost()
+}
+
+func forgetNoticeOperation(handle *NoticeHandle) {
+	if handle != nil && noticeOperationHandles[handle.logicalID] == handle {
+		delete(noticeOperationHandles, handle.logicalID)
+	}
 }
 
 // Update replaces this operation's content in place. An explicitly dismissed
@@ -69,6 +107,11 @@ func (h *NoticeHandle) Update(n Notice) {
 		now := time.Now()
 		if h.host == nil || (h.host.window() != 0 && !h.host.visible()) {
 			if h.host != nil {
+				if noticeOperationHandles[h.logicalID] == h {
+					if record, ok := h.host.manager.Get(h.id); ok && record.handle == h {
+						record.retired = true
+					}
+				}
 				h.host.detach(h, now)
 			}
 			fallbackNoticeHost().adopt(h, n, now)
@@ -90,6 +133,8 @@ func (h *NoticeHandle) Dismiss() {
 		}
 		if h.host != nil {
 			h.host.dismiss(h.id, time.Now())
+		} else {
+			forgetNoticeOperation(h)
 		}
 		h.active = false
 	})
@@ -99,6 +144,7 @@ func (h *NoticeHandle) Dismiss() {
 func CloseNotices() {
 	onMain(func() {
 		noticeEpoch++
+		clear(noticeOperationHandles)
 		for host := range noticeHosts {
 			host.close(false)
 		}
@@ -127,6 +173,14 @@ func normalizedNotice(n Notice) Notice {
 		n.Title = noticeKindTitle(n.Kind)
 	}
 	return n
+}
+
+func sameNoticePresentation(a, b Notice) bool {
+	if a.Kind != b.Kind || a.Title != b.Title || a.Message != b.Message {
+		return false
+	}
+	actionA, actionB := noticeHasAction(a), noticeHasAction(b)
+	return actionA == actionB && (!actionA || a.Action.label == b.Action.label)
 }
 
 func noticeKindTitle(kind NoticeKind) string {

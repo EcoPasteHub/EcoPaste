@@ -93,7 +93,7 @@ func (w *settingsWiring) dataDir() string {
 }
 
 func (w *settingsWiring) changeDataDir(parent string) error {
-	progress := showNotice(macos.Notice{Kind: macos.NoticeLoading, Title: i18n.T(i18n.NoticeDataDirMoving)})
+	progress := showNotice(macos.Notice{ID: dataDirMoveNoticeID, Kind: macos.NoticeLoading, Title: i18n.T(i18n.NoticeDataDirMoving)})
 	defer progress.Dismiss()
 	return runWithTimeout(w.runtime(), 10*time.Minute, func(ctx context.Context, rt *clipboardRuntime) error {
 		_, err := rt.changeDataDir(ctx, parent)
@@ -111,7 +111,7 @@ func (w *settingsWiring) canRestoreDataDir() bool {
 }
 
 func (w *settingsWiring) restoreDataDir() error {
-	progress := showNotice(macos.Notice{Kind: macos.NoticeLoading, Title: i18n.T(i18n.NoticeDataDirRestoring)})
+	progress := showNotice(macos.Notice{ID: dataDirRestoreNoticeID, Kind: macos.NoticeLoading, Title: i18n.T(i18n.NoticeDataDirRestoring)})
 	defer progress.Dismiss()
 	return runWithTimeout(w.runtime(), 10*time.Minute, func(ctx context.Context, rt *clipboardRuntime) error {
 		_, err := rt.restoreDefaultDataDir(ctx)

@@ -48,12 +48,13 @@ func TestNoticeRepeatedFeedbackMergesAndKeepsLatestHandle(t *testing.T) {
 		now := time.Now()
 		first := host.show(Notice{Kind: NoticeError, Title: "Unable to save", Message: "Try again"}, now)
 		card := host.cards[first.id]
+		record := noticeEntry(t, host, first.id).Value
 		second := host.show(Notice{Kind: NoticeError, Title: "Unable to save", Message: "Try again"}, now.Add(time.Second))
 		if host.manager.Len() != 1 || first.id != second.id || host.cards[second.id] != card {
 			t.Error("repeated feedback added another card instead of updating in place")
 		}
-		if first.active || !second.active || noticeEntry(t, host, second.id).Value.repeats != 2 {
-			t.Error("repeat did not supersede its handle or increment the count")
+		if first.active || !second.active || noticeEntry(t, host, second.id).Value != record {
+			t.Error("repeat did not preserve its record and supersede its handle")
 		}
 		first.Update(Notice{Kind: NoticeSuccess, Title: "Stale completion"})
 		first.Dismiss()

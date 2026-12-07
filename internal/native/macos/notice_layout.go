@@ -33,6 +33,9 @@ func (h *noticeHost) fitVisible() {
 	available := area.Height - h.inset - h.topInset
 	height := 0.0
 	for _, entry := range h.manager.Visible() {
+		if entry.Value.retired {
+			continue
+		}
 		height += measuredNoticeHeight(entry.Value, width) + noticeGap
 	}
 	if height-noticeGap > available {
@@ -47,7 +50,7 @@ func measuredNoticeHeight(record *noticeRecord, width float64) float64 {
 	message.Send(sel("setMaximumNumberOfLines:"), int64(3))
 	title.Send(sel("setStringValue:"), nsString(record.content.Title))
 	message.Send(sel("setStringValue:"), nsString(record.content.Message))
-	textWidth := noticeTextWidth(record.content, record.repeats, width)
+	textWidth := noticeTextWidth(record.content, width)
 	height := noticeLabelHeight(title, textWidth, 16, 34)
 	if record.content.Message != "" {
 		height += noticeLabelHeight(message, textWidth, 15, 45) + 3
@@ -62,12 +65,12 @@ func (h *noticeHost) renderedEntries() []toast.Entry[uint64, *noticeRecord] {
 	entries := h.manager.Visible()
 	ordered := make([]toast.Entry[uint64, *noticeRecord], 0, len(entries))
 	for _, entry := range entries {
-		if entry.Status == toast.Ending {
+		if entry.Status == toast.Ending && !entry.Value.retired {
 			ordered = append(ordered, entry)
 		}
 	}
 	for _, entry := range entries {
-		if entry.Status != toast.Ending {
+		if entry.Status != toast.Ending && !entry.Value.retired {
 			ordered = append(ordered, entry)
 		}
 	}

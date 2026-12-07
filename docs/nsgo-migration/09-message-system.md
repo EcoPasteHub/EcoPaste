@@ -25,7 +25,7 @@ Raycast、Hapigo 和 Linear 在本次仅作为官方 API/产品设计参考，�
 - 历史面板底部居中，位于条数 footer 上方；设置窗口底部居中，避免遮挡顶部导航与搜索。每个窗口拥有独立消息队列，默认三张折叠堆叠，最新卡片在前，悬停展开、离开收起；短窗口可降为一张，其余排队，不显示排队计数文案。
 - 托盘操作或触发窗口已经隐藏时，用当前屏幕安全区域内的非激活 HUD，不唤起剪贴板、不改变 key window。消息句柄保持原操作归属，结果不能由其他窗口的后续操作覆盖。
 - success/info 默认约 4 秒，warning/error 更长，loading 常驻直到业务更新或代码清理；堆叠悬停、Toast 关闭/操作按钮的活动键盘焦点、不可见窗口暂停倒计时，排队阶段不计时。活动按钮焦点保持展开，可见窗口失去 key 焦点后仍计时。终态提供手动关闭；loading 不显示关闭按钮，也不接受用户关闭操作。
-- 相同 ID 更新现有消息、重新计时；无 ID 的相同状态/文案合并并显示重复次数。异步操作保留自己的句柄，加载原地转结果；手动关闭后，迟到结果不使消息复活。
+- 稳定 ID 表示操作身份，展示内容独立比较；相同提示再次触发只重置寿命，不刷新内容或显示重复次数。无 ID 的相同非 Loading 提示仍合并；异步操作保留自己的调用句柄，Loading 与终态循环复用同一卡片，旧调用及已关闭调用的迟到结果不使消息复活。
 - 出现/退出使用短距离位移和透明度变化；原地状态更新轻量淡入。统一复用 `transition.go` 帧驱动，不新增独立动画计时器；生命周期检查只在需要时运行。减少动态效果时立即完成过渡。
 - 文案自动换行并限制卡片高度，完整说明可通过原生 tooltip 与辅助功能读取；禁止使用剪贴板原文作为提示标题或去重键。
 
@@ -43,7 +43,7 @@ Raycast、Hapigo 和 Linear 在本次仅作为官方 API/产品设计参考，�
 
 - `internal/native/macos/notice*.go` 按公共 API、队列、布局、原生事件和卡片视图拆分。当前固定依赖为 NSGo v0.5.0，沿用 `base/toast.Manager`；本轮折叠改动没有新增依赖或修改版本。
 - 队列上限 16 条，默认最多三张卡片折叠，展开后分离；短窗口自动降为一张。队列仍按优先级、同优先级先进先出调度，多余消息不显示计数标签。退出中的卡片也占用物理展示槽，避免连续关闭时遮挡搜索区域。超限时淘汰等待项，不挤走用户正在阅读的卡片。
-- 同 ID 替换并使旧句柄失效；无 ID 的相同消息合并次数。加载句柄支持原地更新；已显示消息更新时保留至少原有优先级，避免加载完成后被等待任务挤回队列。手动关闭、窗口销毁和应用关闭分别处理，退出前创建的句柄不能在新生命周期中复活。窗口隐藏或关闭后仍有效的异步结果转入 HUD。
+- 同 ID 复用现有记录与卡片，并使旧调用句柄失效；无 ID 的相同非 Loading 消息合并且仅续时。展示不变时不重新同步原生内容、布局、图标、内容淡入或辅助公告；Action 的当前回调仍随调用归属更新。已显示消息更新时保留至少原有优先级，避免加载完成后被等待任务挤回队列。手动关闭、窗口销毁和应用关闭分别处理，退出前创建的句柄不能在新生命周期中复活。窗口隐藏或关闭后仍有效的异步结果转入 HUD。
 - 只有需要推进生命周期时才启用共享 20Hz `NSTimer`；堆叠悬停、窗口隐藏或 Toast 关闭/操作按钮持有活动键盘焦点时暂停寿命，交互结束后恢复。可见固定面板与 HUD 均不依赖窗口是否为 key 或应用是否 active。卡片动画与按钮复用现有 Transition，销毁时停止 spinner、tracking 与过渡并释放原生引用。
 - HUD 使用非激活、不能成为 key/main 的原生 `NSPanel`，首次显示时选定鼠标所在屏幕，连续操作期间不随鼠标跨屏跳动；顶部锚点在展开和收起时保持前景卡片的屏幕位置。减少透明度实时切换为不透明系统背景，减少动态效果立即完成过渡；辅助功能提供完整文案与公告。
 - 设置页检查更新先通过 `Scope.Post` 回到图线程，再读取 Scope 上下文并请求更新，避免 worker 直接访问动态图状态。
@@ -120,8 +120,8 @@ macos.ShowNotice(macos.Notice{
 - 无 ID 的重复消息还需动作身份相同才合并，避免同文案的不同目的地互相覆盖；重复创建动作时使用稳定 Notice ID 更新。旧句柄仍无法覆盖新操作，更新后的按钮只执行当前回调。隐藏、退出和销毁后的迟到点击被忽略，禁止同步嵌套触发同一卡片。
 - 回调在 AppKit 主线程执行，须快速返回；耗时工作与取消由调用方管理。点击本身不关闭、不改变状态、不重新计时；调用方确实需要反馈结果时显式使用 `Update`/`Dismiss`。回调允许同步替换或关闭 Toast、关闭窗口及 `CloseNotices()`，组件不在回调后访问原生对象。
 - 自动关闭仍使用原时长和唯一生命周期计时器，包括带动作的成功/信息 4 秒、错误/警告 8 秒。活动窗口中箭头或关闭按钮的键盘焦点暂停寿命，离开后恢复；非 key 窗口残留的第一响应者不暂停。移除动作或切换 Loading 会清理其焦点与 Hover 过渡。
-- 动作使用现有 `newIconButton`，Hover 复用共享 Transition；为动作与重复次数统一预留文案宽度。预估高度的临时标签同步实际卡片的最大行数，防止长文案和窄窗口下测量漂移。
-- 箭头展示时使用有限的原生 `CABasicAnimation`，2pt、每程 0.55 秒、两次往返后静止。模型 frame 和点击区域保持不变，不增加 Go 帧计时器，也不持续循环。减少动态效果时不播放；隐藏、退出、替换动作或销毁时移除动画及事件映射，释放回调与 Hover 引用。相关原生能力见 [CABasicAnimation](https://developer.apple.com/documentation/quartzcore/cabasicanimation) 和 [CAMediaTiming](https://developer.apple.com/documentation/quartzcore/camediatiming)。
+- 动作使用现有 `newIconButton`，Hover 复用共享 Transition；为操作入口预留文案宽度。预估高度的临时标签同步实际卡片的最大行数，防止长文案和窄窗口下测量漂移。
+- 箭头展示时使用持续的原生 `CABasicAnimation`，左右各 3pt、每程 0.36 秒、`easeInEaseOut` 往返，首程从中点开始。模型 frame 和点击区域保持不变，不增加 Go 帧计时器。减少动态效果时不播放；隐藏、折叠遮挡、Loading、退出或销毁时移除动画，重新可见后恢复；重复触发和动作回调更新不重置动画相位。相关原生能力见 [CABasicAnimation](https://developer.apple.com/documentation/quartzcore/cabasicanimation) 和 [CAMediaTiming](https://developer.apple.com/documentation/quartzcore/camediatiming)。
 - 权限失败在历史面板只发一条稳定 ID 的 Error Toast，点击直接复用现有 `OpenAccessibilitySettings()`；删除无调用者的 `showAccessibilityAlert` 命令和阻塞对话框。设置页已有的权限按钮保持原流程。
 
 验证：新增 16 个原生 Action 测试（含子用例），覆盖无效动作、身份去重、同 ID 替换、迟到/隐藏/Loading/退出点击、同步更新与销毁、嵌套调用、自动过期、Loading 转成功/失败、焦点清理、窄窗口长文案、有限动画、减少动态效果，以及设置窗口与非激活 HUD 的操作归属。实际 `NSButton.performClick:` 与原生事件循环验证点击不改变状态或续时、自动移除和资源释放；设置/HUD 入口额外重复三轮通过。键盘回归用实际第一响应者与 `selectNextKeyView:`，仅在测试进程模拟 key 状态，不抢用户前台焦点，不视为物理键盘验收。独立复核还观察到箭头 presentation 位移按期回到零；夹具读取 presentation layer 以同步空闲 Core Animation 事务，不把调度差异误判为持续动画。
@@ -181,3 +181,21 @@ CI 暴露既有测试假定用户始终启用动画和按钮 Tab 导航。本次
 - 使用固定 v0.5.0 CLI 运行 `check cmd/ecopaste`、`test` 和 `build -id com.ayangweb.eco-paste.dev -output build/dev cmd/ecopaste`。NSGo test 为 569 passed、0 failed、2 skipped；开发构建成功。
 
 用户于同日实际试用后确认本次 Toast 功能正常。临时独立窗口测试文件已删除，不进入交付代码。真实多屏/Spaces、VoiceOver 实际播报与物理键盘遍历、完整跨应用粘贴及备份/托盘/快捷键流程仍沿用上文人工验收边界，不因本次 Toast 验收而记为通过。
+
+### 稳定实例复用与持续操作引导（2026-12-07）
+
+复核原实现发现：重复 Show 虽沿用 Manager 的数值 ID 和卡片，却创建新的 `noticeRecord` 并累加重复次数，触发整张卡片的原生属性更新、图标重建和内容淡入；检查更新等 Loading 调用未传稳定 ID，因此上一轮终态仍可见时，再次操作会创建另一张卡片。箭头原来只往返两次，隐藏时移除动画后还残留“已经播放”的标记，无法可靠恢复。
+
+- 操作身份与展示比较分开：稳定 ID 决定复用对象，状态、标题、说明及可见 Action 名称决定是否需要更新展示。重复 Show/Update 和仅调整 Duration 都原地更新原记录的生命周期；不重设文案、图标、布局、焦点、内容淡入或辅助公告，删除重复次数控件和无调用文案。相同名称的新 Action 只接管当前回调，不重建操作入口或重播动画；无 ID 的不同动作仍按回调实例区分，匿名 Loading 保持独立。
+- 每次 Show 仍产生新的调用句柄，使旧调用失效；复用的 Toast 记录、原生卡片、spinner 和已创建的操作按钮不随调用重建。状态切换复用固定 v0.5.0 Manager 的 `PushPriority`：进入 Loading 撤销过期条件，进入任一终态重置完整显示时长。重复 Loading 不启动自动关闭时钟；若仍在入场或清理退出记录，共享生命周期时钟只负责完成这些阶段。
+- 公共 `ShowNotice` 的显式 ID 增加应用级当前调用归属；原宿主仍可见时，从其它窗口或托盘重试也沿用原宿主和卡片。原宿主已隐藏时，先退出并停止展示旧卡片，再在当前宿主继续；即使立即重新打开旧窗口也不出现重复展示。公开句柄隐藏后完成并转入 HUD 时采用同样规则。窗口绑定的 `notice` command 继续保留各自独立的 ID 空间。
+- 归属登记按句柄身份清理，旧记录退出不会误删新调用。最终移除、等待取消、终态队列驱逐和应用关闭清理登记；被驱逐或随窗口销毁而脱离宿主的运行中 Loading 保留结果能力，重试则使旧调用失效。重定位源只保留短暂的退出清理信息，不保留原生卡片；即使源窗口隐藏、目标 Loading 已稳定，也推进并清理源记录。等待项的直接移除立即消费 Manager 的 Removed 结果，避免没有活动时钟时残留句柄。
+- 检查更新、剪贴板读取、历史清空、空间统计、缓存清理、备份导出/覆盖/合并及数据目录移动/恢复均提供稳定操作 ID。数据目录与覆盖导入完成后的原生确认和重启流程沿用原行为；不会为显示短暂成功消息延误重启。
+- 推送前复核补齐两处边界：隐藏或最小化窗口中的提示被程序取消后，仍短暂推进 Ending 并释放卡片、回调与归属登记，隐藏只暂停展示倒计时；更新检查用请求序号隔离旧结果，回调入口、原生确认返回后及打开下载失败反馈前均核对有效性，旧流程不能弹出过时确认或覆盖新 Loading。
+- 箭头改为左右各 3pt、每程 0.36 秒的原生平滑往返，以 `animationForKey:` 作为真实动画状态，去掉单独的已播放标记。持续重复、从居中位置开始，Show/Update/普通布局同步不重置相位；Loading、隐藏、折叠遮挡、减少动态效果、关闭或销毁时移除，重新可见后恢复。沿用系统 `easeInEaseOut`、原生按钮 Hover 和现有 Transition，没有新增 Go 动画计时器。API 依据为 Apple 的 [repeatCount](https://developer.apple.com/documentation/quartzcore/camediatiming/repeatcount)、[autoreverses](https://developer.apple.com/documentation/quartzcore/camediatiming/autoreverses) 和 [timeOffset](https://developer.apple.com/documentation/quartzcore/camediatiming/timeoffset)。
+
+新增 `notice_reuse_test.go`、`notice_operation_test.go`、`notice_action_motion_test.go`，以及更新检查的真实 NSGo headless 请求/结果回归。验证重复触发不改变 record、卡片、图标、布局和淡入状态；Success/Error → Loading → Error → Loading → Success；64 次快速状态切换、同文案不同 ID、排队、退出中重试、跨窗口与 HUD 转移、旧回调隔离、等待取消、64 条终态洪泛和关闭清理。补充真实事件循环下隐藏/最小化 × 公共/窗口/匿名 ID 的取消清理，以及更新结果乱序、确认或打开地址期间重试与取消的回归；最小化分支仅在测试进程模拟窗口属性。持续动画通过实际 CALayer presentation 在 2.5 秒内观测左右均超过 2.5pt，并检查重复触发沿用同一动画实例、隐藏后恢复及销毁停止。
+
+最终验证：全部 Go 文件 `gofmt -l` 与 `git diff --check` 通过；补齐隐藏取消和更新检查乱序边界后，`CGO_ENABLED=0 go vet ./...`、`CGO_ENABLED=0 go test ./... -count=1 -timeout=180s` 和 `CGO_ENABLED=1 go test -race ./... -count=1 -timeout=180s` 全部复测通过。固定 v0.5.0 CLI 的 `test` 再次执行全部 Go 测试，结果为 **592 passed、0 failed、2 skipped**。固定版本 `check cmd/ecopaste` 与独立开发身份 `build -id com.ayangweb.eco-paste.dev -output build/dev cmd/ecopaste` 通过；最终 check 在构建完成后单独运行，避免扫描正在重建的产物目录。
+
+已检查深浅色、折叠/展开的合成 AppKit 位图；原生测试实际操作按钮、窗口显隐及事件循环，不读取用户剪贴板、配置或生产数据。新箭头的实际使用节奏、系统辅助功能设置跳转及授权后的粘贴、物理键盘和 VoiceOver 未重新人工验收；本轮不扩大既有人工通过范围。

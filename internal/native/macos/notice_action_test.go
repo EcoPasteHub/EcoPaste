@@ -35,8 +35,7 @@ func TestNoticeActionIdentityControlsAnonymousMerging(t *testing.T) {
 		notice := Notice{Kind: NoticeWarning, Title: "Follow-up needed", Action: firstAction}
 		first := host.show(notice, now)
 		second := host.show(notice, now)
-		if first.active || !second.active || first.id != second.id || host.manager.Len() != 1 ||
-			noticeEntry(t, host, second.id).Value.repeats != 2 {
+		if first.active || !second.active || first.id != second.id || host.manager.Len() != 1 {
 			t.Error("identical anonymous feedback did not merge by action identity")
 		}
 		notice.Action = NewNoticeAction("Second destination", func() {})
