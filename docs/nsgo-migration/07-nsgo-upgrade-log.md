@@ -1,7 +1,36 @@
 # 07 · NSGo 与依赖升级记录
 
 > 本文件记录依赖升级的依据与结论，按 `AGENTS.md` §4.1 对 NSGo 新 API/新特性做官方能力评估。
-> 当前记录：**NSGo v0.3.4 → v0.4.0**（2026-11-29）。此前的升级记录保留在下方，便于追溯版本与验证依据。
+> 当前版本：**NSGo v0.5.0**（2026-12-07 完成升级）。此前的升级记录保留在下方，便于追溯版本与验证依据。
+
+## 2026-12-07 · NSGo v0.5.0 与 Toast 官方能力评估
+
+### 版本与来源
+
+GitHub Releases 与 Go module 元数据均确认最新正式版为 **v0.5.0**，发布于 **2026-12-04**，非预发布版本。模块要求 Go 1.27.4；本项目已经满足。升级仅使用固定 tag，README、CI 与本地 CLI 同步到同一版本。
+
+评估依据为官方 [v0.5.0 release](https://github.com/nsgo-dev/nsgo/releases/tag/v0.5.0)、[CHANGELOG](https://github.com/nsgo-dev/nsgo/blob/v0.5.0/CHANGELOG.md)、[原生代码文档](https://github.com/nsgo-dev/nsgo/blob/v0.5.0/docs/public/en/native-code.md)、[`apple` API](https://github.com/nsgo-dev/nsgo/blob/v0.5.0/apple/apple_darwin.go)、[`base/toast` 管理器](https://github.com/nsgo-dev/nsgo/blob/v0.5.0/base/toast/manager.go) 与 [`ui.Toasts`](https://github.com/nsgo-dev/nsgo/blob/v0.5.0/ui/toast.go) 的已发布源码，不以 main 分支或 nightly 行为作为依据。
+
+### Toast 相关结论与采用范围
+
+| 官方能力 | 对本项目的评估与决定 |
+| --- | --- |
+| `base/toast.Manager`、`PushPriority`、`Advance`、`Motion` | v0.4.0 → v0.5.0 仅修改一处内部结构体字面量写法，生命周期、优先级、暂停与计时语义未变；继续复用现有 Manager，不另建计时系统。 |
+| `ui.Toasts` 长 Action 标签自动换行 | 新版在标签超过内容宽度 40% 时换到下一行。本项目使用 AppKit 箭头 `NSButton`，不需要文字按钮换行。官方 UI 的 Action 点击会自动 Dismiss，也不符合当前点击不重置计时、不隐式关闭的契约，因此保留原生视图与 Action API。 |
+| 新公开 `apple.NewBlock` | 官方明确说明 purego `objc.NewBlock` 的 block 可能指向已移动的 Go 栈；已用官方实现替换原生层所有既有构造，覆盖事件 monitor、拖动、输入控件、富文本枚举及测试。保持回调签名、原生 API 与每处 Release 时机。 |
+| 新公开 `apple.OnMain` | 官方实现异步投递到主 dispatch queue，不等待。已替换自维护的 NSOperationQueue 调度；保留 `onMain` 主线程直接执行、后台调用同步等待，以及测试的主线程执行接缝，未将同步调用改为异步。 |
+| `apple.WithAutoreleasePool` | 可用于后台 Objective-C 工作，但当前 Toast 的视图与时钟均由 AppKit 主线程拥有，测试已有明确的 pool 生命周期；不为本次升级重写无关采集路径。 |
+| 普通窗口与面板 key view loop | 新版仍仅为普通窗口开启 `autorecalculatesKeyViewLoop`，面板没有；现有 Toast 动态操作入口的定向重算仍必需。 |
+| 默认标题栏融合、HideOnBlur 外部点击修复 | 源码复核确认：融合仅针对普通窗口顶边为全宽不透明背景的情况；设置页根布局无该背景，Panel 直接排除，因此不强制修改 TitleBar。外部点击修复由框架处理，不改变现有非激活 HUD 的窗口策略。 |
+| 资源打包限制、TSX 引擎与公式/图表拆包 | 打包现在跳过隐藏资源、拒绝 symlink 和疑似凭据；需要开发包检查。当前应用不使用 TSX、公式或图表模块，不加入相应模块与运行时。 |
+
+### 验证结果
+
+Go 1.27.4 / darwin-arm64，模块与本地 CLI 均为 v0.5.0：格式、`git diff --check`、`go vet ./...`、`go test ./... -count=1`、`go test -race ./... -count=1`、`go build ./...`、`staticcheck ./...`、`go mod verify`、`go mod tidy -diff`、`nsgo check cmd/ecopaste` 和独立开发身份 `nsgo build` 全部通过。普通构建与检查使用 CGO_ENABLED=0，race 使用 CGO_ENABLED=1。`nsgo test cmd/ecopaste` 正常退出但为 **0 个场景**，不计作额外 UI 验收。
+
+新增主线程回归重复三轮通过，验证实际 NSRunLoop 中 worker 调度、GC 后回调、嵌套主线程执行以及调用返回前结果可见；全部原生 Toast、操作入口、真实 NSTimer 自动关闭、Loading 转终态、键盘导航、跨宿主转移、预览及事件资源测试也通过普通与 race 全量测试。独立审查确认 block 的原生复制、Release 和 monitor 退出路径保留。新打包资源规则通过开发包验证，无需放宽 allowlist。
+
+真实授权、物理键盘、VoiceOver、托盘/全局快捷键、跨应用粘贴和真实多屏/Spaces 未作人工验收，仍按功能清单跟踪，不以编译或合成原生测试替代。
 
 ## 0. 本次升级（v0.3.4 → v0.4.0）
 

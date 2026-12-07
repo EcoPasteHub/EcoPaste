@@ -6,7 +6,7 @@ require (
 	github.com/ebitengine/purego v0.11.3
 	github.com/google/renameio/v2 v2.0.2
 	github.com/nicksnyder/go-i18n/v2 v2.7.0
-	github.com/nsgo-dev/nsgo v0.4.0
+	github.com/nsgo-dev/nsgo v0.5.0
 	github.com/nsgo-dev/nsgo-icons-kubai v0.1.0
 	github.com/zeebo/blake3 v0.2.4
 	golang.org/x/crypto v0.59.0

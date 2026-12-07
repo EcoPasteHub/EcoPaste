@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/ebitengine/purego/objc"
+	"github.com/nsgo-dev/nsgo/apple"
 )
 
 const previewHTMLStyle = `<style>
@@ -87,7 +88,7 @@ func indexHTMLHeadClose(text string) int {
 // unstyled HTML readable in both light and dark appearances.
 func applyPreviewDefaultColor(text objc.ID, full NSRange) {
 	dark := previewUsesDarkAppearance()
-	block := objc.NewBlock(func(_ objc.Block, value objc.ID, r NSRange, _ *bool) {
+	block := apple.NewBlock(func(_ objc.Block, value objc.ID, r NSRange, _ *bool) {
 		if r.Length == 0 {
 			return
 		}
@@ -140,7 +141,7 @@ func previewInkNeedsLabel(red, green, blue float64, dark bool) bool {
 }
 
 func flattenPreviewLists(text objc.ID, full NSRange) {
-	block := objc.NewBlock(func(_ objc.Block, value objc.ID, r NSRange, _ *bool) {
+	block := apple.NewBlock(func(_ objc.Block, value objc.ID, r NSRange, _ *bool) {
 		if value == 0 || r.Length == 0 {
 			return
 		}
@@ -157,7 +158,7 @@ func flattenPreviewLists(text objc.ID, full NSRange) {
 }
 
 func flattenPreviewLinks(text objc.ID, full NSRange) {
-	block := objc.NewBlock(func(_ objc.Block, value objc.ID, r NSRange, _ *bool) {
+	block := apple.NewBlock(func(_ objc.Block, value objc.ID, r NSRange, _ *bool) {
 		if value == 0 || r.Length == 0 {
 			return
 		}

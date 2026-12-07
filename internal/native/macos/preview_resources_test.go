@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/ebitengine/purego/objc"
+	"github.com/nsgo-dev/nsgo/apple"
 )
 
 func TestPreviewReleasesContentWithoutVisibleAnchor(t *testing.T) {
@@ -142,7 +143,7 @@ func TestPreviewDefersReleaseUntilCloseCallback(t *testing.T) {
 		panel.setPreview(content)
 		completed := false
 		center := objc.ID(class("NSNotificationCenter")).Send(sel("defaultCenter"))
-		block := objc.NewBlock(func(_ objc.Block, _ objc.ID) { completed = true })
+		block := apple.NewBlock(func(_ objc.Block, _ objc.ID) { completed = true })
 		observer := center.Send(sel("addObserverForName:object:queue:usingBlock:"),
 			nsString("NSPopoverDidCloseNotification"), panel.previewPopover, objc.ID(0), objc.ID(block))
 		block.Release()
@@ -195,7 +196,7 @@ func TestPreviewReleasesContentWhenAnimatedCloseCompletes(t *testing.T) {
 		panel.setPreview(content)
 		completed := false
 		center := objc.ID(class("NSNotificationCenter")).Send(sel("defaultCenter"))
-		block := objc.NewBlock(func(_ objc.Block, _ objc.ID) { completed = true })
+		block := apple.NewBlock(func(_ objc.Block, _ objc.ID) { completed = true })
 		observer := center.Send(sel("addObserverForName:object:queue:usingBlock:"),
 			nsString("NSPopoverDidCloseNotification"), panel.previewPopover, objc.ID(0), objc.ID(block))
 		block.Release()

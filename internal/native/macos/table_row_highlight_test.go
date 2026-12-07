@@ -10,6 +10,7 @@ import (
 	"unicode/utf16"
 
 	"github.com/ebitengine/purego/objc"
+	"github.com/nsgo-dev/nsgo/apple"
 )
 
 func TestHighlightTokensDedupesAndSplits(t *testing.T) {
@@ -174,7 +175,7 @@ func TestHighlightedRowStringAppliesBackgroundToMatches(t *testing.T) {
 	}
 
 	var highlighted []NSRange
-	block := objc.NewBlock(func(_ objc.Block, value objc.ID, r NSRange, _ *bool) {
+	block := apple.NewBlock(func(_ objc.Block, value objc.ID, r NSRange, _ *bool) {
 		if value != 0 {
 			highlighted = append(highlighted, r)
 		}

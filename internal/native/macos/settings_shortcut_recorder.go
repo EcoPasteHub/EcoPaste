@@ -7,6 +7,7 @@ import (
 
 	"github.com/EcoPasteHub/EcoPaste/internal/i18n"
 	"github.com/ebitengine/purego/objc"
+	"github.com/nsgo-dev/nsgo/apple"
 )
 
 const (
@@ -260,7 +261,7 @@ func (r *shortcutRecorder) installBlurMonitor() {
 	if r.monitor != 0 {
 		return
 	}
-	block := objc.NewBlock(func(_ objc.Block, event objc.ID) objc.ID {
+	block := apple.NewBlock(func(_ objc.Block, event objc.ID) objc.ID {
 		if !r.recording || r.pointInside(event) {
 			return event
 		}

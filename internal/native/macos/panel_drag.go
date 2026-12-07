@@ -2,7 +2,10 @@
 
 package macos
 
-import "github.com/ebitengine/purego/objc"
+import (
+	"github.com/ebitengine/purego/objc"
+	"github.com/nsgo-dev/nsgo/apple"
+)
 
 const (
 	panelDragThreshold = 3.0
@@ -31,7 +34,7 @@ func panelDragWindow(p *Panel, window objc.ID, click func()) objc.ID {
 	start := mouseLocation()
 	origin := objc.Send[CGRect](window, sel("frame")).Origin
 	moved := false
-	block := objc.NewBlock(func(_ objc.Block, event objc.ID) objc.ID {
+	block := apple.NewBlock(func(_ objc.Block, event objc.ID) objc.ID {
 		switch objc.Send[int64](event, sel("type")) {
 		case eventLeftMouseDown:
 			// A press without its mouse-up leaves a stale monitor behind;

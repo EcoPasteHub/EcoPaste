@@ -21,7 +21,7 @@ jobs:
           cache: true
 
       - name: Install NSGo
-        run: go install github.com/nsgo-dev/nsgo/cmd/nsgo@v0.4.0
+        run: CGO_ENABLED=0 go install github.com/nsgo-dev/nsgo/cmd/nsgo@v0.5.0
 
       - name: Check formatting
         run: test -z "$(gofmt -l $(git ls-files --cached --others --exclude-standard '*.go'))"

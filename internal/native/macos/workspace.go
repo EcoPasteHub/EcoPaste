@@ -8,6 +8,7 @@ import (
 
 	"github.com/EcoPasteHub/EcoPaste/internal/i18n"
 	"github.com/ebitengine/purego/objc"
+	"github.com/nsgo-dev/nsgo/apple"
 )
 
 // OpenURL opens an http, file or mailto URL with the default handler.
@@ -179,12 +180,9 @@ func onMain(fn func()) {
 
 func dispatchOnMain(fn func()) {
 	done := make(chan struct{})
-	block := objc.NewBlock(func(objc.Block) {
+	apple.OnMain(func() {
 		defer close(done)
 		fn()
 	})
-	objc.ID(class("NSOperationQueue")).Send(sel("mainQueue")).
-		Send(sel("addOperationWithBlock:"), block)
-	block.Release()
 	<-done
 }

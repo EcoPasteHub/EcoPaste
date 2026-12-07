@@ -28,10 +28,10 @@ EcoPaste **2.0.0** 使用 **Go + NSGo + AppKit** 全新开发，旧 Tauri 项目
 
 ## 开发
 
-需要 Go 1.27.4+ 与 NSGo CLI v0.4.0+：
+需要 Go 1.27.4+，NSGo CLI 与 `go.mod` 保持一致（当前为 v0.5.0）：
 
 ```bash
-go install github.com/nsgo-dev/nsgo/cmd/nsgo@v0.4.0
+CGO_ENABLED=0 go install github.com/nsgo-dev/nsgo/cmd/nsgo@v0.5.0
 nsgo check cmd/ecopaste
 nsgo dev -id com.ayangweb.eco-paste.dev cmd/ecopaste
 nsgo build -id com.ayangweb.eco-paste.dev -output build/dev cmd/ecopaste

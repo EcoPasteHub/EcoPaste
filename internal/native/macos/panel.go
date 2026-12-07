@@ -9,6 +9,7 @@ import (
 
 	"github.com/EcoPasteHub/EcoPaste/internal/i18n"
 	"github.com/ebitengine/purego/objc"
+	"github.com/nsgo-dev/nsgo/apple"
 	"github.com/nsgo-dev/nsgo/core"
 )
 
@@ -247,7 +248,7 @@ func NewPanel(cx *core.NativeContext) core.NativeComponent {
 	clip.Send(sel("setPostsBoundsChangedNotifications:"), true)
 	center.Send(sel("addObserver:selector:name:object:"), p.observer, sel("scrollBoundsChanged:"),
 		nsString("NSViewBoundsDidChangeNotification"), clip)
-	monitorBlock := objc.NewBlock(func(_ objc.Block, event objc.ID) objc.ID {
+	monitorBlock := apple.NewBlock(func(_ objc.Block, event objc.ID) objc.ID {
 		key := objc.Send[uint16](event, sel("keyCode"))
 		flags := uint64(objc.Send[uint](event, sel("modifierFlags")))
 		repeat := objc.Send[bool](event, sel("isARepeat"))
@@ -268,7 +269,7 @@ func NewPanel(cx *core.NativeContext) core.NativeComponent {
 
 	// Hover is driven by mouse-moved events, not a timer, so the highlighted
 	// row follows the pointer without polling.
-	hoverBlock := objc.NewBlock(func(_ objc.Block, event objc.ID) objc.ID {
+	hoverBlock := apple.NewBlock(func(_ objc.Block, event objc.ID) objc.ID {
 		if objc.Send[objc.ID](event, sel("window")) == p.view.Send(sel("window")) {
 			p.updateHoverAtWindowPoint(objc.Send[CGPoint](event, sel("locationInWindow")))
 		}
@@ -281,7 +282,7 @@ func NewPanel(cx *core.NativeContext) core.NativeComponent {
 	// Holding Command reveals the panel's shortcut hints. The flag change is
 	// observed before AppKit routes it so the hints appear the moment the key
 	// goes down and vanish the moment it is released.
-	flagsBlock := objc.NewBlock(func(_ objc.Block, event objc.ID) objc.ID {
+	flagsBlock := apple.NewBlock(func(_ objc.Block, event objc.ID) objc.ID {
 		flags := uint64(objc.Send[uint](event, sel("modifierFlags")))
 		p.setCommandHeld(flags&commandModifier != 0)
 		return event

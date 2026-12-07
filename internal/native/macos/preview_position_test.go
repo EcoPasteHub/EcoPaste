@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/ebitengine/purego/objc"
+	"github.com/nsgo-dev/nsgo/apple"
 )
 
 type previewTestEmitter func(string, any)
@@ -102,7 +103,7 @@ func assertPreviewPointsAtSelection(t *testing.T, panel *Panel) {
 func TestPreviewPositionFollowsSelectionBeforeContentReturns(t *testing.T) {
 	withPreviewPanel(t, func(panel *Panel) {
 		closed := 0
-		block := objc.NewBlock(func(_ objc.Block, _ objc.ID) { closed++ })
+		block := apple.NewBlock(func(_ objc.Block, _ objc.ID) { closed++ })
 		center := objc.ID(class("NSNotificationCenter")).Send(sel("defaultCenter"))
 		observer := center.Send(sel("addObserverForName:object:queue:usingBlock:"),
 			nsString("NSPopoverDidCloseNotification"), panel.previewPopover, objc.ID(0), objc.ID(block))
