@@ -50,46 +50,49 @@ func TestNoticeActionDefersUnusedNativeControls(t *testing.T) {
 }
 
 func TestNoticeActionCreatesControlsAtCompletionAndReusesThem(t *testing.T) {
-	withNoticeHost(t, 400, 440, 38, func(host *noticeHost) {
-		actions, hovers := len(noticeCardsByAction), len(iconButtonHovers)
-		action := NewNoticeAction("Synthetic next step", func() {})
-		handle := host.show(Notice{Kind: NoticeLoading, Title: "Synthetic operation", Action: action}, time.Now())
-		card := host.cards[handle.id]
-		if card.actionButton != 0 {
-			t.Error("loading allocated its future action button")
-			return
-		}
-		handle.Update(Notice{Kind: NoticeSuccess, Title: "Synthetic completion", Duration: -1, Action: action})
-		button := card.actionButton
-		hover := iconButtonHovers[button]
-		if button == 0 || hover == nil || noticeCardsByAction[button] != card {
-			t.Error("completion did not create its native action control")
-			return
-		}
-		for _, notice := range []Notice{
-			{Kind: NoticeInfo, Title: "Action removed", Duration: -1},
-			{Kind: NoticeInfo, Title: "Action restored", Duration: -1, Action: action},
-			{Kind: NoticeLoading, Title: "Another operation", Action: action},
-			{Kind: NoticeError, Title: "Another completion", Duration: -1, Action: action},
-		} {
-			handle.Update(notice)
-			available := noticeHasAction(notice)
-			if card.actionButton != button || iconButtonHovers[button] != hover || noticeCardsByAction[button] != card ||
-				len(noticeCardsByAction) != actions+1 || len(iconButtonHovers) != hovers+2 {
-				t.Error("updating the action recreated its native control or resource mappings")
+	withNoticeMotionPreferences(t, func(t *testing.T) {
+		withNoticeHost(t, 400, 440, 38, func(host *noticeHost) {
+			actions, hovers := len(noticeCardsByAction), len(iconButtonHovers)
+			action := NewNoticeAction("Synthetic next step", func() {})
+			handle := host.show(Notice{Kind: NoticeLoading, Title: "Synthetic operation", Action: action}, time.Now())
+			card := host.cards[handle.id]
+			if card.actionButton != 0 {
+				t.Error("loading allocated its future action button")
+				return
 			}
-			if objc.Send[bool](button, sel("isHidden")) == available || objc.Send[bool](button, sel("isEnabled")) != available {
-				t.Error("reusing the action control lost its visibility or availability")
+			handle.Update(Notice{Kind: NoticeSuccess, Title: "Synthetic completion", Duration: -1, Action: action})
+			button := card.actionButton
+			hover := iconButtonHovers[button]
+			if button == 0 || hover == nil || noticeCardsByAction[button] != card {
+				t.Error("completion did not create its native action control")
+				return
 			}
-		}
-		handle.Dismiss()
-		if objc.Send[bool](button, sel("isEnabled")) {
-			t.Error("ending feedback left its reused action enabled")
-		}
-		host.close(false)
-		if len(noticeCardsByAction) != actions || len(iconButtonHovers) != hovers || card.data.Action != nil {
-			t.Error("closing feedback retained its lazily allocated action resources")
-		}
+			for _, notice := range []Notice{
+				{Kind: NoticeInfo, Title: "Action removed", Duration: -1},
+				{Kind: NoticeInfo, Title: "Action restored", Duration: -1, Action: action},
+				{Kind: NoticeLoading, Title: "Another operation", Action: action},
+				{Kind: NoticeError, Title: "Another completion", Duration: -1, Action: action},
+			} {
+				handle.Update(notice)
+				available := noticeHasAction(notice)
+				if card.actionButton != button || iconButtonHovers[button] != hover || noticeCardsByAction[button] != card ||
+					len(noticeCardsByAction) != actions+1 || len(iconButtonHovers) != hovers+2 {
+					t.Error("updating the action recreated its native control or resource mappings")
+				}
+				if objc.Send[bool](button, sel("isHidden")) == available || objc.Send[bool](button, sel("isEnabled")) != available {
+					t.Error("reusing the action control lost its visibility or availability")
+				}
+			}
+			handle.Dismiss()
+			assertNoticeDismissed(t, host, handle, NoticeError, "Another completion")
+			if !reduceMotionEnabled() && objc.Send[bool](button, sel("isEnabled")) {
+				t.Error("ending feedback left its reused action enabled")
+			}
+			host.close(false)
+			if len(noticeCardsByAction) != actions || len(iconButtonHovers) != hovers || card.data.Action != nil {
+				t.Error("closing feedback retained its lazily allocated action resources")
+			}
+		})
 	})
 }
 

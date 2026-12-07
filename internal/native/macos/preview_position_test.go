@@ -144,19 +144,33 @@ func TestPreviewPositionFollowsContentRefresh(t *testing.T) {
 }
 
 func TestPreviewPositionSurvivesContentSizeChanges(t *testing.T) {
-	withPreviewPanel(t, func(panel *Panel) {
-		for _, index := range []int{0, 4, 79, 0} {
-			panel.selectRow(index)
-			for _, lines := range []int{1, 100, 2} {
-				panel.setPreview(PreviewContent{Active: true, Text: strings.Repeat("Synthetic preview body\n", lines)})
-				want := objc.Send[CGRect](panel.table, sel("rectOfRow:"), int64(index))
-				got := objc.Send[CGRect](panel.previewPopover, sel("positioningRect"))
-				if got != want || !objc.Send[bool](panel.previewPopover, sel("isShown")) {
-					t.Errorf("%d-line preview anchor = %+v, selected row = %+v", lines, got, want)
+	for _, style := range []struct {
+		name  string
+		value int64
+	}{{"legacy scroller", 0}, {"overlay scroller", 1}} {
+		t.Run(style.name, func(t *testing.T) {
+			withPreviewPanel(t, func(panel *Panel) {
+				// A legacy scroller takes room from the clip view; its width
+				// must not become part of the preview's visible row anchor.
+				panel.scroll.Send(sel("setScrollerStyle:"), style.value)
+				panel.scroll.Send(sel("tile"))
+				panel.syncTableFrame()
+				for _, index := range []int{0, 4, 79, 0} {
+					panel.selectRow(index)
+					for _, lines := range []int{1, 100, 2} {
+						panel.setPreview(PreviewContent{Active: true, Text: strings.Repeat("Synthetic preview body\n", lines)})
+						row := objc.Send[CGRect](panel.table, sel("rectOfRow:"), int64(index))
+						viewport := objc.Send[CGRect](panel.table, sel("visibleRect"))
+						want, visible := visiblePreviewAnchor(row, viewport)
+						got := objc.Send[CGRect](panel.previewPopover, sel("positioningRect"))
+						if !visible || got != want || !objc.Send[bool](panel.previewPopover, sel("isShown")) {
+							t.Errorf("%d-line preview anchor = %+v, selected row's visible rect = %+v (row = %+v, viewport = %+v)", lines, got, want, row, viewport)
+						}
+					}
 				}
-			}
-		}
-	})
+			})
+		})
+	}
 }
 
 func TestPreviewPositionFollowsScrollWithinSelectedRow(t *testing.T) {

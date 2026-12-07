@@ -12,46 +12,45 @@ import (
 )
 
 func TestNoticeLoadingRejectsUserDismissalUntilComplete(t *testing.T) {
-	withNoticeHost(t, 400, 440, 38, func(host *noticeHost) {
-		handle := host.show(Notice{Kind: NoticeLoading, Title: "Operation in progress"}, time.Now())
-		card := host.cards[handle.id]
-		if !objc.Send[bool](card.closeButton, sel("isHidden")) || objc.Send[bool](card.closeButton, sel("isEnabled")) {
-			t.Error("loading feedback exposes an enabled close button")
-		}
-		if help := goString(card.view.Send(sel("accessibilityHelp"))); help != i18n.T(i18n.NoticeLoadingHelp) {
-			t.Errorf("loading feedback has inappropriate accessibility help: %q", help)
-		}
-		card.closeButton.Send(sel("performClick:"), objc.ID(0))
-		// A queued action must also be harmless if the toast became loading
-		// after the user pressed its formerly visible close button.
-		noticeTarget.Send(sel("dismissNotice:"), card.closeButton)
-		if !handle.active || noticeEntry(t, host, handle.id).Status == toast.Ending {
-			t.Error("a user action dismissed the still-running operation")
-			return
-		}
-		handle.Update(Notice{Kind: NoticeSuccess, Title: "Operation complete"})
-		if objc.Send[bool](card.closeButton, sel("isHidden")) || !objc.Send[bool](card.closeButton, sel("isEnabled")) {
-			t.Error("completed feedback did not restore its close button")
-		}
-		if help := goString(card.view.Send(sel("accessibilityHelp"))); help != i18n.T(i18n.NoticeHelp) {
-			t.Errorf("completed feedback did not restore its accessibility help: %q", help)
-		}
-		card.closeButton.Send(sel("performClick:"), objc.ID(0))
-		if handle.active || noticeEntry(t, host, handle.id).Status != toast.Ending {
-			t.Error("completed feedback cannot be dismissed by the user")
-		}
+	withNoticeMotionPreferences(t, func(t *testing.T) {
+		withNoticeHost(t, 400, 440, 38, func(host *noticeHost) {
+			handle := host.show(Notice{Kind: NoticeLoading, Title: "Operation in progress"}, time.Now())
+			card := host.cards[handle.id]
+			if !objc.Send[bool](card.closeButton, sel("isHidden")) || objc.Send[bool](card.closeButton, sel("isEnabled")) {
+				t.Error("loading feedback exposes an enabled close button")
+			}
+			if help := goString(card.view.Send(sel("accessibilityHelp"))); help != i18n.T(i18n.NoticeLoadingHelp) {
+				t.Errorf("loading feedback has inappropriate accessibility help: %q", help)
+			}
+			card.closeButton.Send(sel("performClick:"), objc.ID(0))
+			// A queued action must also be harmless if the toast became loading
+			// after the user pressed its formerly visible close button.
+			noticeTarget.Send(sel("dismissNotice:"), card.closeButton)
+			if !handle.active || noticeEntry(t, host, handle.id).Status == toast.Ending {
+				t.Error("a user action dismissed the still-running operation")
+				return
+			}
+			handle.Update(Notice{Kind: NoticeSuccess, Title: "Operation complete"})
+			if objc.Send[bool](card.closeButton, sel("isHidden")) || !objc.Send[bool](card.closeButton, sel("isEnabled")) {
+				t.Error("completed feedback did not restore its close button")
+			}
+			if help := goString(card.view.Send(sel("accessibilityHelp"))); help != i18n.T(i18n.NoticeHelp) {
+				t.Errorf("completed feedback did not restore its accessibility help: %q", help)
+			}
+			card.closeButton.Send(sel("performClick:"), objc.ID(0))
+			assertNoticeDismissed(t, host, handle, NoticeSuccess, "Operation complete")
+		})
 	})
 }
 
 func TestNoticeLoadingStillAllowsProgrammaticCancellation(t *testing.T) {
-	withNoticeHost(t, 400, 440, 38, func(host *noticeHost) {
-		handle := host.show(Notice{Kind: NoticeLoading, Title: "Operation in progress"}, time.Now())
-		handle.Dismiss()
-		handle.Update(Notice{Kind: NoticeSuccess, Title: "Late result"})
-		entry := noticeEntry(t, host, handle.id)
-		if handle.active || entry.Status != toast.Ending || entry.Value.content.Kind != NoticeLoading {
-			t.Error("programmatic cancellation failed or its late result revived the toast")
-		}
+	withNoticeMotionPreferences(t, func(t *testing.T) {
+		withNoticeHost(t, 400, 440, 38, func(host *noticeHost) {
+			handle := host.show(Notice{Kind: NoticeLoading, Title: "Operation in progress"}, time.Now())
+			handle.Dismiss()
+			handle.Update(Notice{Kind: NoticeSuccess, Title: "Late result"})
+			assertNoticeDismissed(t, host, handle, NoticeLoading, "Operation in progress")
+		})
 	})
 }
 

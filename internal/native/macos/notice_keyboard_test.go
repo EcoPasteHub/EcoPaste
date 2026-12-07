@@ -20,6 +20,18 @@ func noticeKeyViewsAfter(start objc.ID) []objc.ID {
 	return views
 }
 
+// AppKit may omit buttons from Tab navigation when keyboard navigation is off.
+// Keep its real eligibility rules instead of changing the user's preference.
+func noticeEligibleKeyViews(views ...objc.ID) []objc.ID {
+	var eligible []objc.ID
+	for _, view := range views {
+		if view != 0 && objc.Send[bool](view, sel("canBecomeKeyView")) {
+			eligible = append(eligible, view)
+		}
+	}
+	return eligible
+}
+
 func noticeKeyboardField(owner objc.ID) objc.ID {
 	field := objc.ID(class("NSSearchField")).Send(sel("new"))
 	setFrame(field, 20, 380, 200, 24)
@@ -32,6 +44,7 @@ func TestNoticeKeyboardLoopTracksDynamicActionsAndLoading(t *testing.T) {
 	withNoticePanelTimerHost(t, func(host *noticeHost, window objc.ID) {
 		app := objc.ID(class("NSApplication")).Send(sel("sharedApplication"))
 		keyBefore := app.Send(sel("keyWindow"))
+		keyboardBefore := objc.Send[bool](app, sel("isFullKeyboardAccessEnabled"))
 		if objc.Send[bool](window, sel("autorecalculatesKeyViewLoop")) {
 			t.Error("fixture no longer represents NSGo's manually calculated panel key loop")
 			return
@@ -44,15 +57,26 @@ func TestNoticeKeyboardLoopTracksDynamicActionsAndLoading(t *testing.T) {
 		button := card.actionButton
 		assertViews := func(want ...objc.ID) {
 			t.Helper()
+			want = noticeEligibleKeyViews(want...)
 			if got := noticeKeyViewsAfter(field); !slices.Equal(got, want) {
 				t.Errorf("native key loop after search = %v, want %v", got, want)
 			}
 		}
 		assertViews(button, card.closeButton)
 		window.Send(sel("selectKeyViewFollowingView:"), field)
-		if window.Send(sel("firstResponder")) != button {
-			t.Error("native keyboard navigation could not enter the new action")
+		for _, eligible := range noticeEligibleKeyViews(button, card.closeButton) {
+			if window.Send(sel("firstResponder")) != eligible {
+				t.Error("native Tab navigation did not reach the eligible control")
+				return
+			}
+			window.Send(sel("selectNextKeyView:"), objc.ID(0))
 		}
+		if responder := window.Send(sel("firstResponder")); responder == button || responder == card.closeButton {
+			t.Error("native Tab navigation retained an ineligible control or did not leave the notice")
+			return
+		}
+		// Re-enter an eligible action to exercise focus release when it hides.
+		window.Send(sel("selectKeyViewFollowingView:"), field)
 		handle.Update(Notice{Title: "No next step", Duration: -1})
 		assertViews(card.closeButton)
 		if window.Send(sel("firstResponder")) == button {
@@ -72,7 +96,8 @@ func TestNoticeKeyboardLoopTracksDynamicActionsAndLoading(t *testing.T) {
 		host.show(Notice{Title: "Another synthetic next step", Duration: -1, Action: action}, time.Now())
 		host.close(false)
 		assertViews()
-		if app.Send(sel("keyWindow")) != keyBefore || objc.Send[bool](window, sel("autorecalculatesKeyViewLoop")) {
+		if app.Send(sel("keyWindow")) != keyBefore || objc.Send[bool](window, sel("autorecalculatesKeyViewLoop")) ||
+			objc.Send[bool](app, sel("isFullKeyboardAccessEnabled")) != keyboardBefore {
 			t.Error("key-loop refresh activated its window or changed its navigation policy")
 		}
 	})
@@ -99,7 +124,7 @@ func TestNoticeKeyboardLoopRefreshesWhenDetachedHostIsShown(t *testing.T) {
 		window.Send(sel("setContentView:"), owner)
 		window.Send(sel("orderFront:"), objc.ID(0))
 		if !waitNoticeRunLoop("", time.Second, func() bool {
-			return field.Send(sel("nextValidKeyView")) == card.actionButton
+			return host.visible() && slices.Equal(noticeKeyViewsAfter(field), noticeEligibleKeyViews(card.actionButton, card.closeButton))
 		}) {
 			t.Error("showing the attached host did not integrate its existing action into keyboard navigation")
 		}

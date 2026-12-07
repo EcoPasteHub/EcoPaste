@@ -272,7 +272,7 @@ func TestNoticeActionLoadingStartsItsTimeoutOnlyAtCompletion(t *testing.T) {
 	}
 }
 
-func TestNoticeActionKeyboardFocusPausesAndTabAwayResumesExpiry(t *testing.T) {
+func TestNoticeActionKeyboardFocusEligibilityControlsAutomaticExpiry(t *testing.T) {
 	lib, err := purego.Dlopen("/usr/lib/libobjc.A.dylib", purego.RTLD_NOW|purego.RTLD_LOCAL)
 	if err != nil {
 		t.Fatal(err)
@@ -301,29 +301,64 @@ func TestNoticeActionKeyboardFocusPausesAndTabAwayResumesExpiry(t *testing.T) {
 		handle := host.show(Notice{Title: "Synthetic keyboard follow-up", Duration: 200 * time.Millisecond,
 			Action: NewNoticeAction("Synthetic destination", func() {})}, time.Now())
 		card := host.cards[handle.id]
-		window.Send(sel("selectKeyViewFollowingView:"), field)
-		if window.Send(sel("firstResponder")) != card.actionButton || !host.controlFocused() {
-			t.Error("native key navigation did not reach the action button")
+		if objc.Send[bool](card.actionButton, sel("isHidden")) || !objc.Send[bool](card.actionButton, sel("isEnabled")) {
+			t.Error("available action is hidden or disabled")
 			return
 		}
-		if !waitNoticeRunLoop("", time.Second, func() bool { return noticeEntry(t, host, handle.id).Status == toast.Present }) {
-			t.Error("focused feedback never completed entry")
-			return
-		}
-		waitNoticeRunLoop("", 400*time.Millisecond, func() bool { return !handle.active })
-		if !handle.active || !host.paused() || noticeEntry(t, host, handle.id).Status != toast.Present || noticeTimer == 0 {
-			t.Error("active arrow focus consumed its timeout or stopped polling for Tab away")
-			return
-		}
-		for step := 0; step < 3 && host.controlFocused(); step++ {
-			window.Send(sel("selectNextKeyView:"), objc.ID(0))
-		}
-		if window.Send(sel("firstResponder")) == card.actionButton || host.controlFocused() {
-			t.Error("native Tab navigation did not leave the action control")
-			return
+		// AppKit requires querying eligibility before requesting explicit focus.
+		// Tab inclusion is a separate native policy, covered by the key-loop tests.
+		if objc.Send[bool](card.actionButton, sel("acceptsFirstResponder")) {
+			if !objc.Send[bool](window, sel("makeFirstResponder:"), card.actionButton) ||
+				window.Send(sel("firstResponder")) != card.actionButton || !host.controlFocused() {
+				t.Error("eligible action did not receive explicit native focus")
+				return
+			}
+			if !waitNoticeRunLoop("", time.Second, func() bool { return noticeEntry(t, host, handle.id).Status == toast.Present }) {
+				t.Error("focused feedback never completed entry")
+				return
+			}
+			waitNoticeRunLoop("", 400*time.Millisecond, func() bool { return !handle.active })
+			if !handle.active || !host.paused() || noticeEntry(t, host, handle.id).Status != toast.Present || noticeTimer == 0 {
+				t.Error("active arrow focus consumed its timeout or stopped polling for focus changes")
+				return
+			}
+			if !objc.Send[bool](window, sel("makeFirstResponder:"), field) || host.controlFocused() || host.paused() {
+				t.Error("native focus did not leave the action control or resume its lifetime")
+				return
+			}
+		} else {
+			if objc.Send[bool](card.actionButton, sel("canBecomeKeyView")) {
+				t.Error("action refusing first-responder status remained a key view")
+				return
+			}
+			for _, view := range noticeKeyViewsAfter(field) {
+				if view == card.actionButton {
+					t.Error("native key loop included an action refusing first-responder status")
+					return
+				}
+			}
+			window.Send(sel("selectKeyViewFollowingView:"), field)
+			if window.Send(sel("firstResponder")) == card.actionButton {
+				t.Error("native Tab navigation entered an action refusing focus")
+				return
+			}
+			// Tab may legitimately reach the close button. Move back to search
+			// before asserting that no notice control owns the timeout pause.
+			if !objc.Send[bool](window, sel("makeFirstResponder:"), field) || host.controlFocused() || host.paused() {
+				t.Error("unfocused feedback unexpectedly paused its lifetime")
+				return
+			}
+			if !waitNoticeRunLoop("", time.Second, func() bool { return noticeEntry(t, host, handle.id).Status == toast.Present }) {
+				t.Error("unfocused feedback never completed entry")
+				return
+			}
+			if !handle.active || noticeTimer == 0 || host.controlFocused() || host.paused() {
+				t.Error("unfocused feedback did not keep its automatic expiry clock running")
+				return
+			}
 		}
 		if !waitNoticeRunLoop("", time.Second, func() bool { return host.manager.Len() == 0 }) {
-			t.Error("Tab away did not resume the remaining display lifetime")
+			t.Error("unfocused feedback did not automatically expire")
 			return
 		}
 		assertNoticePanelTimerCleanup(t, host, handle, card)

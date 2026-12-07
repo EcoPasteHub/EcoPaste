@@ -79,37 +79,36 @@ func TestNoticeExplicitIDPreventsStaleOperationCompletion(t *testing.T) {
 }
 
 func TestNoticeLoadingUpdatesInPlaceAndDismissalStaysFinal(t *testing.T) {
-	withNoticeHost(t, 400, 440, 38, func(host *noticeHost) {
-		now := time.Now()
-		handle := host.show(Notice{Kind: NoticeLoading, Title: "Exporting", Duration: time.Millisecond}, now)
-		card := host.cards[handle.id]
-		host.manager.Advance(now.Add(time.Hour), false)
-		host.manager.Advance(now.Add(2*time.Hour), false)
-		if entry := noticeEntry(t, host, handle.id); entry.Status != toast.Present {
-			t.Error("loading notice expired despite its sticky policy")
-		}
-		host.update(handle, Notice{Kind: NoticeSuccess, Title: "Exported"}, now.Add(2*time.Hour))
-		if host.manager.Len() != 1 || host.cards[handle.id] != card || card.data.Kind != NoticeSuccess || card.icon == nil {
-			t.Error("loading completion did not reuse the card and replace the spinner with an icon")
-		}
-		handle.Dismiss()
-		handle.Update(Notice{Kind: NoticeError, Title: "Late result"})
-		if entry := noticeEntry(t, host, handle.id); entry.Status != toast.Ending || entry.Value.content.Title != "Exported" {
-			t.Error("a late completion revived an explicitly dismissed notice")
-		}
+	withNoticeMotionPreferences(t, func(t *testing.T) {
+		withNoticeHost(t, 400, 440, 38, func(host *noticeHost) {
+			now := time.Now()
+			handle := host.show(Notice{Kind: NoticeLoading, Title: "Exporting", Duration: time.Millisecond}, now)
+			card := host.cards[handle.id]
+			host.manager.Advance(now.Add(time.Hour), false)
+			host.manager.Advance(now.Add(2*time.Hour), false)
+			if entry := noticeEntry(t, host, handle.id); entry.Status != toast.Present {
+				t.Error("loading notice expired despite its sticky policy")
+			}
+			host.update(handle, Notice{Kind: NoticeSuccess, Title: "Exported"}, now.Add(2*time.Hour))
+			if host.manager.Len() != 1 || host.cards[handle.id] != card || card.data.Kind != NoticeSuccess || card.icon == nil {
+				t.Error("loading completion did not reuse the card and replace the spinner with an icon")
+			}
+			handle.Dismiss()
+			handle.Update(Notice{Kind: NoticeError, Title: "Late result"})
+			assertNoticeDismissed(t, host, handle, NoticeSuccess, "Exported")
+		})
 	})
 }
 
 func TestNoticeNativeCloseButtonDismissesWithoutRevival(t *testing.T) {
-	withNoticeHost(t, 400, 440, 38, func(host *noticeHost) {
-		handle := host.show(Notice{Kind: NoticeInfo, Title: "Operation complete"}, time.Now())
-		card := host.cards[handle.id]
-		card.closeButton.Send(sel("performClick:"), objc.ID(0))
-		handle.Update(Notice{Kind: NoticeSuccess, Title: "Finished after close"})
-		entry := noticeEntry(t, host, handle.id)
-		if handle.active || entry.Status != toast.Ending || entry.Value.content.Title != "Operation complete" {
-			t.Error("native close button did not dismiss the operation's feedback permanently")
-		}
+	withNoticeMotionPreferences(t, func(t *testing.T) {
+		withNoticeHost(t, 400, 440, 38, func(host *noticeHost) {
+			handle := host.show(Notice{Kind: NoticeInfo, Title: "Operation complete"}, time.Now())
+			card := host.cards[handle.id]
+			card.closeButton.Send(sel("performClick:"), objc.ID(0))
+			handle.Update(Notice{Kind: NoticeSuccess, Title: "Finished after close"})
+			assertNoticeDismissed(t, host, handle, NoticeInfo, "Operation complete")
+		})
 	})
 }
 
@@ -255,39 +254,39 @@ func TestNoticeOwnerCloseReleasesNativeChildrenAndTransitions(t *testing.T) {
 }
 
 func TestNoticeClosedOwnerCompletionUsesNonactivatingHUD(t *testing.T) {
-	onMain(func() {
-		defer CloseNotices()
-		owner := objc.ID(class("NSView")).Send(sel("new"))
-		setFrame(owner, 0, 0, 400, 440)
-		host := newNoticeHost(owner, 38)
-		handle := host.show(Notice{Kind: NoticeLoading, Title: "Working"}, time.Now())
-		host.close(true)
-		owner.Send(sel("release"))
-		app := objc.ID(class("NSApplication")).Send(sel("sharedApplication"))
-		keyBefore := app.Send(sel("keyWindow"))
-		handle.Update(Notice{Kind: NoticeSuccess, Title: "Finished"})
-		if handle.host != noticeHUDHost || noticeHUDHost == nil || noticeHUD == 0 || !noticeHUDHost.visible() {
-			t.Error("completion after owner close did not appear in the HUD")
-			return
-		}
-		if objc.Send[bool](noticeHUD, sel("canBecomeKeyWindow")) || objc.Send[bool](noticeHUD, sel("canBecomeMainWindow")) ||
-			app.Send(sel("keyWindow")) != keyBefore {
-			t.Error("HUD can steal focus or changed the key window")
-		}
-		if noticeHUDHost.paused() {
-			t.Error("non-key HUD incorrectly pauses its timer because it cannot become key")
-		}
-		card := noticeHUDHost.cards[handle.id]
-		card.hovered = true
-		if !noticeHUDHost.paused() {
-			t.Error("hover does not pause the HUD notice")
-		}
-		card.hovered = false
-		handle.Dismiss()
-		handle.Update(Notice{Kind: NoticeError, Title: "Late result"})
-		if entry := noticeEntry(t, noticeHUDHost, handle.id); entry.Status != toast.Ending || entry.Value.content.Title != "Finished" {
-			t.Error("late completion revived the dismissed HUD")
-		}
+	withNoticeMotionPreferences(t, func(t *testing.T) {
+		onMain(func() {
+			defer CloseNotices()
+			owner := objc.ID(class("NSView")).Send(sel("new"))
+			setFrame(owner, 0, 0, 400, 440)
+			host := newNoticeHost(owner, 38)
+			handle := host.show(Notice{Kind: NoticeLoading, Title: "Working"}, time.Now())
+			host.close(true)
+			owner.Send(sel("release"))
+			app := objc.ID(class("NSApplication")).Send(sel("sharedApplication"))
+			keyBefore := app.Send(sel("keyWindow"))
+			handle.Update(Notice{Kind: NoticeSuccess, Title: "Finished"})
+			if handle.host != noticeHUDHost || noticeHUDHost == nil || noticeHUD == 0 || !noticeHUDHost.visible() {
+				t.Error("completion after owner close did not appear in the HUD")
+				return
+			}
+			if objc.Send[bool](noticeHUD, sel("canBecomeKeyWindow")) || objc.Send[bool](noticeHUD, sel("canBecomeMainWindow")) ||
+				app.Send(sel("keyWindow")) != keyBefore {
+				t.Error("HUD can steal focus or changed the key window")
+			}
+			if noticeHUDHost.paused() {
+				t.Error("non-key HUD incorrectly pauses its timer because it cannot become key")
+			}
+			card := noticeHUDHost.cards[handle.id]
+			card.hovered = true
+			if !noticeHUDHost.paused() {
+				t.Error("hover does not pause the HUD notice")
+			}
+			card.hovered = false
+			handle.Dismiss()
+			handle.Update(Notice{Kind: NoticeError, Title: "Late result"})
+			assertNoticeDismissed(t, noticeHUDHost, handle, NoticeSuccess, "Finished")
+		})
 	})
 }
 
