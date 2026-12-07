@@ -102,12 +102,12 @@ func TestNoticeLoadingUpdatesInPlaceAndDismissalStaysFinal(t *testing.T) {
 
 func TestNoticeNativeCloseButtonDismissesWithoutRevival(t *testing.T) {
 	withNoticeHost(t, 400, 440, 38, func(host *noticeHost) {
-		handle := host.show(Notice{Kind: NoticeLoading, Title: "Working"}, time.Now())
+		handle := host.show(Notice{Kind: NoticeInfo, Title: "Operation complete"}, time.Now())
 		card := host.cards[handle.id]
 		card.closeButton.Send(sel("performClick:"), objc.ID(0))
 		handle.Update(Notice{Kind: NoticeSuccess, Title: "Finished after close"})
 		entry := noticeEntry(t, host, handle.id)
-		if handle.active || entry.Status != toast.Ending || entry.Value.content.Title != "Working" {
+		if handle.active || entry.Status != toast.Ending || entry.Value.content.Title != "Operation complete" {
 			t.Error("native close button did not dismiss the operation's feedback permanently")
 		}
 	})

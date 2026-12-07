@@ -94,7 +94,7 @@ func registerNoticeClasses() {
 			refreshNoticeTimer()
 		}},
 		{Cmd: sel("dismissNotice:"), Fn: func(_ objc.ID, _ objc.SEL, sender objc.ID) {
-			if card := noticeCardsByClose[sender]; card != nil {
+			if card := noticeCardsByClose[sender]; card != nil && card.data.Kind != NoticeLoading {
 				card.host.dismiss(card.id, time.Now())
 			}
 		}},

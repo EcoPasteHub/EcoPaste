@@ -124,6 +124,18 @@ func (c *noticeCard) apply(record *noticeRecord, status toast.Status) {
 	}
 	wasInitialized := c.data.Title != ""
 	c.data, c.repeats = record.content, record.repeats
+	dismissible := c.data.Kind != NoticeLoading
+	if !dismissible {
+		window := c.host.window()
+		if window != 0 && window.Send(sel("firstResponder")) == c.closeButton {
+			window.Send(sel("makeFirstResponder:"), objc.ID(0))
+		}
+		if hover := iconButtonHovers[c.closeButton]; hover != nil {
+			hover.snap(0)
+		}
+	}
+	c.closeButton.Send(sel("setHidden:"), !dismissible)
+	c.closeButton.Send(sel("setEnabled:"), dismissible)
 	c.title.Send(sel("setStringValue:"), nsString(c.data.Title))
 	c.message.Send(sel("setStringValue:"), nsString(c.data.Message))
 	c.message.Send(sel("setHidden:"), c.data.Message == "")
@@ -131,7 +143,15 @@ func (c *noticeCard) apply(record *noticeRecord, status toast.Status) {
 	c.count.Send(sel("setStringValue:"), nsString(fmt.Sprintf("×%d", c.repeats)))
 	c.count.Send(sel("setAccessibilityLabel:"), nsString(i18n.Tf(i18n.NoticeRepeated, c.repeats)))
 	c.view.Send(sel("setAccessibilityLabel:"), nsString(noticeKindTitle(c.data.Kind)+": "+c.data.Title))
-	c.view.Send(sel("setAccessibilityHelp:"), nsString(c.data.Message+" "+i18n.T(i18n.NoticeHelp)))
+	helpKey := i18n.NoticeHelp
+	if !dismissible {
+		helpKey = i18n.NoticeLoadingHelp
+	}
+	help := i18n.T(helpKey)
+	if c.data.Message != "" {
+		help = c.data.Message + " " + help
+	}
+	c.view.Send(sel("setAccessibilityHelp:"), nsString(help))
 	c.view.Send(sel("setToolTip:"), nsString(c.data.Title+"\n"+c.data.Message))
 	c.refreshAppearance()
 	if wasInitialized && c.host.visible() && !reduceMotionEnabled() {

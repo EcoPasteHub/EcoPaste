@@ -38,11 +38,12 @@ var (
 	objcSetAssociatedObject func(object, key, value, policy uintptr)
 	objcGetAssociatedObject func(object, key uintptr) uintptr
 
-	classNSFont      objc.Class
-	classNSColor     objc.Class
-	classNSBox       objc.Class
-	classNSTextField objc.Class
-	classNSString    objc.Class
+	classNSFont        objc.Class
+	classNSColor       objc.Class
+	classNSBox         objc.Class
+	classNSTextField   objc.Class
+	classNSString      objc.Class
+	runLoopCommonModes objc.ID
 
 	utf8StringEncoding      = uint32(0x08000100)
 	windowDidBecomeKey      = "NSWindowDidBecomeKeyNotification"
@@ -62,6 +63,13 @@ func init() {
 			panic(err)
 		}
 	}
+	// Use Foundation's common-modes constant; its C symbol name would
+	// register a separate mode that the application never runs.
+	commonModes, err := purego.Dlsym(purego.RTLD_DEFAULT, "NSRunLoopCommonModes")
+	if err != nil {
+		panic(err)
+	}
+	runLoopCommonModes = **(**objc.ID)(unsafe.Pointer(&commonModes))
 	cf, err := purego.Dlopen("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation", purego.RTLD_GLOBAL|purego.RTLD_NOW)
 	if err != nil {
 		panic(err)

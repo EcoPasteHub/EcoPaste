@@ -86,13 +86,25 @@ func (h *noticeHost) show(n Notice, now time.Time) *NoticeHandle {
 			repeats = record.repeats + 1
 		}
 		h.manager.PushPriority(entry.ID, &noticeRecord{content: n, repeats: repeats, handle: handle},
-			noticeDuration(n), noticePriority(n), now)
+			noticeDuration(n), h.priorityForUpdate(entry.ID, n), now)
 		h.sync(now)
 		return handle
 	}
 	handle := &NoticeHandle{epoch: noticeEpoch, active: true}
 	h.adopt(handle, n, now)
 	return handle
+}
+
+// A visible operation keeps its slot when loading becomes a lower-priority
+// result. Otherwise waiting jobs could hide that result before it is read.
+func (h *noticeHost) priorityForUpdate(id uint64, n Notice) toast.Priority {
+	priority := noticePriority(n)
+	for _, entry := range h.manager.Visible() {
+		if entry.ID == id {
+			return max(priority, entry.Priority)
+		}
+	}
+	return priority
 }
 
 func (h *noticeHost) adopt(handle *NoticeHandle, n Notice, now time.Time) {
@@ -145,7 +157,7 @@ func (h *noticeHost) update(handle *NoticeHandle, n Notice, now time.Time) {
 	n.ID = previous.content.ID
 	n = normalizedNotice(n)
 	h.manager.PushPriority(handle.id, &noticeRecord{content: n, repeats: 1, handle: handle},
-		noticeDuration(n), noticePriority(n), now)
+		noticeDuration(n), h.priorityForUpdate(handle.id, n), now)
 	h.sync(now)
 }
 
@@ -175,7 +187,7 @@ func (h *noticeHost) paused() bool {
 	}
 	responder := h.window().Send(sel("firstResponder"))
 	for _, card := range h.cards {
-		if card.hovered || responder == card.closeButton {
+		if card.hovered || (card.data.Kind != NoticeLoading && responder == card.closeButton) {
 			return true
 		}
 	}
@@ -193,7 +205,7 @@ func (h *noticeHost) closeButtonFocused() bool {
 	}
 	responder := h.window().Send(sel("firstResponder"))
 	for _, card := range h.cards {
-		if responder == card.closeButton {
+		if card.data.Kind != NoticeLoading && responder == card.closeButton {
 			return true
 		}
 	}
@@ -330,7 +342,7 @@ func refreshNoticeTimer() {
 				noticeTimer = objc.ID(class("NSTimer")).Send(sel("timerWithTimeInterval:target:selector:userInfo:repeats:"),
 					noticeTickInterval, noticeTarget, sel("noticeTick:"), objc.ID(0), true)
 				objc.ID(class("NSRunLoop")).Send(sel("mainRunLoop")).Send(sel("addTimer:forMode:"),
-					noticeTimer, nsString("NSRunLoopCommonModes"))
+					noticeTimer, runLoopCommonModes)
 			}
 			return
 		}

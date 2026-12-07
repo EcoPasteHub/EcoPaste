@@ -320,6 +320,7 @@
     "historyClearing": "正在清空剪贴板历史…",
     "info": "提示",
     "loading": "正在处理…",
+    "loadingHelp": "操作正在进行，完成后将更新提示。",
     "noteSaved": "备注已保存",
     "operationFailed": "操作未完成",
     "queued": "等待中的消息：%d",

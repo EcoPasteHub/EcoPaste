@@ -320,6 +320,7 @@
     "historyClearing": "Clearing clipboard history…",
     "info": "Information",
     "loading": "Working…",
+    "loadingHelp": "The operation is in progress. This message stays until it finishes.",
     "noteSaved": "Note saved",
     "operationFailed": "Couldn’t complete the action",
     "queued": "Queued: %d",

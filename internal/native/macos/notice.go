@@ -24,7 +24,8 @@ const (
 
 // Notice is passive feedback. A stable ID replaces a previous notice in the
 // same window. Duration overrides the default; a negative duration is sticky.
-// Loading always stays until updated or dismissed.
+// Loading stays until updated or programmatically dismissed; it has no user
+// close action while the operation is running.
 type Notice struct {
 	ID       string
 	Kind     NoticeKind
@@ -73,7 +74,8 @@ func (h *NoticeHandle) Update(n Notice) {
 	})
 }
 
-// Dismiss closes the feedback without cancelling the business operation.
+// Dismiss closes feedback programmatically, including loading feedback after
+// cancellation or when a native dialog takes over. It does not cancel the job.
 func (h *NoticeHandle) Dismiss() {
 	if h == nil {
 		return
