@@ -7,6 +7,7 @@ import (
 	"net/url"
 
 	"github.com/ebitengine/purego/objc"
+	"github.com/nsgo-dev/nsgo/apple"
 )
 
 // Pasteboard types EcoPaste reads and writes.
@@ -40,21 +41,29 @@ func generalPasteboard() objc.ID {
 
 // PasteboardChangeCount returns the system pasteboard's change counter.
 func PasteboardChangeCount() int {
-	return objc.Send[int](generalPasteboard(), sel("changeCount"))
+	var count int
+	apple.WithAutoreleasePool(func() {
+		count = objc.Send[int](generalPasteboard(), sel("changeCount"))
+	})
+	return count
 }
 
 // ReadPasteboard reads every representation EcoPaste can store.
 func ReadPasteboard() (Reading, error) {
-	p := generalPasteboard()
 	var r Reading
-	r.Text = boardString(p, TypeString)
-	r.HTML = boardString(p, TypeHTML)
-	r.RTF = boardString(p, TypeRTF)
-	r.PNG = boardData(p, TypePNG)
-	if len(r.PNG) == 0 {
-		r.PNG = tiffToPNG(boardData(p, TypeTIFF))
-	}
-	r.Files = boardFiles(p)
+	// The watcher runs off the AppKit thread. All returned data is copied
+	// into Go memory before the native snapshot's temporary objects drain.
+	apple.WithAutoreleasePool(func() {
+		p := generalPasteboard()
+		r.Text = boardString(p, TypeString)
+		r.HTML = boardString(p, TypeHTML)
+		r.RTF = boardString(p, TypeRTF)
+		r.PNG = boardData(p, TypePNG)
+		if len(r.PNG) == 0 {
+			r.PNG = tiffToPNG(boardData(p, TypeTIFF))
+		}
+		r.Files = boardFiles(p)
+	})
 	if r.Text == "" && r.HTML == "" && r.RTF == "" && len(r.PNG) == 0 && len(r.Files) == 0 {
 		return Reading{}, nil
 	}
@@ -64,15 +73,18 @@ func ReadPasteboard() (Reading, error) {
 // FrontmostApp reports the application that was active when the
 // pasteboard changed, which is normally the copy's source.
 func FrontmostApp() AppInfo {
-	workspace := objc.ID(class("NSWorkspace")).Send(sel("sharedWorkspace"))
-	app := workspace.Send(sel("frontmostApplication"))
-	if app == 0 {
-		return AppInfo{}
-	}
-	return AppInfo{
-		BundleID: goString(app.Send(sel("bundleIdentifier"))),
-		Name:     goString(app.Send(sel("localizedName"))),
-	}
+	var result AppInfo
+	apple.WithAutoreleasePool(func() {
+		workspace := objc.ID(class("NSWorkspace")).Send(sel("sharedWorkspace"))
+		app := workspace.Send(sel("frontmostApplication"))
+		if app != 0 {
+			result = AppInfo{
+				BundleID: goString(app.Send(sel("bundleIdentifier"))),
+				Name:     goString(app.Send(sel("localizedName"))),
+			}
+		}
+	})
+	return result
 }
 
 // WriteContent is one pasteboard write. HTML and RTF keep the plain text
@@ -88,7 +100,14 @@ type WriteContent struct {
 
 // WritePasteboard replaces the pasteboard with content.
 func WritePasteboard(content WriteContent) error {
-	p := generalPasteboard()
+	var result error
+	apple.WithAutoreleasePool(func() {
+		result = writePasteboard(generalPasteboard(), content)
+	})
+	return result
+}
+
+func writePasteboard(p objc.ID, content WriteContent) error {
 	p.Send(sel("clearContents"))
 
 	if len(content.Files) > 0 {
