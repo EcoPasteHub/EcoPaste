@@ -467,8 +467,17 @@ var (
 // Redact masks credentials that should never reach a log file. Callers must
 // still avoid recording clipboard content and other sensitive user data.
 func Redact(text string) string {
-	text = privateKeyPattern.ReplaceAllString(text, "[private key]")
-	text = labeledSecret.ReplaceAllString(text, `${1}***`)
-	text = urlCredentials.ReplaceAllString(text, `${1}***@`)
-	return tokenValue.ReplaceAllString(text, "***")
+	if privateKeyPattern.MatchString(text) {
+		text = privateKeyPattern.ReplaceAllString(text, "[private key]")
+	}
+	if labeledSecret.MatchString(text) {
+		text = labeledSecret.ReplaceAllString(text, `${1}***`)
+	}
+	if urlCredentials.MatchString(text) {
+		text = urlCredentials.ReplaceAllString(text, `${1}***@`)
+	}
+	if tokenValue.MatchString(text) {
+		text = tokenValue.ReplaceAllString(text, "***")
+	}
+	return text
 }
