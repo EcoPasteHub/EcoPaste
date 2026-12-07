@@ -49,6 +49,15 @@
       "plain": "已识别明文备份。"
     }
   },
+  "crypto": {
+    "clear": "清除密码",
+    "cleared": "默认密码已清除",
+    "description": "保存在系统凭据存储中，不包含在备份中。",
+    "manage": "管理",
+    "placeholder": "输入新的默认密码",
+    "saved": "默认密码已保存",
+    "title": "默认加密密码"
+  },
   "schema": {
     "captureKinds": {
       "files": "文件和文件夹",
@@ -332,7 +341,7 @@
       },
       "diagnostics": {
         "resetPreferences": {
-          "confirmContent": "这会恢复所有偏好默认值，但不会删除剪贴板历史记录。",
+          "confirmContent": "这会恢复所有偏好默认值并清除默认加密密码，但不会删除剪贴板历史记录。",
           "confirmTitle": "重置所有偏好？",
           "controlLabel": "重置",
           "description": "恢复所有偏好默认值，同时保留历史记录。",

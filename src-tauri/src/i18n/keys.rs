@@ -1,5 +1,7 @@
 #[derive(Debug, Clone, Copy)]
 pub enum ClipboardMenuKey {
+    Encrypt,
+    Decrypt,
     Paste,
     PasteAsPlainText,
     PasteAsPath,
@@ -21,6 +23,12 @@ pub enum ClipboardMenuKey {
 
 #[derive(Debug, Clone, Copy)]
 pub enum CommandKey {
+    CryptoPasswordUnavailable,
+    CryptoCredentialUnavailable,
+    CryptoPasswordRequired,
+    CryptoTextRequired,
+    CryptoPlainUnavailable,
+    CryptoInvalid,
     DragSourceFilesMissing,
     DragImageMissing,
     DragTextEmpty,

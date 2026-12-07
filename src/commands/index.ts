@@ -331,6 +331,33 @@ const call = async <T>(
   }
 };
 
+export const transformClipboardText = (
+  id: string,
+  password: string,
+  decrypting: boolean,
+) => {
+  return call<boolean>(
+    TAURI_COMMAND.TRANSFORM_CLIPBOARD_TEXT,
+    "commands:labels.crypto",
+    { decrypting, id, password },
+  );
+};
+
+export const setClipboardCryptoPassword = (password: string) => {
+  return call<void>(
+    TAURI_COMMAND.SET_CLIPBOARD_CRYPTO_PASSWORD,
+    "commands:labels.crypto",
+    { password },
+  );
+};
+
+export const clearClipboardCryptoPassword = () => {
+  return call<void>(
+    TAURI_COMMAND.CLEAR_CLIPBOARD_CRYPTO_PASSWORD,
+    "commands:labels.crypto",
+  );
+};
+
 /**
  * 拉取设置首屏快照；后续刷新走 `settings://updated` 事件。
  */

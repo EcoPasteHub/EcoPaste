@@ -1,4 +1,14 @@
 {
+  "crypto": {
+    "decrypt": "Decrypt text",
+    "decrypted": "Decrypted text copied",
+    "encrypt": "Encrypt text",
+    "encrypted": "Encrypted text copied",
+    "encryptedContent": "Encrypted content",
+    "messageLimit": "The encrypted message may exceed your messaging app's limit.",
+    "notSaved": "Copied, but could not save to history",
+    "passwordHint": "Leave blank to use the default password"
+  },
   "empty": {
     "categories": {
       "files": "file",
