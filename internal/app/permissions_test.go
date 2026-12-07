@@ -105,7 +105,6 @@ func TestPermissionManagerRunsInWindowlessApplicationScope(t *testing.T) {
 	}
 	app.CloseGuide()
 	app.Advance(permissionRefreshDelay)
-	want.Accessibility = core.PermissionDenied
 	if calls != 1 || app.Guide != "" || len(published) != 2 || published[1] != want {
 		t.Fatalf("windowless cancellation = %q, callbacks %d, publications %v", app.Guide, calls, published)
 	}
@@ -184,11 +183,11 @@ func TestPermissionRequestReportsSettingsFailure(t *testing.T) {
 	}
 }
 
-func TestPermissionRequestDiscardsReplacedRequestAnswers(t *testing.T) {
+func TestPermissionRequestDiscardsReplacedStatusAnswers(t *testing.T) {
 	f := startPermissionFixture(t)
-	var requests []func(core.PermissionStatus)
-	f.manager.backend.request = func(_ core.Permission, done func(core.PermissionStatus)) {
-		requests = append(requests, done)
+	var checks []func(core.PermissionStatus)
+	f.manager.backend.check = func(_ core.Permission, done func(core.PermissionStatus)) {
+		checks = append(checks, done)
 	}
 	var completed []core.Permission
 	for _, permission := range []core.Permission{core.PermissionAccessibility, core.PermissionFullDiskAccess} {
@@ -200,12 +199,12 @@ func TestPermissionRequestDiscardsReplacedRequestAnswers(t *testing.T) {
 		})
 		f.app.Settle()
 	}
-	requests[0](core.PermissionUnavailable)
+	checks[0](core.PermissionUnavailable)
 	if !slices.Equal(completed, []core.Permission{core.PermissionAccessibility}) || len(f.app.PermissionSettings) != 0 {
-		t.Fatalf("stale request ran: completed %v, settings %v", completed, f.app.PermissionSettings)
+		t.Fatalf("stale status answer ran: completed %v, settings %v", completed, f.app.PermissionSettings)
 	}
 	f.app.Permissions[core.PermissionFullDiskAccess] = core.PermissionDenied
-	requests[1](core.PermissionDenied)
+	checks[1](core.PermissionDenied)
 	f.app.Settle()
 	if f.app.Guide != core.PermissionFullDiskAccess {
 		t.Fatalf("active request guide = %q", f.app.Guide)
@@ -295,8 +294,10 @@ func TestPermissionRefreshMayBeCalledFromOtherGoroutines(t *testing.T) {
 func TestPermissionCloseIgnoresPendingAnswersAndActions(t *testing.T) {
 	f := startPermissionFixture(t)
 	var checks []func(core.PermissionStatus)
+	check := f.manager.backend.check
 	f.manager.backend.check = func(_ core.Permission, done func(core.PermissionStatus)) { checks = append(checks, done) }
 	f.app.Advance(permissionRefreshDelay)
+	f.manager.backend.check = check
 	f.app.Permissions[core.PermissionAccessibility] = core.PermissionDenied
 	var calls int
 	f.manager.RequestPermission(core.PermissionAccessibility, func(error) { calls++ })

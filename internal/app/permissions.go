@@ -15,7 +15,6 @@ const permissionRefreshDelay = 80 * time.Millisecond
 type permissionBackend struct {
 	check        func(core.Permission, func(core.PermissionStatus))
 	reset        func(core.Permission, func(error)) func()
-	request      func(core.Permission, func(core.PermissionStatus))
 	openSettings func(core.Permission, func(bool))
 	guide        func(core.Permission, func(core.PermissionStatus)) func()
 }
@@ -44,7 +43,7 @@ func newPermissionManager(cx *core.Scope, changed func()) *permissionManager {
 	m := &permissionManager{
 		cx: cx, publish: macos.SetPermissionState, changed: changed,
 		backend: permissionBackend{
-			check: cx.PermissionStatus, reset: newPermissionReset(cx, macos.ResetPermission), request: cx.RequestPermission,
+			check: cx.PermissionStatus, reset: newPermissionReset(cx, macos.ResetPermission),
 			openSettings: cx.OpenPermissionSettings,
 			guide: func(p core.Permission, done func(core.PermissionStatus)) func() {
 				return desktop.GuidePermission(cx, p, desktop.GuideOptions{Name: "EcoPaste"}, done)
@@ -134,7 +133,7 @@ func (m *permissionManager) RequestPermission(p core.Permission, done func(error
 				m.finish(action, i18n.Error(i18n.ErrorPermissionReset))
 				return
 			}
-			m.request(action)
+			m.checkAndOpenSettings(action)
 		})
 		if m.current(action) {
 			action.cancelReset = cancel
@@ -144,8 +143,10 @@ func (m *permissionManager) RequestPermission(p core.Permission, done func(error
 	})
 }
 
-func (m *permissionManager) request(action *permissionAction) {
-	m.backend.request(action.permission, func(status core.PermissionStatus) {
+func (m *permissionManager) checkAndOpenSettings(action *permissionAction) {
+	// RequestPermission would show the system's AX prompt before the settings
+	// page. The settings action only needs a passive status check and navigation.
+	m.backend.check(action.permission, func(status core.PermissionStatus) {
 		if !m.current(action) {
 			return
 		}

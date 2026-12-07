@@ -16,7 +16,7 @@ func completePermissionReset(_ core.Permission, done func(error)) func() {
 	return func() {}
 }
 
-func TestPermissionRequestWaitsForResetBeforeRequestingAndOpening(t *testing.T) {
+func TestPermissionRequestWaitsForResetBeforeCheckingAndOpening(t *testing.T) {
 	for _, permission := range []core.Permission{core.PermissionAccessibility, core.PermissionFullDiskAccess} {
 		t.Run(string(permission), func(t *testing.T) {
 			f := startPermissionFixture(t)
@@ -31,10 +31,10 @@ func TestPermissionRequestWaitsForResetBeforeRequestingAndOpening(t *testing.T) 
 				resetDone = done
 				return func() {}
 			}
-			request, open, guide := f.manager.backend.request, f.manager.backend.openSettings, f.manager.backend.guide
-			f.manager.backend.request = func(p core.Permission, done func(core.PermissionStatus)) {
-				order = append(order, "request")
-				request(p, done)
+			check, open, guide := f.manager.backend.check, f.manager.backend.openSettings, f.manager.backend.guide
+			f.manager.backend.check = func(p core.Permission, done func(core.PermissionStatus)) {
+				order = append(order, "check")
+				check(p, done)
 			}
 			f.manager.backend.openSettings = func(p core.Permission, done func(bool)) {
 				order = append(order, "open")
@@ -57,7 +57,7 @@ func TestPermissionRequestWaitsForResetBeforeRequestingAndOpening(t *testing.T) 
 			}
 			resetDone(nil)
 			f.app.Settle()
-			if !slices.Equal(order, []string{"reset", "request", "open", "guide"}) || f.app.Guide != permission || completions != 0 {
+			if !slices.Equal(order, []string{"reset", "check", "open", "guide"}) || f.app.Guide != permission || completions != 0 {
 				t.Fatalf("reset success order = %v, guide %q, completions %d", order, f.app.Guide, completions)
 			}
 			f.app.CloseGuide()
@@ -77,7 +77,7 @@ func TestPermissionResetFailureStopsAuthorizationAndRefreshes(t *testing.T) {
 		done(errors.New("reset command failed"))
 		return func() {}
 	}
-	f.manager.backend.request = func(core.Permission, func(core.PermissionStatus)) { t.Error("requested after failed reset") }
+	f.manager.backend.openSettings = func(core.Permission, func(bool)) { t.Error("opened settings after failed reset") }
 	var result error
 	var calls int
 	f.manager.RequestPermission(core.PermissionAccessibility, func(err error) { result, calls = err, calls+1 })
@@ -91,26 +91,43 @@ func TestPermissionResetFailureStopsAuthorizationAndRefreshes(t *testing.T) {
 	}
 }
 
-func TestPermissionGrantedActionsAlwaysReset(t *testing.T) {
+func TestPermissionActionsOpenSettingsWithoutPrompting(t *testing.T) {
 	for _, permission := range []core.Permission{core.PermissionAccessibility, core.PermissionFullDiskAccess} {
-		t.Run(string(permission), func(t *testing.T) {
-			f := startPermissionFixture(t)
-			f.app.Permissions[permission] = core.PermissionGranted
-			var completed int
-			for range 2 {
-				f.manager.RequestPermission(permission, func(err error) {
-					if err != nil {
-						t.Errorf("granted request returned %v", err)
+		for _, status := range []core.PermissionStatus{core.PermissionNotAsked, core.PermissionDenied, core.PermissionGranted, core.PermissionUnknown} {
+			t.Run(string(permission)+"/"+status.String(), func(t *testing.T) {
+				f := startPermissionFixture(t)
+				f.app.Permissions[permission] = status
+				// A system prompt would consume this answer and change NotAsked to Granted.
+				f.app.PermissionAnswers[permission] = core.PermissionGranted
+				var completed int
+				for range 2 {
+					f.manager.RequestPermission(permission, func(err error) {
+						if err != nil {
+							t.Errorf("authorization returned %v", err)
+						}
+						completed++
+					})
+					f.app.Settle()
+					if got := f.app.Permissions[permission]; got != status {
+						t.Fatalf("authorization prompted or changed status: got %v, want %v", got, status)
 					}
-					completed++
-				})
-				f.app.Settle()
-			}
-			want := []core.Permission{permission, permission}
-			if !slices.Equal(f.resets, want) || !slices.Equal(f.app.PermissionSettings, want) || completed != 2 || f.app.Guide != "" {
-				t.Fatalf("granted actions resets %v, settings %v, completions %d, guide %q", f.resets, f.app.PermissionSettings, completed, f.app.Guide)
-			}
-		})
+				}
+				want := []core.Permission{permission, permission}
+				wantGuide := permission
+				if status.Allowed() {
+					wantGuide = ""
+				}
+				if !slices.Equal(f.resets, want) || !slices.Equal(f.app.PermissionSettings, want) || f.app.Guide != wantGuide {
+					t.Fatalf("actions resets %v, settings %v, guide %q", f.resets, f.app.PermissionSettings, f.app.Guide)
+				}
+				if wantGuide != "" {
+					f.app.CloseGuide()
+				}
+				if completed != 2 {
+					t.Fatalf("authorization completions = %d", completed)
+				}
+			})
+		}
 	}
 }
 
