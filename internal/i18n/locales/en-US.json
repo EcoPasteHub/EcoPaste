@@ -244,7 +244,9 @@
     "trayNotReady": "The menu bar icon is not ready",
     "unknownCaptureKind": "Unknown capture type %q",
     "unknownSetting": "Unknown setting %q",
-    "writeDataFile": "Write data file %s: %w"
+    "writeDataFile": "Write data file %s: %w",
+    "permissionSettings": "Could not open the system permission settings. Please try again.",
+    "permissionUnavailable": "This permission is currently unavailable. Please try again."
   },
   "file": {
     "folder": "Folder",
@@ -387,7 +389,12 @@
   "permission": {
     "granted": "Granted",
     "notGranted": "Not Granted",
-    "openSettings": "Open Settings"
+    "openSettings": "Open Settings",
+    "limited": "Limited",
+    "notAsked": "Not Requested",
+    "notGated": "Not Required",
+    "unavailable": "Unavailable",
+    "unknown": "Unknown"
   },
   "preview": {
     "imageLabel": "Clipboard image preview",

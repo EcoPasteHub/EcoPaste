@@ -17,6 +17,7 @@ import (
 )
 
 type historyModel struct {
+	permissions  *permissionManager
 	runtime      *clipboardRuntime
 	store        *settings.Store
 	openSettings func(string)

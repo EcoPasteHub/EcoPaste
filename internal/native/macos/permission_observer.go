@@ -18,35 +18,32 @@ var (
 
 type permissionObserver struct {
 	target         objc.ID
-	cache          *permissionCache
 	settingsActive bool
 	pending        bool
-	changed        func()
+	refresh        func()
 }
 
-// ObservePermissions initializes the shared grants and refreshes them after a
-// visit to System Settings, including returns to a nonactivating clipboard panel.
+// ObservePermissions signals when application or session activity can reveal a
+// permission change, including returns to a nonactivating clipboard panel.
 // The returned function removes observation when the application quits.
-func ObservePermissions(changed func()) func() {
+func ObservePermissions(refresh func()) func() {
 	var observer *permissionObserver
 	onMain(func() {
-		observer = observePermissions(&permissionGrants, changed)
+		observer = observePermissions(refresh)
 	})
 	return func() { onMain(observer.close) }
 }
 
-func observePermissions(cache *permissionCache, changed func()) *permissionObserver {
+func observePermissions(refresh func()) *permissionObserver {
 	permissionObserverOnce.Do(registerPermissionObserver)
-	cache.current()
 	workspace := objc.ID(class("NSWorkspace")).Send(sel("sharedWorkspace"))
 	front := workspace.Send(sel("frontmostApplication"))
 	settingsActive := goString(front.Send(sel("bundleIdentifier"))) == systemSettingsBundleID
 	observer := &permissionObserver{
 		target:         objc.ID(permissionObserverClass).Send(sel("new")),
-		cache:          cache,
 		settingsActive: settingsActive,
 		pending:        settingsActive,
-		changed:        changed,
+		refresh:        refresh,
 	}
 	permissionObservers[observer.target] = observer
 	center := objc.ID(class("NSNotificationCenter")).Send(sel("defaultCenter"))
@@ -61,6 +58,10 @@ func observePermissions(cache *permissionCache, changed func()) *permissionObser
 		workspaceCenter.Send(sel("addObserver:selector:name:object:"), observer.target,
 			sel("permissionSettingsChanged:"), nsString(name), objc.ID(0))
 	}
+	for _, name := range []string{"NSWorkspaceDidWakeNotification", "NSWorkspaceSessionDidBecomeActiveNotification"} {
+		workspaceCenter.Send(sel("addObserver:selector:name:object:"), observer.target,
+			sel("permissionReturn:"), nsString(name), objc.ID(0))
+	}
 	return observer
 }
 
@@ -69,7 +70,8 @@ func registerPermissionObserver() {
 	permissionObserverClass, err = objc.RegisterClass("EcoPastePermissionObserver", class("NSObject"), nil, nil, []objc.MethodDef{
 		{Cmd: sel("permissionReturn:"), Fn: func(self objc.ID, _ objc.SEL, _ objc.ID) {
 			if observer := permissionObservers[self]; observer != nil {
-				observer.refreshPending()
+				// TCC can also change outside System Settings, for example via MDM.
+				observer.signalRefresh()
 			}
 		}},
 		{Cmd: sel("permissionWindowResigned:"), Fn: func(self objc.ID, _ objc.SEL, _ objc.ID) {
@@ -106,12 +108,13 @@ func (o *permissionObserver) refreshPending() {
 	if !o.pending {
 		return
 	}
+	o.signalRefresh()
+}
+
+func (o *permissionObserver) signalRefresh() {
 	o.pending = false
-	if o.cache.refresh() {
-		refreshOpenPermissionLabels()
-		if o.changed != nil {
-			o.changed()
-		}
+	if o.refresh != nil {
+		o.refresh()
 	}
 }
 
@@ -125,5 +128,7 @@ func (o *permissionObserver) close() {
 	delete(permissionObservers, o.target)
 	o.target.Send(sel("release"))
 	o.target = 0
-	o.changed = nil
+	o.pending = false
+	o.settingsActive = false
+	o.refresh = nil
 }

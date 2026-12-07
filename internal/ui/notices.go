@@ -16,8 +16,9 @@ type noticeCommands interface {
 // windowNotices keeps feedback bound to the view that started the action.
 // Commands preserve repeated events, unlike a string signal with equal values.
 type windowNotices struct {
-	ctx    context.Context
-	target noticeCommands
+	ctx         context.Context
+	target      noticeCommands
+	permissions PermissionRequests
 }
 
 func newWindowNotices(cx *core.Scope, target noticeCommands) *windowNotices {
@@ -49,5 +50,26 @@ func (n *windowNotices) success(title i18n.Key) {
 func (n *windowNotices) fullDiskAccessRequired() {
 	n.failureWithAction("full-disk-access-permission", i18n.NoticeOperationFailed,
 		i18n.Error(i18n.ErrorFullDiskAccessPermission),
-		macos.NewNoticeAction(i18n.T(i18n.PermissionOpenSettings), macos.OpenFullDiskAccessSettings))
+		n.permissionAction(core.PermissionFullDiskAccess))
+}
+
+// PermissionRequests lets application services own the system permission flow.
+type PermissionRequests interface {
+	RequestPermission(core.Permission, func(error))
+}
+
+func requestPermission(model PermissionRequests, permission core.Permission, notices *windowNotices) {
+	if model == nil || notices == nil || notices.ctx.Err() != nil {
+		return
+	}
+	model.RequestPermission(permission, func(err error) {
+		notices.failure(i18n.NoticeOperationFailed, err)
+	})
+}
+
+func (n *windowNotices) permissionAction(permission core.Permission) *macos.NoticeAction {
+	model := n.permissions
+	return macos.NewNoticeAction(i18n.T(i18n.PermissionOpenSettings), func() {
+		requestPermission(model, permission, n)
+	})
 }

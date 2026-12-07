@@ -29,14 +29,16 @@ func Run(app *core.Scope) {
 	activation := instanceRequests(app)
 	var history ui.HistoryModel
 	var runtime *clipboardRuntime
-	stopPermissions := macos.ObservePermissions(func() {
-		app.Post(func() {
-			if runtime != nil {
-				runtime.Signal()
-			}
-		})
+	permissions := newPermissionManager(app, func() {
+		if runtime != nil {
+			runtime.Signal()
+		}
 	})
-	app.OnQuit(func(context.Context) { stopPermissions() })
+	stopPermissions := macos.ObservePermissions(permissions.Refresh)
+	app.OnQuit(func(context.Context) {
+		stopPermissions()
+		permissions.Close()
+	})
 	var openSettings func()
 	var hotKeys *hotKeySet
 	var tray *desktop.Tray
@@ -57,6 +59,7 @@ func Run(app *core.Scope) {
 		syncStoredSettings(app, store)
 		wiring = &settingsWiring{
 			app:                  app,
+			permissions:          permissions,
 			store:                store,
 			logger:               logger,
 			hotKeys:              manager,
@@ -76,6 +79,7 @@ func Run(app *core.Scope) {
 			history = newHistoryModel(runtime, store)
 			if model, ok := history.(*historyModel); ok {
 				model.openSettings = wiring.openTab
+				model.permissions = permissions
 			}
 		}
 	}

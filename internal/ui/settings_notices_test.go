@@ -15,9 +15,10 @@ type settingsNoticeModel struct {
 	err error
 }
 
-func (*settingsNoticeModel) Load() macos.SettingsValues { return macos.SettingsValues{} }
-func (m *settingsNoticeModel) Apply(string, any) error  { return m.err }
-func (*settingsNoticeModel) SuspendShortcuts(bool)      {}
+func (*settingsNoticeModel) Load() macos.SettingsValues                     { return macos.SettingsValues{} }
+func (m *settingsNoticeModel) Apply(string, any) error                      { return m.err }
+func (*settingsNoticeModel) SuspendShortcuts(bool)                          {}
+func (*settingsNoticeModel) RequestPermission(core.Permission, func(error)) {}
 
 func TestSettingsFailureRestoresControlsAndPreservesRepeatedNotices(t *testing.T) {
 	posts := make(chan func(), 8)

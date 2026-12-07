@@ -171,7 +171,7 @@ nsgo build -id com.ayangweb.eco-paste.dev -output <tmp> cmd/ecopaste
 | `desktop.RequestQuit` / `RequestRestart` + `QuitRequest.Forced`（v0.3.0） | `desktop.SetShutdownMode(..., ShutdownOnExplicit)`、`app.OnQuit` 清理、`desktop.Restart` | **不采用** | 本项目没有需要确认的未保存状态，也没有 `OnQuitRequest` 处理器；直接退出/重启的语义即所需 |
 | `desktop.MenuIcon`（v0.3.x） | `internal/menu` 构造的文字菜单项 | **不采用** | 当前菜单设计为纯文字；加图标属视觉调整，非升级必需 |
 | `desktop.StandardDir` / `UserDir`（v0.3.x） | `internal/storage` 自管理数据目录（支持自定义目录、`storage.json` 锚点） | **不适用** | 项目的数据目录契约是 2.0.0 基线的一部分，不能换成系统标准目录 |
-| 新增 `PermissionContacts/Photos/Automation/Notifications`（v0.3.0） | `internal/native/macos/permission.go` 全盘访问探测 | **不适用** | NSGo 权限系统仍不覆盖本项目需要的全盘访问探测，继续保留自研 |
+| 新增 `PermissionContacts/Photos/Automation/Notifications`（v0.3.0） | `internal/native/macos/permission.go` 全盘访问探测 | **不适用** | 此为 v0.3.x 当时评估；2026-12-07 已重新核对现有 v0.5.0 的 FullDiskAccess、RequestPermission 与 GuidePermission 并采用，结论以 `10-permission-management.md` 为准 |
 | `core.Style.GlassInteractive`、`ui/terminal`、`gpu`、`cloud`、`gameservices`、`gamepad` 等 | 无 | **不适用** | UI 为纯 AppKit，不使用 NSGo 视图/GPU/终端组件，当前只支持 macOS |
 
 ### 3.1 结论

@@ -3,124 +3,82 @@
 package macos
 
 import (
-	"os"
-	"path/filepath"
 	"sync"
 
 	"github.com/ebitengine/purego"
-	"github.com/ebitengine/purego/objc"
-)
-
-const (
-	accessibilitySettingsURL  = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
-	fullDiskAccessSettingsURL = "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles"
+	"github.com/nsgo-dev/nsgo/core"
 )
 
 var (
 	accessibilityCheckOnce sync.Once
 	axIsProcessTrusted     func() bool
-	permissionGrants       = permissionCache{detect: func() permissionState {
-		return permissionState{
-			accessibility:  detectAccessibility(),
-			fullDiskAccess: detectFullDiskAccess(),
-		}
+	permissionGrants       = permissionCache{state: PermissionState{
+		Accessibility: core.PermissionUnknown, FullDiskAccess: core.PermissionUnknown,
 	}}
 )
 
-type permissionState struct {
-	accessibility  bool
-	fullDiskAccess bool
+// PermissionState is one coherent snapshot of the permissions used by EcoPaste.
+// Unknown must remain distinct from a refusal when macOS cannot tell the status.
+type PermissionState struct {
+	Accessibility  core.PermissionStatus
+	FullDiskAccess core.PermissionStatus
 }
 
 type permissionCache struct {
-	mu          sync.Mutex
-	initialized bool
-	state       permissionState
-	detect      func() permissionState
+	mu    sync.RWMutex
+	state PermissionState
 }
 
-func (c *permissionCache) current() permissionState {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if !c.initialized {
-		c.refreshLocked()
-	}
+func (c *permissionCache) current() PermissionState {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
 	return c.state
 }
 
-func (c *permissionCache) refresh() bool {
+func (c *permissionCache) update(state PermissionState) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.refreshLocked()
+	if c.state == state {
+		return false
+	}
+	c.state = state
+	return true
 }
 
-func (c *permissionCache) refreshLocked() bool {
-	previous := c.state
-	c.state = c.detect()
-	c.initialized = true
-	return previous != c.state
+// PermissionStatuses returns the last snapshot checked through NSGo.
+func PermissionStatuses() PermissionState {
+	return permissionGrants.current()
 }
 
-// AccessibilityGranted returns the shared cached grant used by automatic paste.
+// SetPermissionState publishes the application coordinator's NSGo results.
+func SetPermissionState(state PermissionState) bool {
+	if !permissionGrants.update(state) {
+		return false
+	}
+	onMain(refreshOpenPermissionLabels)
+	return true
+}
+
+// AccessibilityGranted checks immediately before a synchronous paste action.
+// NSGo's asynchronous status API cannot guard the subsequent CGEventPost calls
+// against a grant revoked since the last application activation.
 func AccessibilityGranted() bool {
-	return permissionGrants.current().accessibility
-}
-
-// FullDiskAccessGranted returns the shared cached grant used by file previews.
-func FullDiskAccessGranted() bool {
-	return permissionGrants.current().fullDiskAccess
-}
-
-func detectAccessibility() bool {
 	accessibilityCheckOnce.Do(func() {
 		services, err := purego.Dlopen("/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices",
 			purego.RTLD_GLOBAL|purego.RTLD_NOW)
 		if err != nil {
 			return
 		}
-		purego.RegisterLibFunc(&axIsProcessTrusted, services, "AXIsProcessTrusted")
+		address, err := purego.Dlsym(services, "AXIsProcessTrusted")
+		if err == nil {
+			purego.RegisterFunc(&axIsProcessTrusted, address)
+		}
 	})
 	return axIsProcessTrusted != nil && axIsProcessTrusted()
 }
 
-// A readable TCC database provides the existing full-disk-access capability probe.
-func detectFullDiskAccess() bool {
-	paths := []string{"/Library/Application Support/com.apple.TCC/TCC.db"}
-	if home, err := os.UserHomeDir(); err == nil {
-		paths = append(paths, filepath.Join(home, "Library/Application Support/com.apple.TCC/TCC.db"))
-	}
-	return fullDiskAccessGranted(paths, probeReadable)
-}
-
-func fullDiskAccessGranted(paths []string, probe func(string) error) bool {
-	for _, path := range paths {
-		if probe(path) == nil {
-			return true
-		}
-	}
-	return false
-}
-
-func probeReadable(path string) error {
-	file, err := os.Open(path)
-	if err != nil {
-		return err
-	}
-	return file.Close()
-}
-
-// OpenAccessibilitySettings opens the privacy pane for accessibility.
-func OpenAccessibilitySettings() {
-	openSettingsURL(accessibilitySettingsURL)
-}
-
-// OpenFullDiskAccessSettings opens the privacy pane for full disk access.
-func OpenFullDiskAccessSettings() {
-	openSettingsURL(fullDiskAccessSettingsURL)
-}
-
-func openSettingsURL(raw string) {
-	workspace := objc.ID(class("NSWorkspace")).Send(sel("sharedWorkspace"))
-	url := objc.ID(class("NSURL")).Send(sel("URLWithString:"), nsString(raw))
-	workspace.Send(sel("openURL:"), url)
+// FullDiskAccessGranted reports the capability NSGo last observed. macOS has no
+// authoritative public Full Disk Access query; unknown never authorizes a read.
+func FullDiskAccessGranted() bool {
+	return PermissionStatuses().FullDiskAccess.Allowed()
 }

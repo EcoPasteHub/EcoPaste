@@ -63,6 +63,7 @@ func newHistoryPanel(cx *core.Scope, model HistoryModel, hide func()) *historyPa
 		language: i18n.Watch(cx),
 	}
 	p.notices = newWindowNotices(cx, p.ref)
+	p.notices.permissions = model
 	p.rows = core.NewMemoFunc(cx, func() []macos.HistoryRow {
 		i18n.Watch(cx)
 		return historyRows(p.items.Get())

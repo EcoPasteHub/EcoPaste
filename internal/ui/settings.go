@@ -14,6 +14,7 @@ import (
 // SettingsModel reads and writes the persisted settings. Apply receives
 // a native control's path and its new value.
 type SettingsModel interface {
+	PermissionRequests
 	Load() macos.SettingsValues
 	Apply(path string, value any) error
 	SuspendShortcuts(bool)
@@ -76,6 +77,10 @@ func SettingsWindow(model SettingsModel) func(*core.Scope) core.Node {
 						case "suspendShortcuts":
 							suspended, _ := data.(bool)
 							model.SuspendShortcuts(suspended)
+						case "requestPermission":
+							if permission, ok := data.(core.Permission); ok {
+								requestPermission(model, permission, notices)
+							}
 						case "change":
 							change, ok := data.(macos.SettingsChange)
 							if !ok {

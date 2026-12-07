@@ -8,11 +8,13 @@ import (
 
 	"github.com/EcoPasteHub/EcoPaste/internal/i18n"
 	"github.com/ebitengine/purego/objc"
+	"github.com/nsgo-dev/nsgo/core"
 )
 
 func (v *SettingsView) copyDiagnostics() {
+	state := PermissionStatuses()
 	report := formatDiagnosticReport(diagnosticVersion(), diagnosticSystemVersion(),
-		v.lastValues.DataDir, AccessibilityGranted(), FullDiskAccessGranted())
+		v.lastValues.DataDir, state.Accessibility, state.FullDiskAccess)
 	if writePlainText(report) {
 		v.notices.show(Notice{Kind: NoticeSuccess, Title: i18n.T(i18n.SettingsCopied)}, time.Now())
 	} else {
@@ -37,16 +39,28 @@ func diagnosticSystemVersion() string {
 	return "macOS " + strings.TrimPrefix(text, "Version ")
 }
 
-func formatDiagnosticReport(version, system, dataDir string, accessibility, fullDisk bool) string {
+func formatDiagnosticReport(version, system, dataDir string, accessibility, fullDisk core.PermissionStatus) string {
 	return i18n.Tf(i18n.SettingsReport, version, system, dataDir,
 		permissionText(accessibility), permissionText(fullDisk))
 }
 
-func permissionText(granted bool) string {
-	if granted {
-		return i18n.T(i18n.PermissionGranted)
+func permissionText(status core.PermissionStatus) string {
+	key := i18n.PermissionUnknown
+	switch status {
+	case core.PermissionGranted:
+		key = i18n.PermissionGranted
+	case core.PermissionDenied:
+		key = i18n.PermissionNotGranted
+	case core.PermissionNotAsked:
+		key = i18n.PermissionNotAsked
+	case core.PermissionUnavailable:
+		key = i18n.PermissionUnavailable
+	case core.PermissionLimited:
+		key = i18n.PermissionLimited
+	case core.PermissionNotGated:
+		key = i18n.PermissionNotGated
 	}
-	return i18n.T(i18n.PermissionNotGranted)
+	return i18n.T(key)
 }
 
 func writePlainText(text string) bool {

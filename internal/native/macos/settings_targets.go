@@ -7,6 +7,7 @@ import (
 
 	"github.com/EcoPasteHub/EcoPaste/internal/i18n"
 	"github.com/ebitengine/purego/objc"
+	"github.com/nsgo-dev/nsgo/core"
 )
 
 func emitSettingsChange(sender objc.ID, path string, value any) {
@@ -108,12 +109,16 @@ func settingsDefaultDataDirPressed(_ objc.ID, _ objc.SEL, sender objc.ID) {
 	v.cx.Emit("change", SettingsChange{Path: "general.defaultDataDir", Value: true})
 }
 
-func settingsAccessibilityPermissionPressed(objc.ID, objc.SEL, objc.ID) {
-	OpenAccessibilitySettings()
+func settingsAccessibilityPermissionPressed(_ objc.ID, _ objc.SEL, sender objc.ID) {
+	if view := settingsViews[sender]; view != nil {
+		view.cx.Emit("requestPermission", core.PermissionAccessibility)
+	}
 }
 
-func settingsFullDiskAccessPermissionPressed(objc.ID, objc.SEL, objc.ID) {
-	OpenFullDiskAccessSettings()
+func settingsFullDiskAccessPermissionPressed(_ objc.ID, _ objc.SEL, sender objc.ID) {
+	if view := settingsViews[sender]; view != nil {
+		view.cx.Emit("requestPermission", core.PermissionFullDiskAccess)
+	}
 }
 
 func refreshOpenPermissionLabels() {

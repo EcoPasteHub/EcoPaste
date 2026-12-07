@@ -50,7 +50,7 @@ func init() {
 }
 
 // SendPaste posts Command-V to the frontmost application. The caller must check
-// the application's shared accessibility grant before posting input events.
+// accessibility immediately before posting input events.
 func SendPaste() error {
 	source := uintptr(0)
 	down := cgEventCreateKeyboardEvent(source, keyV, true)

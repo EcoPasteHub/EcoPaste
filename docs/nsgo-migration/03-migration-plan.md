@@ -282,11 +282,11 @@ internal/native/macos/
 3. 权限：
    - 辅助功能、完全磁盘访问、通知（如使用）。
    - 权限状态检测、系统设置跳转、失败提示。
-   - 辅助功能和完全磁盘访问由 `internal/native/macos/permission.go` 统一维护进程内缓存，启动初始化；列表、预览、粘贴、权限标签和诊断均复用缓存，不在业务操作中探测系统权限。
-   - `permission_observer.go` 在应用启动时注册全局监听：进入系统设置标记待刷新，离开系统设置或 EcoPaste 窗口重新成为 key 时刷新一次；非激活面板把焦点还给仍在前台的系统设置时重新标记，覆盖反复授权/撤销后的快捷键唤起。合并同一次返回产生的应用与窗口通知，不使用定时轮询；退出时移除两套通知中心的监听。
+   - 辅助功能和完全磁盘访问由 `internal/app/permissions.go` 复用 NSGo v0.5.0 的公开权限服务；两项检测完成后统一发布 `PermissionState`，保留 unknown/unavailable。权限标签、诊断和文件预览共享快照，不重复实现磁盘探测。选型、Swift 桥接实验及能力边界见 [10-permission-management.md](./10-permission-management.md)。
+   - `permission_observer.go` 在应用/窗口恢复焦点、系统设置往返、唤醒或会话恢复时通知 app；80ms 合并密集刷新，旧检测结果不得覆盖新轮次。非激活面板重获 key 也刷新，不仅依赖系统设置访问。应用不新增常驻权限轮询。
    - 权限变化同步更新已打开的系统设置页，并通过既有历史更新信号重载列表、清除旧预览。文件类型的单张图片仅在完全磁盘访问缓存已授权且实际可解码时读取图片，否则沿用普通文件布局/文本预览；剪贴板原生图片不受此门控影响。
    - 完全磁盘访问未授权时，单图片文件的列表结果和预览结果携带权限提示标记；UI 保留降级展示，同时复用「操作未完成」Toast 和箭头进入完全磁盘访问设置。无法获取图片路径元数据时也保留授权提示；普通文件、目录及多文件不额外提示。连续列表刷新和追加分页不重复弹出，授权恢复或重新打开面板后可再次提示；显式 Space 重试沿用同一 Toast ID 更新提示。
-   - 粘贴写回前及延迟发送 `⌘V` 前均读取同一辅助功能缓存；未授权时返回既有 `keystroke.ErrPermission`，继续复用现有 Toast 和系统设置入口。`keystroke` 只发送输入事件，不再单独加载/检测 AX 权限。
+   - 粘贴写回前及延迟发送 `⌘V` 前使用窄的同步 `AXIsProcessTrusted` 检查，防止快照刷新前撤销权限仍发送输入。未授权沿用 `keystroke.ErrPermission` 与 Toast；`keystroke` 仍只发送事件。设置页及 Toast 的显式用户操作统一经过官方请求、设置跳转和 `desktop.GuidePermission`，启动/被动刷新不请求权限。
 4. 系统集成：
    - 托盘菜单、应用菜单、Dock 显隐。
    - 全局快捷键录制、暂停/恢复、冲突提示。
@@ -294,7 +294,9 @@ internal/native/macos/
    - 单实例、`OnOpenFiles`、`.ecopastebak` 文件关联。
    - 数据目录切换、恢复默认与热迁移；恢复默认前保留旧默认目录的带时间戳备份。
 
-### 权限缓存验证（2026-12-07）
+### 权限缓存验证（2026-12-07，前序记录）
+
+以下保留前序缓存改造记录；当前 NSGo 权限集成、真实跳转及待验收范围以 [10-permission-management.md](./10-permission-management.md) 为准。
 
 - 通过全仓 `gofmt` 检查、`CGO_ENABLED=0 go vet ./...`、`CGO_ENABLED=0 go test ./...`、`CGO_ENABLED=1 go test -race ./...`；缓存与监听测试使用合成权限结果和真实两个通知中心，不修改系统 TCC。
 - 使用项目固定的 NSGo v0.5.0 CLI 通过 `check cmd/ecopaste`、`test cmd/ecopaste`（0 个独立用例）及 `build -id com.ayangweb.eco-paste.dev -output build/dev cmd/ecopaste`，应用构建保持 `CGO_ENABLED=0`。

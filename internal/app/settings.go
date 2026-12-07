@@ -12,6 +12,7 @@ import (
 )
 
 type settingsModel struct {
+	permissions          *permissionManager
 	store                *settings.Store
 	setTrayIcon          func(bool) error
 	setAutoStart         func(bool) error

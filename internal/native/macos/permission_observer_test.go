@@ -49,13 +49,8 @@ func TestPermissionObserverRefreshesAfterSettingsVisits(t *testing.T) {
 		settings, other := permissionTestApplications()
 		defer settings.Send(sel("release"))
 		defer other.Send(sel("release"))
-		var grants permissionState
-		checks, changes := 0, 0
-		cache := permissionCache{detect: func() permissionState {
-			checks++
-			return grants
-		}}
-		observer := observePermissions(&cache, func() { changes++ })
+		refreshes := 0
+		observer := observePermissions(func() { refreshes++ })
 		defer observer.close()
 		// The host's frontmost app must not affect this synthetic lifecycle.
 		observer.settingsActive, observer.pending = false, false
@@ -64,45 +59,43 @@ func TestPermissionObserverRefreshesAfterSettingsVisits(t *testing.T) {
 		postWindow := func(name string) {
 			center.Send(sel("postNotificationName:object:"), nsString(name), objc.ID(0))
 		}
-		assertCounts := func(stage string, wantChecks, wantChanges int) {
+		assertRefreshes := func(stage string, want int) {
 			t.Helper()
-			if checks != wantChecks || changes != wantChanges {
-				t.Errorf("%s: checks=%d changes=%d, want checks=%d changes=%d", stage, checks, changes, wantChecks, wantChanges)
+			if refreshes != want {
+				t.Errorf("%s: refreshes=%d, want %d", stage, refreshes, want)
 			}
 		}
-		assertCounts("initialization", 1, 0)
+		assertRefreshes("registration", 0)
 
 		postPermissionApplicationNotification(workspaceCenter, "NSWorkspaceDidActivateApplicationNotification", other)
-		postWindow(windowDidBecomeKey)
-		assertCounts("other application", 1, 0)
+		assertRefreshes("other application", 0)
 		if observer.pending || observer.settingsActive {
 			t.Error("unrelated application marked permission state dirty")
 		}
 		postPermissionApplicationNotification(center, "NSWorkspaceDidActivateApplicationNotification", settings)
-		postWindow(windowDidBecomeKey)
-		assertCounts("wrong notification center", 1, 0)
+		assertRefreshes("wrong notification center", 0)
+		if observer.pending || observer.settingsActive {
+			t.Error("wrong notification center marked permission state dirty")
+		}
 
 		postPermissionApplicationNotification(workspaceCenter, "NSWorkspaceDidActivateApplicationNotification", settings)
 		if !observer.pending || !observer.settingsActive {
 			t.Error("System Settings activation did not mark permission state dirty")
 		}
-		grants.accessibility = true
+		assertRefreshes("System Settings activation", 0)
 		postWindow("NSApplicationDidBecomeActiveNotification")
-		assertCounts("accessibility grant", 2, 1)
-		if got := cache.current(); got != grants {
-			t.Errorf("cached accessibility grant = %+v, want %+v", got, grants)
-		}
+		assertRefreshes("application return", 1)
 		postWindow(windowDidBecomeKey)
+		assertRefreshes("key window return", 2)
 		postPermissionApplicationNotification(workspaceCenter, "NSWorkspaceDidDeactivateApplicationNotification", settings)
-		assertCounts("duplicate return notifications", 2, 1)
+		assertRefreshes("consumed Settings return", 2)
 		if observer.pending || observer.settingsActive {
 			t.Error("System Settings deactivation did not consume pending refresh")
 		}
 
 		postPermissionApplicationNotification(workspaceCenter, "NSWorkspaceDidActivateApplicationNotification", settings)
-		grants.fullDiskAccess = true
 		postWindow(windowDidBecomeKey)
-		assertCounts("nonactivating panel return", 3, 2)
+		assertRefreshes("nonactivating panel return", 3)
 		if !observer.settingsActive || observer.pending {
 			t.Error("panel return lost the active Settings application or retained dirty state")
 		}
@@ -110,33 +103,44 @@ func TestPermissionObserverRefreshesAfterSettingsVisits(t *testing.T) {
 		if !observer.pending {
 			t.Error("returning focus to active System Settings did not mark state dirty")
 		}
-		grants = permissionState{}
 		postWindow(windowDidBecomeKey)
-		assertCounts("repeated panel return and permission revocation", 4, 3)
-		if got := cache.current(); got != grants {
-			t.Errorf("cached revoked grants = %+v, want %+v", got, grants)
-		}
-		postWindow("NSApplicationDidBecomeActiveNotification")
+		assertRefreshes("repeated nonactivating panel return", 4)
 		postPermissionApplicationNotification(workspaceCenter, "NSWorkspaceDidDeactivateApplicationNotification", settings)
-		assertCounts("duplicate nonactivating return notifications", 4, 3)
+		assertRefreshes("consumed nonactivating return", 4)
 
 		postPermissionApplicationNotification(workspaceCenter, "NSWorkspaceDidActivateApplicationNotification", settings)
 		postPermissionApplicationNotification(workspaceCenter, "NSWorkspaceDidDeactivateApplicationNotification", settings)
-		assertCounts("unchanged permission refresh", 5, 3)
+		assertRefreshes("Settings return to another application", 5)
 		postWindow(windowDidResignKey)
-		postWindow(windowDidBecomeKey)
-		assertCounts("focus outside System Settings", 5, 3)
-
-		postPermissionApplicationNotification(workspaceCenter, "NSWorkspaceDidActivateApplicationNotification", settings)
-		grants.fullDiskAccess = true
-		postPermissionApplicationNotification(workspaceCenter, "NSWorkspaceDidDeactivateApplicationNotification", settings)
-		assertCounts("grant while returning to another application", 6, 4)
-		if got := cache.current(); got != grants {
-			t.Errorf("cached full disk grant = %+v, want %+v", got, grants)
+		if observer.pending {
+			t.Error("resigning outside System Settings marked permission state dirty")
 		}
 		postWindow("NSApplicationDidBecomeActiveNotification")
 		postWindow(windowDidBecomeKey)
-		assertCounts("later EcoPaste focus", 6, 4)
+		assertRefreshes("focus without Settings visit", 7)
+	})
+}
+
+func TestPermissionObserverRefreshesAfterSessionReturns(t *testing.T) {
+	onMain(func() {
+		pool := objc.ID(class("NSAutoreleasePool")).Send(sel("new"))
+		defer pool.Send(sel("drain"))
+		refreshes := 0
+		observer := observePermissions(func() { refreshes++ })
+		defer observer.close()
+		center := objc.ID(class("NSNotificationCenter")).Send(sel("defaultCenter"))
+		workspaceCenter := objc.ID(class("NSWorkspace")).Send(sel("sharedWorkspace")).Send(sel("notificationCenter"))
+		for index, name := range []string{"NSWorkspaceDidWakeNotification", "NSWorkspaceSessionDidBecomeActiveNotification"} {
+			center.Send(sel("postNotificationName:object:"), nsString(name), objc.ID(0))
+			if refreshes != index {
+				t.Errorf("%s on default center triggered refresh", name)
+			}
+			observer.pending = true
+			workspaceCenter.Send(sel("postNotificationName:object:"), nsString(name), objc.ID(0))
+			if refreshes != index+1 || observer.pending {
+				t.Errorf("%s: refreshes=%d pending=%t", name, refreshes, observer.pending)
+			}
+		}
 	})
 }
 
@@ -147,28 +151,27 @@ func TestPermissionObserverCloseRemovesNotificationHandlers(t *testing.T) {
 		settings, other := permissionTestApplications()
 		defer settings.Send(sel("release"))
 		defer other.Send(sel("release"))
-		checks, changes := 0, 0
-		cache := permissionCache{detect: func() permissionState {
-			checks++
-			return permissionState{accessibility: checks > 1}
-		}}
-		observer := observePermissions(&cache, func() { changes++ })
+		refreshes := 0
+		observer := observePermissions(func() { refreshes++ })
 		observer.pending = true
 		target := observer.target
 		observer.close()
 		observer.close()
-		if observer.target != 0 || observer.changed != nil || permissionObservers[target] != nil {
-			t.Error("closing observer retained its target, callback, or registration")
+		if observer.target != 0 || observer.refresh != nil || observer.pending || observer.settingsActive || permissionObservers[target] != nil {
+			t.Error("closing observer retained its target, callback, state, or registration")
 		}
 		center := objc.ID(class("NSNotificationCenter")).Send(sel("defaultCenter"))
-		center.Send(sel("postNotificationName:object:"), nsString("NSApplicationDidBecomeActiveNotification"), objc.ID(0))
-		center.Send(sel("postNotificationName:object:"), nsString(windowDidBecomeKey), objc.ID(0))
-		center.Send(sel("postNotificationName:object:"), nsString(windowDidResignKey), objc.ID(0))
+		for _, name := range []string{"NSApplicationDidBecomeActiveNotification", windowDidBecomeKey, windowDidResignKey} {
+			center.Send(sel("postNotificationName:object:"), nsString(name), objc.ID(0))
+		}
 		workspaceCenter := objc.ID(class("NSWorkspace")).Send(sel("sharedWorkspace")).Send(sel("notificationCenter"))
 		postPermissionApplicationNotification(workspaceCenter, "NSWorkspaceDidActivateApplicationNotification", settings)
 		postPermissionApplicationNotification(workspaceCenter, "NSWorkspaceDidDeactivateApplicationNotification", settings)
-		if checks != 1 || changes != 0 {
-			t.Errorf("closed observer still refreshed: checks=%d changes=%d", checks, changes)
+		for _, name := range []string{"NSWorkspaceDidWakeNotification", "NSWorkspaceSessionDidBecomeActiveNotification"} {
+			workspaceCenter.Send(sel("postNotificationName:object:"), nsString(name), objc.ID(0))
+		}
+		if refreshes != 0 {
+			t.Errorf("closed observer still refreshed %d times", refreshes)
 		}
 	})
 }

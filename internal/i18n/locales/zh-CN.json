@@ -244,7 +244,9 @@
     "trayNotReady": "菜单栏图标尚未初始化",
     "unknownCaptureKind": "未知采集类型 %q",
     "unknownSetting": "未知设置项 %q",
-    "writeDataFile": "写入数据文件 %s: %w"
+    "writeDataFile": "写入数据文件 %s: %w",
+    "permissionSettings": "无法打开系统权限设置，请稍后重试",
+    "permissionUnavailable": "当前无法使用此权限，请稍后重试"
   },
   "file": {
     "folder": "文件夹",
@@ -387,7 +389,12 @@
   "permission": {
     "granted": "已授权",
     "notGranted": "未授权",
-    "openSettings": "打开设置"
+    "openSettings": "打开设置",
+    "limited": "部分授权",
+    "notAsked": "未请求",
+    "notGated": "无需授权",
+    "unavailable": "不可用",
+    "unknown": "无法确认"
   },
   "preview": {
     "imageLabel": "剪贴板图片预览",

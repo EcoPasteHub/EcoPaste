@@ -5,6 +5,7 @@ package macos
 import (
 	"github.com/EcoPasteHub/EcoPaste/internal/i18n"
 	"github.com/ebitengine/purego/objc"
+	"github.com/nsgo-dev/nsgo/core"
 )
 
 const settingsPermissionRowHeight = 44.0
@@ -13,7 +14,7 @@ func (v *SettingsView) addPermission(content objc.ID, y float64, titleKey, detai
 	title := i18n.T(titleKey)
 	const (
 		buttonWidth = 132.0
-		statusWidth = 60.0
+		statusWidth = 84.0
 		controlGap  = 12.0
 	)
 	buttonX := settingsContentX + settingsContentWidth - settingsRowInset - buttonWidth
@@ -44,6 +45,7 @@ func (v *SettingsView) addPermission(content objc.ID, y float64, titleKey, detai
 
 	button := objc.ID(class("NSButton")).Send(sel("buttonWithTitle:target:action:"),
 		nsString(i18n.T(i18n.SettingsOpenSystemSettings)), settingsTarget, sel(action))
+	settingsViews[button] = v
 	button.Send(sel("setFrame:"), CGRect{
 		Origin: CGPoint{X: buttonX, Y: y + (settingsPermissionRowHeight-28)/2},
 		Size:   CGSize{Width: buttonWidth, Height: 28},
@@ -59,18 +61,24 @@ func (v *SettingsView) addPermission(content objc.ID, y float64, titleKey, detai
 }
 
 func (v *SettingsView) refreshPermissionLabels() {
-	v.setPermissionStatus(v.accessibilityStatus, AccessibilityGranted())
-	v.setPermissionStatus(v.fullDiskStatus, FullDiskAccessGranted())
+	state := PermissionStatuses()
+	v.setPermissionStatus(v.accessibilityStatus, state.Accessibility)
+	v.setPermissionStatus(v.fullDiskStatus, state.FullDiskAccess)
 }
 
-func (v *SettingsView) setPermissionStatus(label objc.ID, granted bool) {
+func (v *SettingsView) setPermissionStatus(label objc.ID, status core.PermissionStatus) {
 	if label == 0 {
 		return
 	}
-	text, color := i18n.T(i18n.PermissionNotGranted), "systemRedColor"
-	if granted {
-		text, color = i18n.T(i18n.PermissionGranted), "systemGreenColor"
+	color := "secondaryLabelColor"
+	switch status {
+	case core.PermissionGranted, core.PermissionNotGated:
+		color = "systemGreenColor"
+	case core.PermissionDenied:
+		color = "systemRedColor"
+	case core.PermissionLimited:
+		color = "systemOrangeColor"
 	}
-	label.Send(sel("setStringValue:"), nsString(text))
+	label.Send(sel("setStringValue:"), nsString(permissionText(status)))
 	label.Send(sel("setTextColor:"), objc.ID(classNSColor).Send(sel(color)))
 }

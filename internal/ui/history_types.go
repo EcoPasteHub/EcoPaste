@@ -112,6 +112,7 @@ type HistoryOpenBehavior struct {
 // HistoryModel is the app service the history panel consumes. Copy
 // reports whether the panel should close after copying.
 type HistoryModel interface {
+	PermissionRequests
 	List(context.Context, HistoryQuery) (HistoryPage, error)
 	Copy(context.Context, string) (hide bool, err error)
 	CopyPlain(context.Context, string) (hide bool, err error)

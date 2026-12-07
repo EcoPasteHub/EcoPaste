@@ -21,6 +21,7 @@ import (
 // before either service finishes starting.
 type settingsWiring struct {
 	app                  *core.Scope
+	permissions          *permissionManager
 	store                *settings.Store
 	logger               *logging.Logger
 	hotKeys              *macos.HotKeyManager
@@ -49,6 +50,7 @@ func (w *settingsWiring) openTab(tab string) {
 
 func (w *settingsWiring) newModel() *settingsModel {
 	model := newSettingsModel(w.store)
+	model.permissions = w.permissions
 	model.dataDir = w.dataDir
 	model.changeDataDir = w.changeDataDir
 	model.canRestoreDataDir = w.canRestoreDataDir

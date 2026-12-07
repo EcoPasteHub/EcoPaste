@@ -217,8 +217,9 @@ func (a *itemActions) reportError(err error) {
 	logHistoryFailure("item action", err)
 	a.loading.Set(false)
 	if a.model.NeedsAccessibility(err) {
+		a.notices.permissions = a.model
 		a.notices.failureWithAction("accessibility-permission", i18n.NoticeOperationFailed, err,
-			macos.NewNoticeAction(i18n.T(i18n.PermissionOpenSettings), macos.OpenAccessibilitySettings))
+			a.notices.permissionAction(core.PermissionAccessibility))
 		return
 	}
 	a.notices.failure(i18n.NoticeOperationFailed, err)

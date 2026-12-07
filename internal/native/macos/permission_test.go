@@ -3,104 +3,69 @@
 package macos
 
 import (
-	"errors"
 	"sync"
-	"sync/atomic"
 	"testing"
+
+	"github.com/nsgo-dev/nsgo/core"
 )
 
-func TestPermissionCacheReusesAndRefreshesGrants(t *testing.T) {
-	var detected permissionState
-	calls := 0
-	cache := permissionCache{detect: func() permissionState {
-		calls++
-		return detected
+func TestPermissionCachePreservesStatuses(t *testing.T) {
+	cache := permissionCache{state: PermissionState{
+		Accessibility: core.PermissionUnknown, FullDiskAccess: core.PermissionUnknown,
 	}}
-	for range 20 {
-		if got := cache.current(); got != (permissionState{}) {
-			t.Fatalf("initial grants = %+v", got)
-		}
-	}
-	if calls != 1 {
-		t.Fatalf("cached reads detected permissions %d times, want 1", calls)
-	}
-	for _, state := range []permissionState{
-		{accessibility: true},
-		{accessibility: true, fullDiskAccess: true},
-		{fullDiskAccess: true},
-		{},
+	for _, status := range []core.PermissionStatus{
+		core.PermissionGranted, core.PermissionDenied, core.PermissionUnknown,
+		core.PermissionUnavailable, core.PermissionNotAsked, core.PermissionLimited,
+		core.PermissionNotGated,
 	} {
-		detected = state
-		if !cache.refresh() {
-			t.Errorf("permission change to %+v was not reported", state)
+		state := PermissionState{Accessibility: status, FullDiskAccess: status}
+		if !cache.update(state) {
+			t.Errorf("change to %v was not reported", status)
 		}
-		before := calls
 		for range 20 {
 			if got := cache.current(); got != state {
-				t.Fatalf("cached grants = %+v, want %+v", got, state)
+				t.Fatalf("cached permissions = %+v, want %+v", got, state)
 			}
 		}
-		if calls != before {
-			t.Error("reading refreshed grants detected permissions again")
-		}
-		if cache.refresh() {
-			t.Error("unchanged grants were reported as changed")
+		if cache.update(state) {
+			t.Errorf("unchanged %v was reported as changed", status)
 		}
 	}
 }
 
-func TestPermissionCacheConcurrentReadsAndRefresh(t *testing.T) {
-	var calls atomic.Int64
-	cache := permissionCache{detect: func() permissionState {
-		granted := calls.Add(1)%2 == 0
-		return permissionState{accessibility: granted, fullDiskAccess: granted}
-	}}
+func TestPermissionCacheConcurrentReadsAndUpdates(t *testing.T) {
+	var cache permissionCache
 	var workers sync.WaitGroup
 	for worker := range 8 {
 		workers.Go(func() {
-			for range 100 {
+			for index := range 100 {
 				if worker == 0 {
-					cache.refresh()
+					status := core.PermissionGranted
+					if index%2 == 0 {
+						status = core.PermissionUnknown
+					}
+					cache.update(PermissionState{Accessibility: status, FullDiskAccess: status})
 				}
 				state := cache.current()
-				if state.accessibility != state.fullDiskAccess {
+				if state.Accessibility != state.FullDiskAccess {
 					t.Error("read a partially refreshed permission state")
 				}
 			}
 		})
 	}
 	workers.Wait()
-	if got := calls.Load(); got < 100 || got > 101 {
-		t.Errorf("detections = %d, want 100 refreshes and at most one initial read", got)
-	}
 }
 
-func TestFullDiskAccessGranted(t *testing.T) {
-	cases := []struct {
-		name    string
-		results []error
-		want    bool
-	}{
-		{name: "first probe succeeds", results: []error{nil}, want: true},
-		{name: "second probe succeeds", results: []error{errors.New("denied"), nil}, want: true},
-		{name: "all probes fail", results: []error{errors.New("denied"), errors.New("missing")}, want: false},
-		{name: "no paths", want: false},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			index := 0
-			paths := make([]string, len(tc.results))
-			for i := range paths {
-				paths[i] = "probe"
-			}
-			got := fullDiskAccessGranted(paths, func(string) error {
-				result := tc.results[index]
-				index++
-				return result
-			})
-			if got != tc.want {
-				t.Errorf("fullDiskAccessGranted() = %t, want %t", got, tc.want)
-			}
-		})
+func TestFullDiskAccessRequiresObservedCapability(t *testing.T) {
+	before := PermissionStatuses()
+	t.Cleanup(func() { permissionGrants.update(before) })
+	for _, status := range []core.PermissionStatus{
+		core.PermissionUnknown, core.PermissionUnavailable, core.PermissionDenied,
+		core.PermissionNotAsked, core.PermissionGranted,
+	} {
+		permissionGrants.update(PermissionState{FullDiskAccess: status})
+		if got, want := FullDiskAccessGranted(), status == core.PermissionGranted; got != want {
+			t.Errorf("FullDiskAccessGranted(%v) = %t, want %t", status, got, want)
+		}
 	}
 }
