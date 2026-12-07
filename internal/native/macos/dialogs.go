@@ -46,15 +46,6 @@ func ConfirmClearHistory() ClearHistoryChoice {
 	return choice
 }
 
-// ShowMessage tells the user something with one acknowledged button.
-func ShowMessage(title, text string) {
-	onMain(func() {
-		alert := newAlert(title, text, i18n.T(i18n.CommonOK))
-		defer alert.Send(sel("release"))
-		alert.Send(sel("runModal"))
-	})
-}
-
 // Confirm asks before an action that changes local data.
 func Confirm(title, text, confirmTitle string) bool {
 	confirmed := false

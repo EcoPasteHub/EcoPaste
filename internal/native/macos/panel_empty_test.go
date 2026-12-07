@@ -22,12 +22,11 @@ func TestPanelStatusUpdatesKeepSearchAndFooterInSync(t *testing.T) {
 		if got := text(panel.empty); got != i18n.T(i18n.PanelNoMatches) {
 			t.Errorf("search status = %q", got)
 		}
-		panel.SetProp("error", "database unavailable")
-		if got := text(panel.footer); got != "database unavailable" || !objc.Send[bool](panel.shortcutButton, sel("isHidden")) {
-			t.Errorf("error footer = %q, want error with shortcuts hidden", got)
+		panel.Command("notice", Notice{Kind: NoticeError, Title: "database unavailable"})
+		if panel.notices.manager.Len() != 1 || objc.Send[bool](panel.shortcutButton, sel("isHidden")) {
+			t.Error("error notice missing or shortcuts hidden")
 		}
 		panel.SetProp("loading", true)
-		panel.SetProp("error", "")
 		if got := text(panel.footer); got != i18n.T(i18n.PanelLoading) || objc.Send[bool](panel.shortcutButton, sel("isHidden")) {
 			t.Errorf("loading footer = %q, want loading with shortcuts visible", got)
 		}

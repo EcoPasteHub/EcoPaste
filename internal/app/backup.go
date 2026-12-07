@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"path/filepath"
@@ -36,7 +37,8 @@ func exportBackupWithUI(app *core.Scope, runtime *clipboardRuntime) {
 			return
 		}
 		if password == "" {
-			macos.ShowMessage(i18n.T(i18n.BackupExportFailed), i18n.T(i18n.BackupPasswordRequired))
+			showNotice(macos.Notice{Kind: macos.NoticeWarning,
+				Title: i18n.T(i18n.BackupExportFailed), Message: i18n.T(i18n.BackupPasswordRequired)})
 			return
 		}
 		mode = backup.ModeEncrypted
@@ -70,6 +72,7 @@ func importBackupWithUI(app *core.Scope, runtime *clipboardRuntime, store *setti
 
 func runBackupExport(app *core.Scope, runtime *clipboardRuntime, path string, mode backup.Mode, password string) {
 	parent := runtime.ctx
+	progress := showNotice(macos.Notice{Kind: macos.NoticeLoading, Title: i18n.T(i18n.NoticeBackupExporting)})
 	go func() {
 		ctx, cancel := context.WithTimeout(parent, 5*time.Minute)
 		defer cancel()
@@ -80,18 +83,27 @@ func runBackupExport(app *core.Scope, runtime *clipboardRuntime, path string, mo
 			AppName:    "EcoPaste",
 			AppVersion: macos.AppVersion(),
 		}, path, backup.ExportOptions{Mode: mode, Password: password})
+		if parent.Err() != nil || errors.Is(err, context.Canceled) {
+			progress.Dismiss()
+			return
+		}
 		if err != nil {
 			slog.Error("export backup", "module", "app.backup", "error", err)
 		} else {
 			slog.Info("exported backup", "module", "app.backup", "items", result.Items, "bytes", result.TotalBytes)
 		}
 		app.Post(func() {
-			if err != nil {
-				macos.ShowMessage(i18n.T(i18n.BackupExportFailed), err.Error())
+			if parent.Err() != nil {
+				progress.Dismiss()
 				return
 			}
-			macos.ShowMessage(i18n.T(i18n.BackupExportedTitle),
-				i18n.Tf(i18n.BackupExportedBody, result.Path, result.Items, formatBytes(result.TotalBytes)))
+			if err != nil {
+				progress.Update(macos.Notice{Kind: macos.NoticeError,
+					Title: i18n.T(i18n.BackupExportFailed), Message: err.Error()})
+				return
+			}
+			progress.Update(macos.Notice{Kind: macos.NoticeSuccess, Title: i18n.T(i18n.BackupExportedTitle),
+				Message: i18n.Tf(i18n.BackupExportedBody, result.Path, result.Items, formatBytes(result.TotalBytes))})
 		})
 	}()
 }
@@ -105,7 +117,8 @@ func runBackupImport(app *core.Scope, runtime *clipboardRuntime, path string, st
 	mode, err := backup.Inspect(path)
 	if err != nil {
 		slog.Error("inspect backup", "module", "app.backup", "error", err)
-		macos.ShowMessage(i18n.T(i18n.BackupImportFailed), err.Error())
+		showNotice(macos.Notice{Kind: macos.NoticeError,
+			Title: i18n.T(i18n.BackupImportFailed), Message: err.Error()})
 		return
 	}
 	password := ""
@@ -137,12 +150,14 @@ func runBackupOverwrite(app *core.Scope, runtime *clipboardRuntime, path, passwo
 		return
 	}
 	parent := runtime.ctx
+	progress := showNotice(macos.Notice{Kind: macos.NoticeLoading, Title: i18n.T(i18n.NoticeBackupImporting)})
 	go func() {
 		_, err := runWithTimeoutValue(runtime, 10*time.Minute, func(ctx context.Context, rt *clipboardRuntime) (backup.ImportPlan, error) {
 			return backup.StageImport(ctx, path, password, rt.paths.State)
 		})
-		if parent.Err() != nil {
+		if parent.Err() != nil || errors.Is(err, context.Canceled) {
 			runtime.backupOverwritePending.Store(false)
+			progress.Dismiss()
 			return
 		}
 		if err != nil {
@@ -151,12 +166,15 @@ func runBackupOverwrite(app *core.Scope, runtime *clipboardRuntime, path, passwo
 		app.Post(func() {
 			defer runtime.backupOverwritePending.Store(false)
 			if parent.Err() != nil {
+				progress.Dismiss()
 				return
 			}
 			if err != nil {
-				macos.ShowMessage(i18n.T(i18n.BackupImportFailed), err.Error())
+				progress.Update(macos.Notice{Kind: macos.NoticeError,
+					Title: i18n.T(i18n.BackupImportFailed), Message: err.Error()})
 				return
 			}
+			progress.Dismiss()
 			desktop.Restart(app)
 		})
 	}()
@@ -164,14 +182,24 @@ func runBackupOverwrite(app *core.Scope, runtime *clipboardRuntime, path, passwo
 
 func runBackupMerge(app *core.Scope, runtime *clipboardRuntime, path, password string, store *settings.Store, reloadHotkeys func() error) {
 	parent := runtime.ctx
+	progress := showNotice(macos.Notice{Kind: macos.NoticeLoading, Title: i18n.T(i18n.NoticeBackupMerging)})
 	go func() {
 		ctx, cancel := context.WithTimeout(parent, 10*time.Minute)
 		defer cancel()
 		result, err := backup.Merge(ctx, path, password, runtime.db, runtime.paths.Resources)
+		if parent.Err() != nil || errors.Is(err, context.Canceled) {
+			progress.Dismiss()
+			return
+		}
 		if err != nil {
 			slog.Error("merge backup", "module", "app.backup", "error", err)
 			app.Post(func() {
-				macos.ShowMessage(i18n.T(i18n.BackupMergeFailed), err.Error())
+				if parent.Err() != nil {
+					progress.Dismiss()
+					return
+				}
+				progress.Update(macos.Notice{Kind: macos.NoticeError,
+					Title: i18n.T(i18n.BackupMergeFailed), Message: err.Error()})
 			})
 			return
 		}
@@ -191,12 +219,17 @@ func runBackupMerge(app *core.Scope, runtime *clipboardRuntime, path, password s
 		slog.Info("merged backup", "module", "app.backup", "items", result.Items, "skipped", result.Skipped,
 			"resources", result.Resources)
 		app.Post(func() {
+			if parent.Err() != nil {
+				progress.Dismiss()
+				return
+			}
 			switch {
 			case settingsErr != nil:
-				macos.ShowMessage(i18n.T(i18n.BackupMergedNoSettings), settingsErr.Error())
+				progress.Update(macos.Notice{Kind: macos.NoticeWarning,
+					Title: i18n.T(i18n.BackupMergedNoSettings), Message: settingsErr.Error()})
 			case store == nil:
-				macos.ShowMessage(i18n.T(i18n.BackupMergedTitle),
-					mergeSummary(result)+"\n"+i18n.T(i18n.BackupMergedSettingsNote))
+				progress.Update(macos.Notice{Kind: macos.NoticeSuccess, Title: i18n.T(i18n.BackupMergedTitle),
+					Message: mergeSummary(result) + "\n" + i18n.T(i18n.BackupMergedSettingsNote)})
 			default:
 				if err := macos.SetAppearance(string(next.Appearance.Theme)); err != nil {
 					slog.Error("sync imported appearance", "module", "app.backup", "error", err)
@@ -205,12 +238,14 @@ func runBackupMerge(app *core.Scope, runtime *clipboardRuntime, path, password s
 					slog.Error("sync imported autostart setting", "module", "app.backup", "error", err)
 				}
 				summary := mergeSummary(result)
+				kind := macos.NoticeSuccess
 				if reloadHotkeys != nil {
 					if err := reloadHotkeys(); err != nil {
 						summary += "\n" + i18n.T(i18n.BackupShortcutFailed) + err.Error()
+						kind = macos.NoticeWarning
 					}
 				}
-				macos.ShowMessage(i18n.T(i18n.BackupMergedDoneTitle), summary)
+				progress.Update(macos.Notice{Kind: kind, Title: i18n.T(i18n.BackupMergedDoneTitle), Message: summary})
 			}
 			runtime.Signal()
 		})

@@ -5,6 +5,7 @@ package macos
 import (
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/EcoPasteHub/EcoPaste/internal/i18n"
 	"github.com/ebitengine/purego/objc"
@@ -62,6 +63,7 @@ type Panel struct {
 	emptyIcons         map[emptyStateKind]emptyIconView
 	emptyDetail        objc.ID
 	footer             objc.ID
+	notices            *noticeHost
 	preview            objc.ID
 	previewPopover     objc.ID
 	previewController  objc.ID
@@ -91,7 +93,6 @@ type Panel struct {
 	rowHeightsWidth    float64
 	total              int64
 	loading            bool
-	errText            string
 	selection          string
 	selectionIntent    selectionIntent
 	pendingClick       string
@@ -289,6 +290,7 @@ func NewPanel(cx *core.NativeContext) core.NativeComponent {
 		uint64(eventMaskFlagsChanged), objc.ID(flagsBlock))
 	flagsBlock.Release()
 
+	p.notices = newNoticeHost(p.view, panelFooterHeight+noticeGap)
 	return p
 }
 
@@ -304,6 +306,12 @@ func (p *Panel) SetProp(name string, value any) {
 
 // Command implements core.NativeComponent.
 func (p *Panel) Command(name string, args any) {
+	if name == "notice" {
+		if notice, ok := args.(Notice); ok {
+			p.notices.show(notice, time.Now())
+		}
+		return
+	}
 	if run, ok := panelCommands[name]; ok {
 		run(p)
 	}
@@ -338,6 +346,7 @@ func (p *Panel) clearSearch() {
 
 // Close implements core.NativeComponent.
 func (p *Panel) Close() {
+	p.notices.close(true)
 	center := objc.ID(class("NSNotificationCenter")).Send(sel("defaultCenter"))
 	center.Send(sel("removeObserver:"), p.observer)
 	cancelPendingClick(p.table)
@@ -488,10 +497,7 @@ func (p *Panel) updateEmptyState() {
 }
 
 func (p *Panel) updateFooter() {
-	if p.errText != "" {
-		p.footer.Send(sel("setStringValue:"), nsString(p.errText))
-		p.footer.Send(sel("setTextColor:"), objc.ID(classNSColor).Send(sel("systemRedColor")))
-	} else if p.loading {
+	if p.loading {
 		p.footer.Send(sel("setStringValue:"), nsString(i18n.T(i18n.PanelLoading)))
 		p.footer.Send(sel("setTextColor:"), objc.ID(classNSColor).Send(sel("tertiaryLabelColor")))
 	} else {

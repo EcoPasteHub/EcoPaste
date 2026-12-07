@@ -55,13 +55,6 @@ func (v *SettingsView) buildPermissionsSection(document objc.ID, top float64) {
 	v.bindText(func() {
 		button.Send(sel("setAccessibilityLabel:"), nsString(i18n.T(i18n.SettingsCopyDiagnostics)))
 	})
-	v.diagnosticsHint = objc.ID(classNSTextField).Send(sel("labelWithString:"), nsString(""))
-	v.diagnosticsHint.Send(sel("setFont:"), systemFont(11))
-	v.diagnosticsHint.Send(sel("setTextColor:"), objc.ID(classNSColor).Send(sel("secondaryLabelColor")))
-	v.diagnosticsHint.Send(sel("setFrame:"), CGRect{Origin: CGPoint{X: settingsContentX + settingsRowInset + 140, Y: top + 54},
-		Size: CGSize{Width: settingsContentWidth - 2*settingsRowInset - 140, Height: 15}})
-	document.Send(sel("addSubview:"), v.diagnosticsHint)
-
 	v.refreshPermissionLabels()
 	top += 82 + settingsGroupGap
 

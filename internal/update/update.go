@@ -1,6 +1,8 @@
 package update
 
 import (
+	"context"
+	"errors"
 	"log/slog"
 
 	"github.com/EcoPasteHub/EcoPaste/internal/i18n"
@@ -9,11 +11,13 @@ import (
 )
 
 // CheckNow asks the platform updater for a newer release. Sparkle owns
-// its download, signature verification, install and restart on macOS;
-// other platforms only receive a concise result alert.
+// its download, signature verification, install and restart on macOS.
 func CheckNow(cx *core.Scope) {
+	parent := cx.Context()
+	progress := macos.ShowNotice(macos.Notice{Kind: macos.NoticeLoading, Title: i18n.T(i18n.NoticeUpdateChecking)})
 	cx.CheckForUpdates(false, func(result core.UpdateCheck) {
-		if result.Shown {
+		if result.Shown || parent.Err() != nil || errors.Is(result.Err, context.Canceled) {
+			progress.Dismiss()
 			return
 		}
 		if result.Err != nil {
@@ -21,18 +25,26 @@ func CheckNow(cx *core.Scope) {
 		}
 		title, message := Describe(result, macos.AppVersion())
 		if result.Err == nil && result.Version != "" && result.URL != "" {
+			progress.Dismiss()
 			if macos.Confirm(title, message, i18n.T(i18n.UpdateOpenDownload)) {
 				if err := macos.OpenURL(result.URL); err != nil {
-					macos.ShowMessage(i18n.T(i18n.UpdateCheckFailedTitle), err.Error())
+					macos.ShowNotice(macos.Notice{Kind: macos.NoticeError,
+						Title: i18n.T(i18n.UpdateCheckFailedTitle), Message: err.Error()})
 				}
 			}
 			return
 		}
-		macos.ShowMessage(title, message)
+		kind := macos.NoticeSuccess
+		if result.Err != nil {
+			kind = macos.NoticeError
+		} else if result.Version != "" {
+			kind = macos.NoticeInfo
+		}
+		progress.Update(macos.Notice{Kind: kind, Title: title, Message: message})
 	})
 }
 
-// Describe turns an updater answer into the alert shown where the
+// Describe turns an updater answer into the feedback shown where the
 // platform does not own the update window.
 func Describe(result core.UpdateCheck, fallbackVersion string) (title, message string) {
 	current := result.Current

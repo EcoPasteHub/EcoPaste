@@ -4,6 +4,7 @@ package macos
 
 import (
 	"strings"
+	"time"
 
 	"github.com/EcoPasteHub/EcoPaste/internal/i18n"
 	"github.com/ebitengine/purego/objc"
@@ -13,9 +14,9 @@ func (v *SettingsView) copyDiagnostics() {
 	report := formatDiagnosticReport(diagnosticVersion(), diagnosticSystemVersion(),
 		v.lastValues.DataDir, AccessibilityGranted(), FullDiskAccessGranted())
 	if writePlainText(report) {
-		v.diagnosticsHint.Send(sel("setStringValue:"), nsString(i18n.T(i18n.SettingsCopied)))
+		v.notices.show(Notice{Kind: NoticeSuccess, Title: i18n.T(i18n.SettingsCopied)}, time.Now())
 	} else {
-		v.diagnosticsHint.Send(sel("setStringValue:"), nsString(i18n.T(i18n.SettingsCopyFailed)))
+		v.notices.show(Notice{Kind: NoticeError, Title: i18n.T(i18n.SettingsCopyFailed)}, time.Now())
 	}
 }
 

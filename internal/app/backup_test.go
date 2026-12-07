@@ -9,6 +9,7 @@ import (
 
 	"github.com/EcoPasteHub/EcoPaste/internal/backup"
 	"github.com/EcoPasteHub/EcoPaste/internal/database"
+	"github.com/EcoPasteHub/EcoPaste/internal/native/macos"
 	"github.com/EcoPasteHub/EcoPaste/internal/settings"
 	"github.com/EcoPasteHub/EcoPaste/internal/storage"
 	"github.com/nsgo-dev/nsgo/core"
@@ -25,6 +26,13 @@ func TestFirstBackupPath(t *testing.T) {
 }
 
 func TestBackupOverwriteStagesBeforePostingRestart(t *testing.T) {
+	originalShowNotice := showNotice
+	notices := []macos.Notice{}
+	showNotice = func(notice macos.Notice) *macos.NoticeHandle {
+		notices = append(notices, notice)
+		return nil
+	}
+	t.Cleanup(func() { showNotice = originalShowNotice })
 	root := t.TempDir()
 	db, err := database.Open(filepath.Join(root, "source.db"))
 	if err != nil {
@@ -47,6 +55,10 @@ func TestBackupOverwriteStagesBeforePostingRestart(t *testing.T) {
 	state := filepath.Join(root, "state")
 	runtime := &clipboardRuntime{ctx: ctx, paths: &storage.Paths{State: state}}
 	runBackupOverwrite(app, runtime, archive, "")
+	runBackupOverwrite(app, runtime, archive, "")
+	if len(notices) != 1 || notices[0].Kind != macos.NoticeLoading {
+		t.Fatalf("backup staging feedback = %+v, want one loading notice", notices)
+	}
 	select {
 	case complete := <-posts:
 		pending := filepath.Join(state, storage.PendingBackupDir, "db", "clipboard.db")
@@ -57,6 +69,12 @@ func TestBackupOverwriteStagesBeforePostingRestart(t *testing.T) {
 		// queued callback must neither restart nor show native UI on shutdown.
 		cancel()
 		complete()
+		if runtime.backupOverwritePending.Load() {
+			t.Error("canceled completion retained the backup staging guard")
+		}
+		if len(notices) != 1 {
+			t.Fatalf("shutdown completion showed more native UI: %+v", notices)
+		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("backup worker did not post completion")
 	}

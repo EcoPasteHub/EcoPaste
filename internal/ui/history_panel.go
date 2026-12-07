@@ -2,7 +2,6 @@ package ui
 
 import (
 	"context"
-	"log/slog"
 	"sync/atomic"
 	"time"
 
@@ -13,21 +12,22 @@ import (
 )
 
 type historyPanel struct {
-	cx    *core.Scope
-	model HistoryModel
-	hide  func()
-	ref   *core.Ref
+	cx      *core.Scope
+	ctx     context.Context
+	model   HistoryModel
+	hide    func()
+	ref     *core.Ref
+	notices *windowNotices
 
-	items     *core.Signal[[]HistoryItem]
-	rows      *core.Memo[[]macos.HistoryRow]
-	total     *core.Signal[int64]
-	loading   *core.Signal[bool]
-	errorText *core.Signal[string]
-	hasMore   *core.Signal[bool]
-	preview   *core.Signal[macos.PreviewContent]
-	groups    *core.Signal[[]macos.GroupOption]
-	filter    *core.Signal[string]
-	group     *core.Signal[string]
+	items   *core.Signal[[]HistoryItem]
+	rows    *core.Memo[[]macos.HistoryRow]
+	total   *core.Signal[int64]
+	loading *core.Signal[bool]
+	hasMore *core.Signal[bool]
+	preview *core.Signal[macos.PreviewContent]
+	groups  *core.Signal[[]macos.GroupOption]
+	filter  *core.Signal[string]
+	group   *core.Signal[string]
 
 	behavior      macos.PanelBehavior
 	query         string
@@ -49,19 +49,19 @@ type historyPanel struct {
 
 func newHistoryPanel(cx *core.Scope, model HistoryModel, hide func()) *historyPanel {
 	p := &historyPanel{
-		cx: cx, model: model, hide: hide, ref: &core.Ref{},
-		items:     core.NewSignalFunc(cx, []HistoryItem(nil), nil),
-		total:     core.NewSignal(cx, int64(0)),
-		loading:   core.NewSignal(cx, true),
-		errorText: core.NewSignal(cx, ""),
-		hasMore:   core.NewSignal(cx, false),
-		preview:   core.NewSignal(cx, macos.PreviewContent{}),
-		groups:    core.NewSignalFunc(cx, []macos.GroupOption(nil), nil),
-		filter:    core.NewSignal(cx, ""),
-		group:     core.NewSignal(cx, ""),
-		pageSize:  80,
-		language:  i18n.Watch(cx),
+		cx: cx, ctx: cx.Context(), model: model, hide: hide, ref: &core.Ref{},
+		items:    core.NewSignalFunc(cx, []HistoryItem(nil), nil),
+		total:    core.NewSignal(cx, int64(0)),
+		loading:  core.NewSignal(cx, true),
+		hasMore:  core.NewSignal(cx, false),
+		preview:  core.NewSignal(cx, macos.PreviewContent{}),
+		groups:   core.NewSignalFunc(cx, []macos.GroupOption(nil), nil),
+		filter:   core.NewSignal(cx, ""),
+		group:    core.NewSignal(cx, ""),
+		pageSize: 80,
+		language: i18n.Watch(cx),
 	}
+	p.notices = newWindowNotices(cx, p.ref)
 	p.rows = core.NewMemoFunc(cx, func() []macos.HistoryRow {
 		i18n.Watch(cx)
 		return historyRows(p.items.Get())
@@ -72,15 +72,16 @@ func newHistoryPanel(cx *core.Scope, model HistoryModel, hide func()) *historyPa
 	}
 	p.filterValue, p.groupID = openSelection(opening, "", "")
 	p.actions = &itemActions{
-		cx: cx, model: model, ref: p.ref,
-		errorText: p.errorText, loading: p.loading, preview: p.preview,
+		cx: cx, ctx: p.ctx, model: model, ref: p.ref,
+		notices: p.notices, loading: p.loading, preview: p.preview,
 		pinned: &p.pinned, hide: hide, reload: p.reload,
 	}
 	if model != nil {
 		p.dragProvider = func(id string) (macos.DragPayload, bool) {
-			payload, err := model.Drag(context.Background(), id)
+			payload, err := model.Drag(p.ctx, id)
 			if err != nil {
-				slog.Error("prepare history drag", "module", "ui.history", "error", err)
+				logHistoryFailure("prepare history drag", err)
+				cx.Post(func() { p.notices.failure(i18n.NoticeOperationFailed, err) })
 				return macos.DragPayload{}, false
 			}
 			return payload, true
@@ -104,7 +105,7 @@ func (p *historyPanel) start() {
 		return
 	}
 	if updates := p.model.Updates(); updates != nil {
-		ctx := p.cx.Context()
+		ctx := p.ctx
 		var pending atomic.Bool
 		go func() {
 			for {
@@ -162,7 +163,6 @@ func (p *historyPanel) node() core.Node {
 				"rows":     p.rows.Get(),
 				"total":    p.total.Get(),
 				"loading":  p.loading.Get(),
-				"error":    p.errorText.Get(),
 				"preview":  p.preview.Get(),
 				"groups":   p.groups.Get(),
 				"group":    p.group.Get(),
@@ -180,18 +180,17 @@ func (p *historyPanel) node() core.Node {
 func (p *historyPanel) load(keyword, activeFilter, groupID string, appendRows bool) {
 	p.cancelLoad()
 	if p.model == nil {
-		p.errorText.Set(i18n.T(i18n.DatabaseOpenFailed))
+		p.notices.failure(i18n.NoticeOperationFailed, i18n.Error(i18n.DatabaseOpenFailed))
 		p.loading.Set(false)
 		return
 	}
 	p.loading.Set(true)
-	p.errorText.Set("")
 	offset := 0
 	if appendRows {
 		offset = len(p.items.GetUntracked())
 	}
 	serial := p.request.Load()
-	ctx, cancel := context.WithCancel(p.cx.Context())
+	ctx, cancel := context.WithCancel(p.ctx)
 	p.cancelRequest = cancel
 	go func() {
 		defer cancel()
@@ -203,13 +202,13 @@ func (p *historyPanel) load(keyword, activeFilter, groupID string, appendRows bo
 			Offset:  offset,
 		})
 		p.cx.Post(func() {
-			if p.request.Load() != serial {
+			if p.ctx.Err() != nil || p.request.Load() != serial {
 				return
 			}
 			p.cancelRequest = nil
 			if err != nil {
 				logHistoryFailure("load history", err)
-				p.errorText.Set(err.Error())
+				p.notices.failure(i18n.NoticeOperationFailed, err)
 				p.loading.Set(false)
 				return
 			}
@@ -252,13 +251,16 @@ func (p *historyPanel) loadGroups(selectID string, reloadRows bool) {
 	if p.model == nil {
 		return
 	}
-	ctx := p.cx.Context()
+	ctx := p.ctx
 	go func() {
 		nextGroups, err := p.model.Groups(ctx)
 		p.cx.Post(func() {
+			if ctx.Err() != nil {
+				return
+			}
 			if err != nil {
 				logHistoryFailure("load history groups", err)
-				p.errorText.Set(err.Error())
+				p.notices.failure(i18n.NoticeOperationFailed, err)
 				return
 			}
 			options := make([]macos.GroupOption, 0, len(nextGroups))

@@ -3,10 +3,12 @@ package ui
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/EcoPasteHub/EcoPaste/internal/i18n"
 	"github.com/EcoPasteHub/EcoPaste/internal/native/macos"
 	"github.com/nsgo-dev/nsgo/core"
 )
@@ -48,15 +50,15 @@ func (s *stubHistoryModel) Preview(context.Context, string) (HistoryPreview, err
 }
 
 type actionsHarness struct {
-	actions   *itemActions
-	errorText *core.Signal[string]
-	loading   *core.Signal[bool]
-	preview   *core.Signal[macos.PreviewContent]
-	reloads   chan struct{}
-	posted    chan struct{}
-	pending   *sync.WaitGroup
-	hides     int
-	pinned    bool
+	actions *itemActions
+	notices *noticeRecorder
+	loading *core.Signal[bool]
+	preview *core.Signal[macos.PreviewContent]
+	reloads chan struct{}
+	posted  chan struct{}
+	pending *sync.WaitGroup
+	hides   int
+	pinned  bool
 }
 
 func newActionsHarness(t *testing.T, model HistoryModel) *actionsHarness {
@@ -88,23 +90,24 @@ func newActionsHarness(t *testing.T, model HistoryModel) *actionsHarness {
 	t.Cleanup(func() { close(queue); <-stopped; posted.Wait() })
 
 	h := &actionsHarness{
-		errorText: core.NewSignal(cx, ""),
-		loading:   core.NewSignal(cx, true),
-		preview:   core.NewSignal(cx, macos.PreviewContent{}),
-		reloads:   make(chan struct{}, 8),
-		posted:    postedCh,
-		pending:   &posted,
+		notices: &noticeRecorder{},
+		loading: core.NewSignal(cx, true),
+		preview: core.NewSignal(cx, macos.PreviewContent{}),
+		reloads: make(chan struct{}, 8),
+		posted:  postedCh,
+		pending: &posted,
 	}
 	h.actions = &itemActions{
-		cx:        cx,
-		model:     model,
-		ref:       &core.Ref{},
-		errorText: h.errorText,
-		loading:   h.loading,
-		preview:   h.preview,
-		pinned:    &h.pinned,
-		hide:      func() { h.hides++ },
-		schedule:  func(_ time.Duration, fn func()) { fn() },
+		cx:       cx,
+		ctx:      cx.Context(),
+		model:    model,
+		ref:      &core.Ref{},
+		notices:  newWindowNotices(cx, h.notices),
+		loading:  h.loading,
+		preview:  h.preview,
+		pinned:   &h.pinned,
+		hide:     func() { h.hides++ },
+		schedule: func(_ time.Duration, fn func()) { fn() },
 		reload: func() {
 			select {
 			case h.reloads <- struct{}{}:
@@ -130,8 +133,9 @@ func (h *actionsHarness) waitSettled(t *testing.T) {
 func (h *actionsHarness) waitError(t *testing.T, want string) {
 	t.Helper()
 	h.waitSettled(t)
-	if got := h.errorText.GetUntracked(); got != want {
-		t.Fatalf("error = %q, want %q", got, want)
+	notices := h.notices.notices
+	if len(notices) == 0 || notices[len(notices)-1].Kind != macos.NoticeError || notices[len(notices)-1].Message != want {
+		t.Fatalf("notices = %+v, want error %q", notices, want)
 	}
 }
 
@@ -153,8 +157,46 @@ func TestItemActionsCopyHidesWithoutReloading(t *testing.T) {
 	if h.hides != 1 {
 		t.Errorf("hide calls = %d", h.hides)
 	}
-	if got := h.errorText.GetUntracked(); got != "" {
-		t.Errorf("error = %q", got)
+	if len(h.notices.notices) != 0 {
+		t.Errorf("hidden copy displayed notices: %+v", h.notices.notices)
+	}
+}
+
+func TestItemActionsCopyConfirmsWhenPanelRemainsVisible(t *testing.T) {
+	for _, pinned := range []bool{false, true} {
+		t.Run(fmt.Sprint("pinned=", pinned), func(t *testing.T) {
+			h := newActionsHarness(t, &stubHistoryModel{hideAfter: pinned})
+			h.pinned = pinned
+			h.actions.copy("1", false)
+			h.waitSettled(t)
+			if h.hides != 0 || len(h.notices.notices) != 1 {
+				t.Fatalf("visible copy: hides=%d, notices=%+v", h.hides, h.notices.notices)
+			}
+			notice := h.notices.notices[0]
+			if notice.Kind != macos.NoticeSuccess || notice.Title != i18n.T(i18n.NoticeCopied) || notice.Message != "" {
+				t.Fatalf("copy notice = %+v", notice)
+			}
+		})
+	}
+}
+
+func TestItemActionsRepeatFailureRenewsFeedback(t *testing.T) {
+	h := newActionsHarness(t, &stubHistoryModel{err: errors.New("copy failed")})
+	for range 2 {
+		h.actions.copy("1", false)
+		h.waitError(t, "copy failed")
+	}
+	if len(h.notices.notices) != 2 {
+		t.Fatalf("repeated failure notices = %+v", h.notices.notices)
+	}
+}
+
+func TestItemActionsCanceledFailureDoesNotChangeFeedback(t *testing.T) {
+	h := newActionsHarness(t, &stubHistoryModel{err: context.Canceled})
+	h.actions.copy("1", false)
+	h.waitSettled(t)
+	if len(h.notices.notices) != 0 || !h.loading.GetUntracked() || h.hides != 0 {
+		t.Fatalf("canceled copy changed state: notices=%+v, loading=%t, hides=%d", h.notices.notices, h.loading.GetUntracked(), h.hides)
 	}
 }
 

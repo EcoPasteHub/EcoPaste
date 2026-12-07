@@ -4,6 +4,7 @@ package macos
 
 import (
 	"sync"
+	"time"
 
 	"github.com/EcoPasteHub/EcoPaste/internal/i18n"
 	"github.com/ebitengine/purego/objc"
@@ -109,6 +110,9 @@ func settingsRootDidMoveToWindow(self objc.ID, _ objc.SEL) {
 		// Set the first page's exact size here so the user never sees the
 		// placeholder frame used while the native tree is being built.
 		view.resizeWindow(false)
+		if view.notices != nil {
+			view.notices.visibilityChanged(time.Now())
+		}
 	}
 }
 
@@ -116,6 +120,7 @@ func settingsRootSetFrameSize(self objc.ID, _ objc.SEL, size CGSize) {
 	sendSuper[objc.ID](self, settingsRootClass, sel("setFrameSize:"), size)
 	if view := settingsRoots[self]; view != nil && view.tabs != 0 {
 		view.tabs.Send(sel("setFrame:"), CGRect{Size: size})
+		view.notices.layout()
 	}
 }
 

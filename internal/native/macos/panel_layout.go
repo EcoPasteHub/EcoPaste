@@ -93,16 +93,14 @@ func layoutPanel(p *Panel, width, height float64) {
 	}
 
 	layoutEmptyState(p, width, scrollY, scrollHeight)
+	if p.notices != nil {
+		p.notices.topInset = height - header.listTop
+		p.notices.layout()
+	}
 }
 
 func layoutFooter(p *Panel, width float64) {
-	footerWidth := width - 2*panelSidePadding
-	if p.errText != "" {
-		p.shortcutButton.Send(sel("setHidden:"), true)
-	} else {
-		p.shortcutButton.Send(sel("setHidden:"), false)
-		footerWidth -= panelShortcutSize + 8
-	}
+	footerWidth := width - 2*panelSidePadding - panelShortcutSize - 8
 	setFrame(p.footer, panelSidePadding, (panelFooterHeight-panelFooterText)/2,
 		footerWidth, panelFooterText)
 	setFrame(p.shortcutButton, width-panelSidePadding-panelShortcutSize,

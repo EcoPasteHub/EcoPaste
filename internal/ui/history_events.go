@@ -2,8 +2,8 @@ package ui
 
 import (
 	"context"
-	"log/slog"
 
+	"github.com/EcoPasteHub/EcoPaste/internal/i18n"
 	"github.com/EcoPasteHub/EcoPaste/internal/native/macos"
 )
 
@@ -47,13 +47,16 @@ func deleteRow(p *historyPanel, data any) {
 	if id == "" || p.model == nil {
 		return
 	}
-	ctx := p.cx.Context()
+	ctx := p.ctx
 	go func() {
 		err := p.model.Delete(ctx, id)
 		p.cx.Post(func() {
+			if ctx.Err() != nil {
+				return
+			}
 			if err != nil {
 				logHistoryFailure("delete history item", err)
-				p.errorText.Set(err.Error())
+				p.notices.failure(i18n.NoticeOperationFailed, err)
 				return
 			}
 			if p.selectedID == id {
@@ -105,16 +108,20 @@ func saveRowNote(p *historyPanel, data any) {
 	if !ok || payload.ID == "" || p.model == nil {
 		return
 	}
-	ctx := p.cx.Context()
+	ctx := p.ctx
 	go func() {
 		err := p.model.SaveNote(ctx, payload.ID, payload.Text)
 		p.cx.Post(func() {
+			if ctx.Err() != nil {
+				return
+			}
 			if err != nil {
 				logHistoryFailure("save history note", err)
-				p.errorText.Set(err.Error())
+				p.notices.failure(i18n.NoticeOperationFailed, err)
 				return
 			}
 			p.reload()
+			p.notices.success(i18n.NoticeNoteSaved)
 		})
 	}()
 }
@@ -131,19 +138,23 @@ func createGroup(p *historyPanel, data any) {
 	if p.model == nil || name == "" {
 		return
 	}
-	ctx := p.cx.Context()
+	ctx := p.ctx
 	go func() {
 		created, err := p.model.CreateGroup(ctx, name)
 		p.cx.Post(func() {
+			if ctx.Err() != nil {
+				return
+			}
 			if err != nil {
-				slog.Error("history group operation failed", "module", "ui.history", "action", "create", "error", err)
-				p.errorText.Set(err.Error())
+				logHistoryFailure("create group", err)
+				p.notices.failure(i18n.NoticeOperationFailed, err)
 				return
 			}
 			if created != nil {
 				// Creating a group refreshes the group list without leaving
 				// the group the user is currently viewing.
 				p.loadGroups("", false)
+				p.notices.success(i18n.NoticeGroupCreated)
 			}
 		})
 	}()
@@ -153,17 +164,21 @@ func renameGroup(p *historyPanel, _ any) {
 	if p.model == nil || p.groupID == "" {
 		return
 	}
-	ctx := p.cx.Context()
+	ctx := p.ctx
 	go func(id string) {
 		renamed, err := p.model.RenameGroup(ctx, id)
 		p.cx.Post(func() {
+			if ctx.Err() != nil {
+				return
+			}
 			if err != nil {
-				slog.Error("history group operation failed", "module", "ui.history", "action", "rename", "error", err)
-				p.errorText.Set(err.Error())
+				logHistoryFailure("rename group", err)
+				p.notices.failure(i18n.NoticeOperationFailed, err)
 				return
 			}
 			if renamed {
 				p.loadGroups(id, false)
+				p.notices.success(i18n.NoticeGroupRenamed)
 			}
 		})
 	}(p.groupID)
@@ -173,19 +188,23 @@ func deleteGroup(p *historyPanel, _ any) {
 	if p.model == nil || p.groupID == "" {
 		return
 	}
-	ctx := p.cx.Context()
+	ctx := p.ctx
 	go func(id string) {
 		deleted, err := p.model.DeleteGroup(ctx, id)
 		p.cx.Post(func() {
+			if ctx.Err() != nil {
+				return
+			}
 			if err != nil {
-				slog.Error("history group operation failed", "module", "ui.history", "action", "delete", "error", err)
-				p.errorText.Set(err.Error())
+				logHistoryFailure("delete group", err)
+				p.notices.failure(i18n.NoticeOperationFailed, err)
 				return
 			}
 			if deleted {
 				p.groupID = ""
 				p.group.Set("")
 				p.loadGroups("", true)
+				p.notices.success(i18n.NoticeGroupDeleted)
 			}
 		})
 	}(p.groupID)
@@ -195,13 +214,16 @@ func clearHistory(p *historyPanel, _ any) {
 	if p.model == nil {
 		return
 	}
-	ctx := p.cx.Context()
+	ctx := p.ctx
 	go func() {
 		err := p.model.ClearHistory(ctx)
 		p.cx.Post(func() {
+			if ctx.Err() != nil {
+				return
+			}
 			if err != nil {
 				logHistoryFailure("clear history", err)
-				p.errorText.Set(err.Error())
+				p.notices.failure(i18n.NoticeOperationFailed, err)
 				return
 			}
 			p.selectedID = ""

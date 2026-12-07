@@ -2,18 +2,29 @@
 
 package macos
 
-import "github.com/ebitengine/purego/objc"
+import (
+	"sync"
+
+	"github.com/ebitengine/purego/objc"
+)
 
 const iconButtonRadius = 6.0
 
 var (
 	iconButtonClass  objc.Class
 	iconButtonHovers = map[objc.ID]*transition{}
+	iconButtonOnce   sync.Once
+	iconButtonError  error
 )
 
 // registerIconButtonClass installs the shared hover treatment used by the
 // panel's icon-only actions.
 func registerIconButtonClass() error {
+	iconButtonOnce.Do(func() { iconButtonError = registerIconButton() })
+	return iconButtonError
+}
+
+func registerIconButton() error {
 	var err error
 	iconButtonClass, err = objc.RegisterClass("EcoPasteIconButton", class("NSButton"), nil, nil,
 		[]objc.MethodDef{

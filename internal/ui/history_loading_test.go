@@ -43,7 +43,9 @@ func newLoadingPanel(t *testing.T) (*historyPanel, <-chan historyListCall, chan 
 	cx := core.NewRoot(core.RootOptions{Post: func(fn func()) { posts <- fn }, Clock: clock})
 	t.Cleanup(cx.Dispose)
 	model := &loadingModel{calls: make(chan historyListCall, 32)}
-	return newHistoryPanel(cx, model, nil), model.calls, posts, clock
+	p := newHistoryPanel(cx, model, nil)
+	captureWindowNotices(p.notices)
+	return p, model.calls, posts, clock
 }
 
 func nextListCall(t *testing.T, calls <-chan historyListCall) historyListCall {
@@ -108,9 +110,10 @@ func TestOpeningHistoryWithoutServiceShowsError(t *testing.T) {
 	cx := core.NewRoot(core.RootOptions{})
 	t.Cleanup(cx.Dispose)
 	p := newHistoryPanel(cx, nil, nil)
+	recorder := captureWindowNotices(p.notices)
 	p.setVisible(true)
-	if p.loading.GetUntracked() || p.errorText.GetUntracked() != i18n.T(i18n.DatabaseOpenFailed) {
-		t.Fatalf("unavailable service: loading=%t, error=%q", p.loading.GetUntracked(), p.errorText.GetUntracked())
+	if p.loading.GetUntracked() || len(recorder.notices) != 1 || recorder.notices[0].Message != i18n.T(i18n.DatabaseOpenFailed) {
+		t.Fatalf("unavailable service: loading=%t, notices=%+v", p.loading.GetUntracked(), recorder.notices)
 	}
 }
 
@@ -172,7 +175,7 @@ func TestSearchCancelsOldQueryAndKeepsLatestTextOnHide(t *testing.T) {
 		t.Fatal("new search left old query running")
 	}
 	runHistoryPost(t, posts)
-	if p.errorText.GetUntracked() != "" {
+	if len(p.notices.target.(*noticeRecorder).notices) != 0 {
 		t.Fatal("canceled request displayed an error")
 	}
 	p.setVisible(false)
@@ -230,7 +233,7 @@ func TestNewLoadCancelsPreviousRequestAndDisposeCancelsLast(t *testing.T) {
 		t.Fatal("superseded history request was not canceled")
 	}
 	runHistoryPost(t, posts)
-	if !p.loading.GetUntracked() || p.errorText.GetUntracked() != "" {
+	if !p.loading.GetUntracked() || len(p.notices.target.(*noticeRecorder).notices) != 0 {
 		t.Fatal("old result changed the new request's state")
 	}
 	p.cx.Dispose()

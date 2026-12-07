@@ -5,6 +5,7 @@ package macos
 import (
 	"slices"
 	"sync"
+	"time"
 
 	"github.com/EcoPasteHub/EcoPaste/internal/i18n"
 	"github.com/ebitengine/purego/objc"
@@ -95,13 +96,12 @@ type SettingsView struct {
 	cx                  settingsEmitter
 	view                objc.ID
 	tabs                objc.ID
-	footer              objc.ID
+	notices             *noticeHost
 	dataDir             objc.ID
 	change              objc.ID
 	restore             objc.ID
 	accessibilityStatus objc.ID
 	fullDiskStatus      objc.ID
-	diagnosticsHint     objc.ID
 	appsDocument        objc.ID
 	appsTop             float64
 	appsHost            objc.ID
@@ -257,16 +257,6 @@ func newSettings(cx settingsEmitter) *SettingsView {
 	v.view.Send(sel("addSubview:"), v.tabs)
 	v.tabs.Send(sel("release"))
 
-	v.footer = objc.ID(classNSTextField).Send(sel("labelWithString:"), nsString(""))
-	v.footer.Send(sel("setFont:"), systemFont(11))
-	v.footer.Send(sel("setTextColor:"), objc.ID(classNSColor).Send(sel("systemRedColor")))
-	v.footer.Send(sel("setFrame:"), CGRect{
-		Origin: CGPoint{X: 28, Y: 6},
-		Size:   CGSize{Width: settingsWidth - 56, Height: 16},
-	})
-	v.footer.Send(sel("setHidden:"), true)
-	v.view.Send(sel("addSubview:"), v.footer)
-
 	v.buildGeneralPage()
 	v.buildAppearancePage()
 	v.buildClipboardPage()
@@ -286,6 +276,7 @@ func newSettings(cx settingsEmitter) *SettingsView {
 	// category. NSTabView initially selects the first added page.
 	v.currentTab = "general"
 	v.selectTab(tab)
+	v.notices = newNoticeHost(v.view, noticeMargin)
 	return v
 }
 
@@ -342,23 +333,18 @@ func (v *SettingsView) SetProp(name string, value any) {
 		if tab, ok := value.(string); ok {
 			v.selectTab(tab)
 		}
-	case "error":
-		text, _ := value.(string)
-		if text == "" {
-			v.footer.Send(sel("setStringValue:"), nsString(""))
-			v.footer.Send(sel("setHidden:"), true)
-			return
-		}
-		v.footer.Send(sel("setStringValue:"), nsString(text))
-		v.footer.Send(sel("setTextColor:"), objc.ID(classNSColor).Send(sel("systemRedColor")))
-		v.footer.Send(sel("setHidden:"), false)
-		v.apply(v.lastValues)
 	}
 }
 
 // Command implements core.NativeComponent.
 func (v *SettingsView) Command(name string, args any) {
 	switch name {
+	case "notice":
+		if notice, ok := args.(Notice); ok {
+			v.notices.show(notice, time.Now())
+		}
+	case "settingsRejected":
+		v.apply(v.lastValues)
 	case "shortcutAccepted":
 		change, ok := args.(SettingsChange)
 		if !ok {
@@ -468,6 +454,7 @@ func boolInt(value bool) int64 {
 
 // Close implements core.NativeComponent.
 func (v *SettingsView) Close() {
+	v.notices.close(true)
 	settingsTabMu.Lock()
 	delete(settingsOpenViews, v)
 	remaining := len(settingsOpenViews)

@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"time"
 
@@ -50,7 +51,8 @@ func (t trayMenu) items() []desktop.MenuItem {
 				return
 			}
 			if err := macos.OpenPath(t.runtime.paths.Root); err != nil {
-				macos.ShowMessage(i18n.T(i18n.OpenDataDirFailed), err.Error())
+				showNotice(macos.Notice{Kind: macos.NoticeError,
+					Title: i18n.T(i18n.OpenDataDirFailed), Message: err.Error()})
 			}
 		}},
 		{Label: i18n.T(i18n.TrayOpenLogs), OnSelect: func() {
@@ -58,13 +60,16 @@ func (t trayMenu) items() []desktop.MenuItem {
 				return
 			}
 			if err := macos.OpenPath(t.runtime.paths.Logs); err != nil {
-				macos.ShowMessage(i18n.T(i18n.OpenLogsFailed), err.Error())
+				showNotice(macos.Notice{Kind: macos.NoticeError,
+					Title: i18n.T(i18n.OpenLogsFailed), Message: err.Error()})
 			}
 		}},
 		{Separator: true},
 		{Label: i18n.T(i18n.TraySource), OnSelect: func() {
 			if err := macos.OpenURL(macos.SourceURL); err != nil {
 				slog.Error("open source page", "module", "app.tray", "error", err)
+				showNotice(macos.Notice{Kind: macos.NoticeError,
+					Title: i18n.T(i18n.NoticeOperationFailed), Message: err.Error()})
 			}
 		}},
 		{Label: i18n.T(i18n.TrayCheckUpdates), OnSelect: func() { update.CheckNow(t.app) }},
@@ -87,39 +92,93 @@ func (t trayMenu) readClipboard() {
 		return
 	}
 	parent := t.runtime.ctx
+	progress := showNotice(macos.Notice{Kind: macos.NoticeLoading, Title: i18n.T(i18n.NoticeClipboardReading)})
 	go func() {
 		ctx, cancel := context.WithTimeout(parent, 30*time.Second)
 		defer cancel()
-		if err := t.runtime.readClipboard(ctx); err != nil {
-			slog.Error("read clipboard", "module", "app.tray", "error", err)
+		err := t.runtime.readClipboard(ctx)
+		if parent.Err() != nil || errors.Is(err, context.Canceled) {
+			progress.Dismiss()
 			return
 		}
+		if err != nil {
+			slog.Error("read clipboard", "module", "app.tray", "error", err)
+		}
+		t.app.Post(func() {
+			if parent.Err() != nil {
+				progress.Dismiss()
+				return
+			}
+			if err != nil {
+				progress.Update(macos.Notice{Kind: macos.NoticeError,
+					Title: i18n.T(i18n.NoticeClipboardReadFailed), Message: err.Error()})
+				return
+			}
+			progress.Update(macos.Notice{Kind: macos.NoticeSuccess, Title: i18n.T(i18n.NoticeClipboardRead)})
+		})
 	}()
 }
 
 func (t trayMenu) clearHistory() {
-	choice := macos.ConfirmClearHistory()
-	if choice == macos.ClearHistoryCancel || t.runtime == nil {
+	if t.runtime == nil {
 		return
 	}
-	if err := t.runtime.clearHistory(context.Background(), choice == macos.ClearHistoryAll); err != nil {
-		slog.Error("clear history", "module", "app.tray", "error", err)
+	choice := macos.ConfirmClearHistory()
+	if choice == macos.ClearHistoryCancel {
+		return
 	}
+	parent := t.runtime.ctx
+	progress := showNotice(macos.Notice{Kind: macos.NoticeLoading, Title: i18n.T(i18n.NoticeHistoryClearing)})
+	go func() {
+		err := runWithTimeout(t.runtime, time.Minute, func(ctx context.Context, rt *clipboardRuntime) error {
+			return rt.clearHistory(ctx, choice == macos.ClearHistoryAll)
+		})
+		if parent.Err() != nil || errors.Is(err, context.Canceled) {
+			progress.Dismiss()
+			return
+		}
+		if err != nil {
+			slog.Error("clear history", "module", "app.tray", "error", err)
+		}
+		t.app.Post(func() {
+			if parent.Err() != nil {
+				progress.Dismiss()
+				return
+			}
+			if err != nil {
+				progress.Update(macos.Notice{Kind: macos.NoticeError,
+					Title: i18n.T(i18n.NoticeOperationFailed), Message: err.Error()})
+				return
+			}
+			progress.Update(macos.Notice{Kind: macos.NoticeSuccess, Title: i18n.T(i18n.NoticeHistoryCleared)})
+		})
+	}()
 }
 
 func (t trayMenu) showStorageUsage() {
 	if t.runtime == nil {
 		return
 	}
-	usage, err := t.runtime.storageUsage()
-	if err != nil {
-		macos.ShowMessage(i18n.T(i18n.StorageUsageFailed), err.Error())
-		return
-	}
-	macos.ShowMessage(i18n.T(i18n.StorageUsageTitle),
-		i18n.Tf(i18n.StorageUsageBody,
-			formatBytes(usage.Database), formatBytes(usage.Resource),
-			formatBytes(usage.Config), formatBytes(usage.Total)))
+	parent := t.runtime.ctx
+	progress := showNotice(macos.Notice{Kind: macos.NoticeLoading, Title: i18n.T(i18n.NoticeStorageMeasuring)})
+	go func() {
+		usage, err := t.runtime.storageUsage()
+		t.app.Post(func() {
+			if parent.Err() != nil || errors.Is(err, context.Canceled) {
+				progress.Dismiss()
+				return
+			}
+			if err != nil {
+				progress.Update(macos.Notice{Kind: macos.NoticeError,
+					Title: i18n.T(i18n.StorageUsageFailed), Message: err.Error()})
+				return
+			}
+			progress.Update(macos.Notice{Kind: macos.NoticeInfo, Title: i18n.T(i18n.StorageUsageTitle),
+				Message: i18n.Tf(i18n.StorageUsageBody,
+					formatBytes(usage.Database), formatBytes(usage.Resource),
+					formatBytes(usage.Config), formatBytes(usage.Total)), Duration: 8 * time.Second})
+		})
+	}()
 }
 
 func (t trayMenu) cleanCache() {
@@ -127,15 +186,33 @@ func (t trayMenu) cleanCache() {
 		i18n.T(i18n.CleanCacheBody), i18n.T(i18n.CleanCacheConfirm)) {
 		return
 	}
-	files, freed, err := t.runtime.cleanCache(context.Background())
-	if err != nil {
-		macos.ShowMessage(i18n.T(i18n.CleanCacheFailed), err.Error())
-		return
-	}
-	if files == 0 {
-		macos.ShowMessage(i18n.T(i18n.CleanCacheEmptyTitle), i18n.T(i18n.CleanCacheEmptyBody))
-		return
-	}
-	macos.ShowMessage(i18n.T(i18n.CleanCacheDoneTitle),
-		i18n.Tf(i18n.CleanCacheDoneBody, files, formatBytes(freed)))
+	parent := t.runtime.ctx
+	progress := showNotice(macos.Notice{Kind: macos.NoticeLoading, Title: i18n.T(i18n.NoticeCacheCleaning)})
+	go func() {
+		ctx, cancel := context.WithTimeout(parent, time.Minute)
+		defer cancel()
+		files, freed, err := t.runtime.cleanCache(ctx)
+		if parent.Err() != nil || errors.Is(err, context.Canceled) {
+			progress.Dismiss()
+			return
+		}
+		t.app.Post(func() {
+			if parent.Err() != nil {
+				progress.Dismiss()
+				return
+			}
+			if err != nil {
+				progress.Update(macos.Notice{Kind: macos.NoticeError,
+					Title: i18n.T(i18n.CleanCacheFailed), Message: err.Error()})
+				return
+			}
+			if files == 0 {
+				progress.Update(macos.Notice{Kind: macos.NoticeInfo,
+					Title: i18n.T(i18n.CleanCacheEmptyTitle), Message: i18n.T(i18n.CleanCacheEmptyBody)})
+				return
+			}
+			progress.Update(macos.Notice{Kind: macos.NoticeSuccess, Title: i18n.T(i18n.CleanCacheDoneTitle),
+				Message: i18n.Tf(i18n.CleanCacheDoneBody, files, formatBytes(freed))})
+		})
+	}()
 }

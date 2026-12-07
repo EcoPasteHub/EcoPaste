@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"context"
+	"errors"
 	"log/slog"
 
 	"github.com/EcoPasteHub/EcoPaste/internal/i18n"
@@ -38,12 +40,13 @@ func settingsTabs() []settingsTab {
 func SettingsWindow(model SettingsModel) func(*core.Scope) core.Node {
 	nativeRef := &core.Ref{}
 	return func(cx *core.Scope) core.Node {
+		ctx := cx.Context()
 		cx.Effect(func() {
 			i18n.Watch(cx)
 			cx.SetTitle(i18n.T(i18n.SettingsWindowTitle))
 		})
 		values := core.NewSignalFunc(cx, model.Load(), nil)
-		errorText := core.NewSignal(cx, "")
+		notices := newWindowNotices(cx, nativeRef)
 		selected := core.NewSignal(cx, macos.InitialSettingsTab())
 		return core.View{
 			Style: core.Style{
@@ -61,7 +64,6 @@ func SettingsWindow(model SettingsModel) func(*core.Scope) core.Node {
 						return map[string]any{
 							"language": string(i18n.Watch(cx)),
 							"values":   values.Get(),
-							"error":    errorText.Get(),
 							"tab":      selected.Get(),
 						}
 					},
@@ -82,19 +84,25 @@ func SettingsWindow(model SettingsModel) func(*core.Scope) core.Node {
 							shortcutChange := isShortcutPath(change.Path)
 							go func() {
 								err := model.Apply(change.Path, change.Value)
-								if err != nil {
+								if err != nil && !errors.Is(err, context.Canceled) && ctx.Err() == nil {
 									slog.Error("apply preference setting", "module", "ui.settings", "setting", change.Path, "error", err)
 								}
 								cx.Post(func() {
+									if ctx.Err() != nil {
+										return
+									}
 									values.Set(model.Load())
 									if err != nil {
-										errorText.Set(err.Error())
+										nativeRef.Command("settingsRejected", nil)
+										notices.failure(i18n.NoticeSettingsFailed, err)
 										if shortcutChange {
 											nativeRef.Command("shortcutRejected", change.Path)
 										}
 										return
 									}
-									errorText.Set("")
+									if change.Path == "settings.reset" {
+										notices.success(i18n.NoticeSettingsReset)
+									}
 									if shortcutChange {
 										nativeRef.Command("shortcutAccepted", change)
 										model.SuspendShortcuts(false)

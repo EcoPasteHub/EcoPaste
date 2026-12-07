@@ -2,22 +2,24 @@ package ui
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"sync/atomic"
 	"time"
 
+	"github.com/EcoPasteHub/EcoPaste/internal/i18n"
 	"github.com/EcoPasteHub/EcoPaste/internal/native/macos"
 	"github.com/nsgo-dev/nsgo/core"
 )
 
-// itemActions runs one row action off the main thread. It owns the error,
-// loading and preview signals the panel shows, plus the reload and hide
-// behavior the action results feed back into.
+// itemActions runs row actions off the main thread and publishes their results
+// into the owning panel's feedback, preview and list state.
 type itemActions struct {
 	cx            *core.Scope
+	ctx           context.Context
 	model         HistoryModel
 	ref           *core.Ref
-	errorText     *core.Signal[string]
+	notices       *windowNotices
 	loading       *core.Signal[bool]
 	preview       *core.Signal[macos.PreviewContent]
 	previewSeq    atomic.Int64
@@ -32,7 +34,7 @@ func (a *itemActions) copy(id string, forcePlain bool) {
 	if id == "" || a.model == nil {
 		return
 	}
-	ctx := a.cx.Context()
+	ctx := a.ctx
 	go func() {
 		copyAction := a.model.Copy
 		if forcePlain {
@@ -40,13 +42,18 @@ func (a *itemActions) copy(id string, forcePlain bool) {
 		}
 		hideAfter, err := copyAction(ctx, id)
 		a.cx.Post(func() {
+			if ctx.Err() != nil {
+				return
+			}
 			if err != nil {
 				a.reportError(err)
 				return
 			}
 			if hideAfterAction(*a.pinned, hideAfter) && a.hide != nil {
 				a.hide()
+				return
 			}
+			a.notices.success(i18n.NoticeCopied)
 		})
 	}()
 }
@@ -76,10 +83,13 @@ func (a *itemActions) activateWith(id string, action func(context.Context, strin
 	if id == "" || a.model == nil {
 		return
 	}
-	ctx := a.cx.Context()
+	ctx := a.ctx
 	go func() {
 		paste, hideAfter, err := action(ctx, id)
 		a.cx.Post(func() {
+			if ctx.Err() != nil {
+				return
+			}
 			if err != nil {
 				a.reportError(err)
 				return
@@ -92,6 +102,9 @@ func (a *itemActions) activateWith(id string, action func(context.Context, strin
 					a.ref.Command("resignKey", nil)
 				}
 				a.after(70*time.Millisecond, func() {
+					if ctx.Err() != nil {
+						return
+					}
 					if err := a.model.SendPaste(); err != nil {
 						a.reportError(err)
 						return
@@ -122,10 +135,13 @@ func (a *itemActions) run(id string, reloadAfter bool, run func(context.Context,
 	if id == "" || a.model == nil {
 		return
 	}
-	ctx := a.cx.Context()
+	ctx := a.ctx
 	go func() {
 		err := run(ctx, id)
 		a.cx.Post(func() {
+			if ctx.Err() != nil {
+				return
+			}
 			if err != nil {
 				a.reportError(err)
 				return
@@ -144,13 +160,13 @@ func (a *itemActions) showPreview(id string) {
 	// Keep the sequence guard for models that return after cancellation.
 	a.cancelPreviewRequest()
 	seq := a.previewSeq.Load()
-	ctx, cancel := context.WithCancel(a.cx.Context())
+	ctx, cancel := context.WithCancel(a.ctx)
 	a.previewCancel = cancel
 	go func() {
 		defer cancel()
 		content, err := a.model.Preview(ctx, id)
 		a.cx.Post(func() {
-			if a.previewSeq.Load() != seq {
+			if a.ctx.Err() != nil || a.previewSeq.Load() != seq {
 				return
 			}
 			a.previewCancel = nil
@@ -193,8 +209,11 @@ func (a *itemActions) cancelPreviewRequest() {
 // reportError shows a failure and asks for the accessibility alert the
 // first time macOS denies posting paste keystrokes.
 func (a *itemActions) reportError(err error) {
+	if a.ctx.Err() != nil || errors.Is(err, context.Canceled) {
+		return
+	}
 	logHistoryFailure("item action", err)
-	a.errorText.Set(err.Error())
+	a.notices.failure(i18n.NoticeOperationFailed, err)
 	a.loading.Set(false)
 	if a.model.NeedsAccessibility(err) {
 		a.ref.Command("showAccessibilityAlert", nil)
@@ -202,5 +221,8 @@ func (a *itemActions) reportError(err error) {
 }
 
 func logHistoryFailure(action string, err error) {
+	if errors.Is(err, context.Canceled) {
+		return
+	}
 	slog.Error("history operation failed", "module", "ui.history", "action", action, "error", err)
 }

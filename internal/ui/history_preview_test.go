@@ -61,6 +61,7 @@ func newPreviewHarness(t *testing.T, ignoreCancellation bool) *previewHarness {
 		ignoreCancellation: ignoreCancellation,
 	}
 	h := &previewHarness{panel: newHistoryPanel(cx, model, nil), model: model, posts: posts}
+	captureWindowNotices(h.panel.notices)
 	t.Cleanup(func() {
 		cx.Dispose()
 		close(model.stop)
@@ -91,8 +92,8 @@ func (h *previewHarness) post(t *testing.T) {
 
 func (h *previewHarness) assertUnchangedState(t *testing.T) {
 	t.Helper()
-	if got := h.panel.errorText.GetUntracked(); got != "" {
-		t.Errorf("canceled preview displayed error %q", got)
+	if got := h.panel.notices.target.(*noticeRecorder).notices; len(got) != 0 {
+		t.Errorf("canceled preview displayed notices %+v", got)
 	}
 	if !h.panel.loading.GetUntracked() {
 		t.Error("canceled preview changed the list loading state")
@@ -161,8 +162,8 @@ func TestHiddenPanelCancelsPendingPreview(t *testing.T) {
 		t.Fatal("hiding the panel left its preview request running")
 	}
 	h.post(t)
-	if got := h.panel.errorText.GetUntracked(); got != "" {
-		t.Fatalf("hidden preview displayed error %q", got)
+	if got := h.panel.notices.target.(*noticeRecorder).notices; len(got) != 0 {
+		t.Fatalf("hidden preview displayed notices %+v", got)
 	}
 	if got := h.panel.preview.GetUntracked(); got.Active {
 		t.Fatalf("hidden panel published preview: %+v", got)

@@ -3,6 +3,8 @@
 package macos
 
 import (
+	"time"
+
 	"github.com/EcoPasteHub/EcoPaste/internal/i18n"
 	"github.com/ebitengine/purego/objc"
 )
@@ -156,12 +158,20 @@ func settingsUpdateCheckPressed(_ objc.ID, _ objc.SEL, sender objc.ID) {
 	emitSettingsChange(sender, "update.check", true)
 }
 
-func settingsOpenSourcePressed(objc.ID, objc.SEL, objc.ID) {
-	_ = OpenURL(SourceURL)
+func settingsOpenSourcePressed(_ objc.ID, _ objc.SEL, sender objc.ID) {
+	openSettingsLink(sender, SourceURL)
 }
 
-func settingsOpenIssuesPressed(objc.ID, objc.SEL, objc.ID) {
-	_ = OpenURL(IssuesURL)
+func settingsOpenIssuesPressed(_ objc.ID, _ objc.SEL, sender objc.ID) {
+	openSettingsLink(sender, IssuesURL)
+}
+
+func openSettingsLink(sender objc.ID, url string) {
+	if err := OpenURL(url); err != nil {
+		if view := settingsViews[sender]; view != nil {
+			view.notices.show(Notice{Kind: NoticeError, Title: i18n.T(i18n.NoticeOperationFailed), Message: err.Error()}, time.Now())
+		}
+	}
 }
 
 func settingsResetPressed(_ objc.ID, _ objc.SEL, sender objc.ID) {

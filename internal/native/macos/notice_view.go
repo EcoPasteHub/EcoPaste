@@ -1,0 +1,335 @@
+//go:build darwin
+
+package macos
+
+import (
+	"fmt"
+	"math"
+
+	"github.com/EcoPasteHub/EcoPaste/internal/i18n"
+	"github.com/ebitengine/purego/objc"
+	"github.com/nsgo-dev/nsgo"
+	kubai "github.com/nsgo-dev/nsgo-icons-kubai"
+	"github.com/nsgo-dev/nsgo/base/toast"
+	"github.com/nsgo-dev/nsgo/core"
+)
+
+type noticeCard struct {
+	host        *noticeHost
+	id          uint64
+	view        objc.ID
+	material    objc.ID
+	border      objc.ID
+	content     objc.ID
+	title       objc.ID
+	message     objc.ID
+	count       objc.ID
+	closeButton objc.ID
+	spinner     objc.ID
+	icon        *nsgo.View
+	appearance  *transition
+	contentFade *transition
+	positioning *transition
+	frame       CGRect
+	fromY       float64
+	data        Notice
+	repeats     int
+	status      toast.Status
+	hovered     bool
+	announced   string
+}
+
+func newNoticeCard(host *noticeHost, id uint64) *noticeCard {
+	card := &noticeCard{host: host, id: id, status: toast.Starting}
+	card.view = objc.ID(noticeCardClass).Send(sel("new"))
+	card.view.Send(sel("setWantsLayer:"), true)
+	card.view.Send(sel("setAccessibilityElement:"), true)
+	card.view.Send(sel("setAccessibilityRole:"), nsString("AXGroup"))
+	layer := card.view.Send(sel("layer"))
+	layer.Send(sel("setShadowOpacity:"), float32(0.13))
+	layer.Send(sel("setShadowRadius:"), 10.0)
+	layer.Send(sel("setShadowOffset:"), CGSize{Width: 0, Height: -2})
+	card.material = objc.ID(class("NSVisualEffectView")).Send(sel("new"))
+	card.material.Send(sel("setMaterial:"), int64(6))
+	card.material.Send(sel("setBlendingMode:"), int64(1))
+	card.material.Send(sel("setState:"), int64(1))
+	card.material.Send(sel("setWantsLayer:"), true)
+	card.material.Send(sel("layer")).Send(sel("setCornerRadius:"), noticeRadius)
+	card.material.Send(sel("layer")).Send(sel("setMasksToBounds:"), true)
+	card.view.Send(sel("addSubview:"), card.material)
+	card.material.Send(sel("release"))
+	card.border = objc.ID(noticeBorderClass).Send(sel("new"))
+	card.view.Send(sel("addSubview:"), card.border)
+	card.border.Send(sel("release"))
+	card.content = objc.ID(class("NSView")).Send(sel("new"))
+	card.view.Send(sel("addSubview:"), card.content)
+	card.content.Send(sel("release"))
+	card.title = newNoticeLabel(13, true)
+	card.title.Send(sel("setMaximumNumberOfLines:"), int64(2))
+	card.content.Send(sel("addSubview:"), card.title)
+	card.message = newNoticeLabel(12, false)
+	card.message.Send(sel("setMaximumNumberOfLines:"), int64(3))
+	card.message.Send(sel("setTextColor:"), objc.ID(classNSColor).Send(sel("secondaryLabelColor")))
+	card.content.Send(sel("addSubview:"), card.message)
+	card.count = newNoticeLabel(10, false)
+	card.count.Send(sel("setAlignment:"), int64(2))
+	card.count.Send(sel("setTextColor:"), objc.ID(classNSColor).Send(sel("secondaryLabelColor")))
+	card.view.Send(sel("addSubview:"), card.count)
+	card.closeButton = newIconButton()
+	card.closeButton.Send(sel("setBordered:"), false)
+	card.closeButton.Send(sel("setImage:"), systemSymbol("xmark"))
+	card.closeButton.Send(sel("setContentTintColor:"), objc.ID(classNSColor).Send(sel("secondaryLabelColor")))
+	card.closeButton.Send(sel("setTarget:"), noticeTarget)
+	card.closeButton.Send(sel("setAction:"), sel("dismissNotice:"))
+	card.closeButton.Send(sel("setAccessibilityLabel:"), nsString(i18n.T(i18n.NoticeClose)))
+	card.closeButton.Send(sel("setToolTip:"), nsString(i18n.T(i18n.NoticeClose)))
+	card.view.Send(sel("addSubview:"), card.closeButton)
+	card.closeButton.Send(sel("release"))
+	card.spinner = objc.ID(class("NSProgressIndicator")).Send(sel("new"))
+	card.spinner.Send(sel("setStyle:"), int64(1))
+	card.spinner.Send(sel("setControlSize:"), int64(1))
+	card.spinner.Send(sel("setIndeterminate:"), true)
+	card.spinner.Send(sel("setDisplayedWhenStopped:"), false)
+	card.content.Send(sel("addSubview:"), card.spinner)
+	card.spinner.Send(sel("release"))
+	card.appearance = &transition{view: card.view, redraw: card.paintPosition}
+	card.positioning = &transition{view: card.view, value: 1, target: 1, redraw: card.paintPosition}
+	card.contentFade = &transition{view: card.content, value: 1, target: 1, redraw: func() {
+		card.content.Send(sel("setAlphaValue:"), card.contentFade.value)
+	}}
+	noticeCardsByView[card.view] = card
+	noticeCardsByClose[card.closeButton] = card
+	card.view.Send(sel("setAlphaValue:"), 0.0)
+	host.owner.Send(sel("addSubview:"), card.view)
+	return card
+}
+
+func newNoticeLabel(size float64, emphasized bool) objc.ID {
+	label := objc.ID(classNSTextField).Send(sel("labelWithString:"), nsString(""))
+	font := systemFont(size)
+	if emphasized {
+		font = objc.ID(classNSFont).Send(sel("systemFontOfSize:weight:"), size, 0.23)
+	}
+	label.Send(sel("setFont:"), font)
+	label.Send(sel("setLineBreakMode:"), int64(0))
+	label.Send(sel("setUsesSingleLineMode:"), false)
+	return label
+}
+
+func (c *noticeCard) apply(record *noticeRecord, status toast.Status) {
+	changed := c.data != record.content || c.repeats != record.repeats
+	c.status = status
+	if !changed {
+		return
+	}
+	wasInitialized := c.data.Title != ""
+	c.data, c.repeats = record.content, record.repeats
+	c.title.Send(sel("setStringValue:"), nsString(c.data.Title))
+	c.message.Send(sel("setStringValue:"), nsString(c.data.Message))
+	c.message.Send(sel("setHidden:"), c.data.Message == "")
+	c.count.Send(sel("setHidden:"), c.repeats < 2)
+	c.count.Send(sel("setStringValue:"), nsString(fmt.Sprintf("×%d", c.repeats)))
+	c.count.Send(sel("setAccessibilityLabel:"), nsString(i18n.Tf(i18n.NoticeRepeated, c.repeats)))
+	c.view.Send(sel("setAccessibilityLabel:"), nsString(noticeKindTitle(c.data.Kind)+": "+c.data.Title))
+	c.view.Send(sel("setAccessibilityHelp:"), nsString(c.data.Message+" "+i18n.T(i18n.NoticeHelp)))
+	c.view.Send(sel("setToolTip:"), nsString(c.data.Title+"\n"+c.data.Message))
+	c.refreshAppearance()
+	if wasInitialized && c.host.visible() && !reduceMotionEnabled() {
+		c.contentFade.snap(0.45)
+		c.contentFade.setTarget(1)
+	}
+}
+
+func (c *noticeCard) measure(width float64) float64 {
+	textWidth := width - 2*noticeMargin - noticeIconSize - 10 - 22
+	if c.repeats > 1 {
+		textWidth -= 28
+	}
+	titleHeight := noticeLabelHeight(c.title, textWidth, 16, 34)
+	messageHeight := 0.0
+	if c.data.Message != "" {
+		messageHeight = noticeLabelHeight(c.message, textWidth, 15, 45) + 3
+	}
+	height := max(48, titleHeight+messageHeight+2*noticeMargin)
+	setFrame(c.material, 0, 0, width, height)
+	setFrame(c.border, 0, 0, width, height)
+	setFrame(c.content, 0, 0, width, height)
+	textX := noticeMargin + noticeIconSize + 10
+	top := height - noticeMargin
+	setFrame(c.title, textX, top-titleHeight, textWidth, titleHeight)
+	if messageHeight > 0 {
+		setFrame(c.message, textX, top-titleHeight-messageHeight, textWidth, messageHeight-3)
+	}
+	setFrame(c.closeButton, width-noticeMargin-20, height-noticeMargin-20, 22, 22)
+	setFrame(c.count, width-noticeMargin-50, height-noticeMargin-16, 26, 16)
+	iconY := height - noticeMargin - noticeIconSize + 1
+	setFrame(c.spinner, noticeMargin, iconY, noticeIconSize, noticeIconSize)
+	if c.icon != nil {
+		setFrame(objc.ID(c.icon.Handle()), noticeMargin, iconY, noticeIconSize, noticeIconSize)
+	}
+	return height
+}
+
+func noticeLabelHeight(label objc.ID, width, minimum, maximum float64) float64 {
+	size := objc.Send[CGSize](label.Send(sel("cell")), sel("cellSizeForBounds:"),
+		CGRect{Size: CGSize{Width: max(width, 1), Height: 1000}})
+	return min(maximum, max(minimum, math.Ceil(size.Height)))
+}
+
+func (c *noticeCard) position(frame CGRect) {
+	if c.frame == frame {
+		return
+	}
+	previousY := c.frame.Origin.Y
+	initialized := c.frame.Size.Width > 0
+	c.frame = frame
+	if initialized && c.host.visible() && !reduceMotionEnabled() && previousY != frame.Origin.Y {
+		c.fromY = previousY
+		c.positioning.snap(0)
+		c.positioning.setTarget(1)
+	} else {
+		c.positioning.snap(1)
+	}
+	c.paintPosition()
+}
+
+func (c *noticeCard) paintPosition() {
+	frame := c.frame
+	frame.Origin.Y = c.fromY + (c.frame.Origin.Y-c.fromY)*c.positioning.value
+	if !reduceMotionEnabled() {
+		frame.Origin.Y -= 6 * (1 - c.appearance.value)
+	}
+	c.view.Send(sel("setFrame:"), frame)
+	c.view.Send(sel("setAlphaValue:"), c.appearance.value)
+}
+
+func (c *noticeCard) syncVisibility(status toast.Status) {
+	showing := c.host.visible()
+	if c.data.Kind == NoticeLoading && showing && status != toast.Ending {
+		c.spinner.Send(sel("startAnimation:"), objc.ID(0))
+	} else {
+		c.spinner.Send(sel("stopAnimation:"), objc.ID(0))
+	}
+	target := noticeMotion(status)
+	if !showing || reduceMotionEnabled() {
+		c.appearance.snap(target)
+		c.positioning.snap(1)
+		c.contentFade.snap(1)
+	} else {
+		c.appearance.setTarget(target)
+	}
+	if showing && status != toast.Ending {
+		c.announce()
+	}
+}
+
+func (c *noticeCard) refreshAppearance() {
+	workspace := objc.ID(class("NSWorkspace")).Send(sel("sharedWorkspace"))
+	opaque := objc.Send[bool](workspace, sel("accessibilityDisplayShouldReduceTransparency"))
+	c.material.Send(sel("setHidden:"), opaque)
+	background := objc.ID(classNSColor).Send(sel("clearColor"))
+	if opaque {
+		background = objc.ID(classNSColor).Send(sel("windowBackgroundColor"))
+	}
+	layer := c.view.Send(sel("layer"))
+	layer.Send(sel("setCornerRadius:"), noticeRadius)
+	layer.Send(sel("setBackgroundColor:"), background.Send(sel("CGColor")))
+	layer.Send(sel("setShadowColor:"), objc.ID(classNSColor).Send(sel("shadowColor")).Send(sel("CGColor")))
+	c.border.Send(sel("setNeedsDisplay:"), true)
+	if c.icon != nil {
+		objc.ID(c.icon.Handle()).Send(sel("removeFromSuperview"))
+		c.icon.Close()
+		c.icon = nil
+	}
+	if c.data.Kind == NoticeLoading {
+		return
+	}
+	kind := c.data.Kind
+	color := noticeIconColor(kind)
+	c.icon = nsgo.NewView(func(*core.Scope) core.Node {
+		return kubai.Icon{Symbol: noticeSymbol(kind), Size: noticeIconSize, Color: color,
+			Hovered: func() bool { return false }}
+	})
+	c.content.Send(sel("addSubview:"), objc.ID(c.icon.Handle()))
+	if c.frame.Size.Width > 0 {
+		c.measure(c.frame.Size.Width)
+	}
+}
+
+func noticeSymbol(kind NoticeKind) *kubai.Symbol {
+	switch kind {
+	case NoticeSuccess:
+		return kubai.CircleCheck()
+	case NoticeError:
+		return kubai.CircleX()
+	case NoticeWarning:
+		return kubai.TriangleAlert()
+	default:
+		return kubai.Info()
+	}
+}
+
+func noticeIconColor(kind NoticeKind) core.Color {
+	name := "controlAccentColor"
+	switch kind {
+	case NoticeSuccess:
+		name = "systemGreenColor"
+	case NoticeError:
+		name = "systemRedColor"
+	case NoticeWarning:
+		name = "systemOrangeColor"
+	}
+	color := objc.ID(classNSColor).Send(sel(name)).Send(sel("colorUsingColorSpace:"),
+		objc.ID(class("NSColorSpace")).Send(sel("sRGBColorSpace")))
+	r := uint32(objc.Send[float64](color, sel("redComponent")) * 255)
+	g := uint32(objc.Send[float64](color, sel("greenComponent")) * 255)
+	b := uint32(objc.Send[float64](color, sel("blueComponent")) * 255)
+	return core.RGB(r<<16 | g<<8 | b)
+}
+
+func drawNoticeBorder(self objc.ID, _ objc.SEL, _ CGRect) {
+	rect := bounds(self)
+	rect.Origin.X, rect.Origin.Y = 0.5, 0.5
+	rect.Size.Width -= 1
+	rect.Size.Height -= 1
+	path := objc.ID(class("NSBezierPath")).Send(sel("bezierPathWithRoundedRect:xRadius:yRadius:"), rect, noticeRadius, noticeRadius)
+	objc.ID(classNSColor).Send(sel("separatorColor")).Send(sel("setStroke"))
+	path.Send(sel("setLineWidth:"), 0.5)
+	path.Send(sel("stroke"))
+}
+
+func (c *noticeCard) announce() {
+	text := noticeKindTitle(c.data.Kind) + ": " + c.data.Title
+	if c.data.Message != "" {
+		text += ". " + c.data.Message
+	}
+	if text == c.announced || postNoticeAnnouncement == nil {
+		return
+	}
+	c.announced = text
+	priority := int64(50)
+	if c.data.Kind == NoticeError {
+		priority = 90
+	}
+	info := objc.ID(class("NSMutableDictionary")).Send(sel("dictionary"))
+	info.Send(sel("setObject:forKey:"), nsString(text), nsString("AXAnnouncementKey"))
+	info.Send(sel("setObject:forKey:"), objc.ID(class("NSNumber")).Send(sel("numberWithInteger:"), priority),
+		nsString("AXPriorityKey"))
+	postNoticeAnnouncement(uintptr(c.view), uintptr(nsString("AXAnnouncementRequested")), uintptr(info))
+}
+
+func (c *noticeCard) close() {
+	c.appearance.stop()
+	c.contentFade.stop()
+	c.positioning.stop()
+	c.spinner.Send(sel("stopAnimation:"), objc.ID(0))
+	discardIconButton(c.closeButton)
+	delete(noticeCardsByView, c.view)
+	delete(noticeCardsByClose, c.closeButton)
+	if c.icon != nil {
+		c.icon.Close()
+		c.icon = nil
+	}
+	c.view.Send(sel("removeFromSuperview"))
+	c.view.Send(sel("release"))
+}

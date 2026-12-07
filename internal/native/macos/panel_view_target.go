@@ -3,6 +3,8 @@
 package macos
 
 import (
+	"time"
+
 	"github.com/ebitengine/purego/objc"
 )
 
@@ -27,6 +29,9 @@ func panelViewDidMoveToWindow(self objc.ID, _ objc.SEL) {
 		installPanelHoverTracking(p)
 		applyPlacement(p)
 		attachNavWindow(p)
+		if p.notices != nil {
+			p.notices.visibilityChanged(time.Now())
+		}
 	}
 }
 

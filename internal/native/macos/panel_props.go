@@ -8,7 +8,6 @@ var panelPropertySetters = map[string]func(*Panel, any){
 	"rows":        setPanelRows,
 	"total":       setPanelTotal,
 	"loading":     setPanelLoading,
-	"error":       setPanelError,
 	"preview":     setPanelPreview,
 	"groups":      setPanelGroups,
 	"group":       setPanelGroup,
@@ -121,17 +120,6 @@ func setPanelLoading(p *Panel, value any) {
 	if b, ok := value.(bool); ok {
 		p.loading = b
 		p.updateFooter()
-	}
-}
-
-func setPanelError(p *Panel, value any) {
-	if s, ok := value.(string); ok {
-		changedVisibility := (p.errText == "") != (s == "")
-		p.errText = s
-		p.updateFooter()
-		if changedVisibility {
-			layoutFooter(p, bounds(p.view).Size.Width)
-		}
 	}
 }
 

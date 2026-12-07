@@ -93,6 +93,8 @@ func (w *settingsWiring) dataDir() string {
 }
 
 func (w *settingsWiring) changeDataDir(parent string) error {
+	progress := showNotice(macos.Notice{Kind: macos.NoticeLoading, Title: i18n.T(i18n.NoticeDataDirMoving)})
+	defer progress.Dismiss()
 	return runWithTimeout(w.runtime(), 10*time.Minute, func(ctx context.Context, rt *clipboardRuntime) error {
 		_, err := rt.changeDataDir(ctx, parent)
 		return err
@@ -109,6 +111,8 @@ func (w *settingsWiring) canRestoreDataDir() bool {
 }
 
 func (w *settingsWiring) restoreDataDir() error {
+	progress := showNotice(macos.Notice{Kind: macos.NoticeLoading, Title: i18n.T(i18n.NoticeDataDirRestoring)})
+	defer progress.Dismiss()
 	return runWithTimeout(w.runtime(), 10*time.Minute, func(ctx context.Context, rt *clipboardRuntime) error {
 		_, err := rt.restoreDefaultDataDir(ctx)
 		return err
@@ -213,12 +217,9 @@ func (w *settingsWiring) importBackup() {
 }
 
 func (w *settingsWiring) checkUpdates() {
-	update.CheckNow(w.app)
+	w.app.Post(func() { update.CheckNow(w.app) })
 }
 
 func (w *settingsWiring) restart() {
-	w.app.Post(func() {
-		macos.ShowMessage(i18n.T(i18n.DataDirChangedTitle), i18n.T(i18n.DataDirChangedBody))
-		desktop.Restart(w.app)
-	})
+	w.app.Post(func() { desktop.Restart(w.app) })
 }

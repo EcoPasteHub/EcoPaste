@@ -24,6 +24,7 @@ func Run(app *core.Scope) {
 		os.Exit(1)
 	}
 	i18n.Bind(app)
+	app.OnQuit(func(context.Context) { macos.CloseNotices() })
 	desktop.SetShutdownMode(app, desktop.ShutdownOnExplicit)
 	activation := instanceRequests(app)
 	var history ui.HistoryModel
