@@ -17,9 +17,10 @@ const (
 )
 
 type noticeRecord struct {
-	content Notice
-	repeats int
-	handle  *NoticeHandle
+	content    Notice
+	repeats    int
+	handle     *NoticeHandle
+	invocation uint64
 }
 
 type noticeHost struct {
@@ -35,10 +36,11 @@ type noticeHost struct {
 }
 
 var (
-	noticeHosts    = map[*noticeHost]struct{}{}
-	noticeSequence uint64
-	noticeEpoch    uint64
-	noticeTimer    objc.ID
+	noticeHosts              = map[*noticeHost]struct{}{}
+	noticeSequence           uint64
+	noticeInvocationSequence uint64
+	noticeEpoch              uint64
+	noticeTimer              objc.ID
 )
 
 func newNoticeHost(owner objc.ID, inset float64) *noticeHost {
@@ -69,6 +71,8 @@ func (h *noticeHost) show(n Notice, now time.Time) *NoticeHandle {
 		return currentNoticeHost().show(n, now)
 	}
 	n = normalizedNotice(n)
+	noticeInvocationSequence++
+	handle := &NoticeHandle{logicalID: n.ID, invocation: noticeInvocationSequence, epoch: noticeEpoch, active: true}
 	for _, entry := range h.manager.Entries() {
 		record := entry.Value
 		sameID := n.ID != "" && record.content.ID == n.ID
@@ -81,17 +85,16 @@ func (h *noticeHost) show(n Notice, now time.Time) *NoticeHandle {
 		if record.handle != nil {
 			record.handle.active = false
 		}
-		handle := &NoticeHandle{host: h, id: entry.ID, epoch: noticeEpoch, active: true}
+		handle.host, handle.id = h, entry.ID
 		repeats := 1
 		if sameText || (sameID && record.content == n) {
 			repeats = record.repeats + 1
 		}
-		h.manager.PushPriority(entry.ID, &noticeRecord{content: n, repeats: repeats, handle: handle},
+		h.manager.PushPriority(entry.ID, &noticeRecord{content: n, repeats: repeats, handle: handle, invocation: handle.invocation},
 			noticeDuration(n), h.priorityForUpdate(entry.ID, n), now)
 		h.sync(now)
 		return handle
 	}
-	handle := &NoticeHandle{epoch: noticeEpoch, active: true}
 	h.adopt(handle, n, now)
 	return handle
 }
@@ -109,7 +112,29 @@ func (h *noticeHost) priorityForUpdate(id uint64, n Notice) toast.Priority {
 }
 
 func (h *noticeHost) adopt(handle *NoticeHandle, n Notice, now time.Time) {
+	n.ID = handle.logicalID
 	n = normalizedNotice(n)
+	if n.ID != "" {
+		for _, entry := range h.manager.Entries() {
+			record := entry.Value
+			if record.content.ID != n.ID {
+				continue
+			}
+			// A detached exit has no handle, but still owns its Show order.
+			if record.invocation > handle.invocation {
+				handle.active, handle.host = false, nil
+				return
+			}
+			if record.handle != nil && record.handle != handle {
+				record.handle.active = false
+			}
+			handle.host, handle.id = h, entry.ID
+			h.manager.PushPriority(entry.ID, &noticeRecord{content: n, repeats: 1, handle: handle, invocation: handle.invocation},
+				noticeDuration(n), h.priorityForUpdate(entry.ID, n), now)
+			h.sync(now)
+			return
+		}
+	}
 	if !h.trimQueue(now) {
 		handle.host = nil
 		h.sync(now)
@@ -118,7 +143,7 @@ func (h *noticeHost) adopt(handle *NoticeHandle, n Notice, now time.Time) {
 	noticeSequence++
 	h.used = noticeSequence
 	handle.host, handle.id = h, noticeSequence
-	h.manager.PushPriority(handle.id, &noticeRecord{content: n, repeats: 1, handle: handle},
+	h.manager.PushPriority(handle.id, &noticeRecord{content: n, repeats: 1, handle: handle, invocation: handle.invocation},
 		noticeDuration(n), noticePriority(n), now)
 	h.sync(now)
 }
@@ -157,7 +182,7 @@ func (h *noticeHost) update(handle *NoticeHandle, n Notice, now time.Time) {
 	}
 	n.ID = previous.content.ID
 	n = normalizedNotice(n)
-	h.manager.PushPriority(handle.id, &noticeRecord{content: n, repeats: 1, handle: handle},
+	h.manager.PushPriority(handle.id, &noticeRecord{content: n, repeats: 1, handle: handle, invocation: handle.invocation},
 		noticeDuration(n), h.priorityForUpdate(handle.id, n), now)
 	h.sync(now)
 }

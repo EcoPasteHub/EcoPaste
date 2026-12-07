@@ -39,10 +39,12 @@ type Notice struct {
 // the old handle, so a late response cannot replace the newer operation.
 // Its methods may be called from workers; AppKit owns all mutable state.
 type NoticeHandle struct {
-	host   *noticeHost
-	id     uint64
-	epoch  uint64
-	active bool
+	host       *noticeHost
+	id         uint64
+	logicalID  string
+	invocation uint64
+	epoch      uint64
+	active     bool
 }
 
 // ShowNotice shows feedback in the current EcoPaste window or a nonactivating
@@ -63,6 +65,7 @@ func (h *NoticeHandle) Update(n Notice) {
 		if !h.active || h.epoch != noticeEpoch {
 			return
 		}
+		n.ID = h.logicalID
 		now := time.Now()
 		if h.host == nil || (h.host.window() != 0 && !h.host.visible()) {
 			if h.host != nil {
