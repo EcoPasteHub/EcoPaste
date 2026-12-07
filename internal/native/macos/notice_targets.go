@@ -20,6 +20,7 @@ var (
 	noticeTargetClass      objc.Class
 	noticeCardsByView      = map[objc.ID]*noticeCard{}
 	noticeCardsByClose     = map[objc.ID]*noticeCard{}
+	noticeCardsByAction    = map[objc.ID]*noticeCard{}
 	postNoticeAnnouncement func(uintptr, uintptr, uintptr)
 )
 
@@ -96,6 +97,11 @@ func registerNoticeClasses() {
 		{Cmd: sel("dismissNotice:"), Fn: func(_ objc.ID, _ objc.SEL, sender objc.ID) {
 			if card := noticeCardsByClose[sender]; card != nil && card.data.Kind != NoticeLoading {
 				card.host.dismiss(card.id, time.Now())
+			}
+		}},
+		{Cmd: sel("activateNotice:"), Fn: func(_ objc.ID, _ objc.SEL, sender objc.ID) {
+			if card := noticeCardsByAction[sender]; card != nil {
+				card.activateAction()
 			}
 		}},
 		{Cmd: sel("noticeWindowChanged:"), Fn: noticeWindowChanged},

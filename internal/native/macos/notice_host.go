@@ -73,7 +73,8 @@ func (h *noticeHost) show(n Notice, now time.Time) *NoticeHandle {
 		record := entry.Value
 		sameID := n.ID != "" && record.content.ID == n.ID
 		sameText := n.ID == "" && n.Kind != NoticeLoading && record.content.ID == "" &&
-			record.content.Kind == n.Kind && record.content.Title == n.Title && record.content.Message == n.Message
+			record.content.Kind == n.Kind && record.content.Title == n.Title && record.content.Message == n.Message &&
+			record.content.Action == n.Action
 		if !sameID && !sameText {
 			continue
 		}
@@ -184,7 +185,7 @@ func (h *noticeHost) paused() bool {
 	}
 	// A pinned panel remains visible after losing key focus. Only active
 	// control focus, not the window's stored first responder, pauses expiry.
-	if h.closeButtonFocused() {
+	if h.controlFocused() {
 		return true
 	}
 	for _, card := range h.cards {
@@ -200,13 +201,14 @@ func (h *noticeHost) paused() bool {
 	return false
 }
 
-func (h *noticeHost) closeButtonFocused() bool {
+func (h *noticeHost) controlFocused() bool {
 	if !h.visible() || !objc.Send[bool](h.window(), sel("isKeyWindow")) {
 		return false
 	}
 	responder := h.window().Send(sel("firstResponder"))
 	for _, card := range h.cards {
-		if card.data.Kind != NoticeLoading && responder == card.closeButton {
+		if card.data.Kind != NoticeLoading && (responder == card.closeButton ||
+			(card.data.Action != nil && responder == card.actionButton)) {
 			return true
 		}
 	}
@@ -302,7 +304,7 @@ func (h *noticeHost) needsClock() bool {
 	paused := h.paused()
 	// Native buttons do not post a notification on keyboard focus changes.
 	// Retain the cheap clock while focused so Tab away resumes the timeout.
-	focused := h.closeButtonFocused()
+	focused := h.controlFocused()
 	for _, entry := range h.manager.Visible() {
 		if entry.Status != toast.Present || ((!paused || focused) && noticeDuration(entry.Value.content) > 0) {
 			return true

@@ -206,18 +206,19 @@ func (a *itemActions) cancelPreviewRequest() {
 	}
 }
 
-// reportError shows a failure and asks for the accessibility alert the
-// first time macOS denies posting paste keystrokes.
+// reportError keeps permission recovery beside the failure that requires it.
 func (a *itemActions) reportError(err error) {
-	if a.ctx.Err() != nil || errors.Is(err, context.Canceled) {
+	if err == nil || a.ctx.Err() != nil || errors.Is(err, context.Canceled) {
 		return
 	}
 	logHistoryFailure("item action", err)
-	a.notices.failure(i18n.NoticeOperationFailed, err)
 	a.loading.Set(false)
 	if a.model.NeedsAccessibility(err) {
-		a.ref.Command("showAccessibilityAlert", nil)
+		a.notices.failureWithAction("accessibility-permission", i18n.NoticeOperationFailed, err,
+			macos.NewNoticeAction(i18n.T(i18n.PermissionOpenSettings), macos.OpenAccessibilitySettings))
+		return
 	}
+	a.notices.failure(i18n.NoticeOperationFailed, err)
 }
 
 func logHistoryFailure(action string, err error) {

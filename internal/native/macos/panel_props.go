@@ -19,16 +19,15 @@ var panelPropertySetters = map[string]func(*Panel, any){
 }
 
 var panelCommands = map[string]func(*Panel){
-	"focusSearch":            (*Panel).focusSearch,
-	"clearSearch":            (*Panel).clearSearch,
-	"scrollTop":              scrollPanelToTop,
-	"selectFirstOnOpen":      selectFirstOnOpen,
-	"applyPendingSelection":  applyPendingSelection,
-	"showAccessibilityAlert": showPanelAccessibilityAlert,
-	"toggleWindowPinned":     (*Panel).togglePinned,
-	"resignKey":              resignPanelKey,
-	"makeKey":                makePanelKey,
-	"cancelInteractions":     (*Panel).cancelInteractions,
+	"focusSearch":           (*Panel).focusSearch,
+	"clearSearch":           (*Panel).clearSearch,
+	"scrollTop":             scrollPanelToTop,
+	"selectFirstOnOpen":     selectFirstOnOpen,
+	"applyPendingSelection": applyPendingSelection,
+	"toggleWindowPinned":    (*Panel).togglePinned,
+	"resignKey":             resignPanelKey,
+	"makeKey":               makePanelKey,
+	"cancelInteractions":    (*Panel).cancelInteractions,
 }
 
 func setPanelQuery(p *Panel, value any) {
@@ -192,10 +191,6 @@ func setPanelLanguage(p *Panel, value any) {
 	if language, ok := value.(string); ok {
 		p.applyLanguage(language)
 	}
-}
-
-func showPanelAccessibilityAlert(_ *Panel) {
-	showAccessibilityAlert()
 }
 
 func scrollPanelToTop(p *Panel) {

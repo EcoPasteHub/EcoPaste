@@ -32,10 +32,14 @@ func (n *windowNotices) show(notice macos.Notice) {
 }
 
 func (n *windowNotices) failure(title i18n.Key, err error) {
+	n.failureWithAction("", title, err, nil)
+}
+
+func (n *windowNotices) failureWithAction(id string, title i18n.Key, err error, action *macos.NoticeAction) {
 	if err == nil || errors.Is(err, context.Canceled) {
 		return
 	}
-	n.show(macos.Notice{Kind: macos.NoticeError, Title: i18n.T(title), Message: err.Error()})
+	n.show(macos.Notice{ID: id, Kind: macos.NoticeError, Title: i18n.T(title), Message: err.Error(), Action: action})
 }
 
 func (n *windowNotices) success(title i18n.Key) {

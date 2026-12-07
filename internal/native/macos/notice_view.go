@@ -15,28 +15,31 @@ import (
 )
 
 type noticeCard struct {
-	host        *noticeHost
-	id          uint64
-	view        objc.ID
-	material    objc.ID
-	border      objc.ID
-	content     objc.ID
-	title       objc.ID
-	message     objc.ID
-	count       objc.ID
-	closeButton objc.ID
-	spinner     objc.ID
-	icon        *nsgo.View
-	appearance  *transition
-	contentFade *transition
-	positioning *transition
-	frame       CGRect
-	fromY       float64
-	data        Notice
-	repeats     int
-	status      toast.Status
-	hovered     bool
-	announced   string
+	host          *noticeHost
+	id            uint64
+	view          objc.ID
+	material      objc.ID
+	border        objc.ID
+	content       objc.ID
+	title         objc.ID
+	message       objc.ID
+	count         objc.ID
+	closeButton   objc.ID
+	actionButton  objc.ID
+	spinner       objc.ID
+	icon          *nsgo.View
+	appearance    *transition
+	contentFade   *transition
+	positioning   *transition
+	frame         CGRect
+	fromY         float64
+	data          Notice
+	repeats       int
+	status        toast.Status
+	hovered       bool
+	announced     string
+	actionNudged  bool
+	actionRunning bool
 }
 
 func newNoticeCard(host *noticeHost, id uint64) *noticeCard {
@@ -85,6 +88,7 @@ func newNoticeCard(host *noticeHost, id uint64) *noticeCard {
 	card.closeButton.Send(sel("setToolTip:"), nsString(i18n.T(i18n.NoticeClose)))
 	card.view.Send(sel("addSubview:"), card.closeButton)
 	card.closeButton.Send(sel("release"))
+	card.newActionButton()
 	card.spinner = objc.ID(class("NSProgressIndicator")).Send(sel("new"))
 	card.spinner.Send(sel("setStyle:"), int64(1))
 	card.spinner.Send(sel("setControlSize:"), int64(1))
@@ -120,10 +124,13 @@ func (c *noticeCard) apply(record *noticeRecord, status toast.Status) {
 	changed := c.data != record.content || c.repeats != record.repeats
 	c.status = status
 	if !changed {
+		c.actionButton.Send(sel("setEnabled:"), c.hasAction() && status != toast.Ending)
 		return
 	}
 	wasInitialized := c.data.Title != ""
+	previousAction := c.data.Action
 	c.data, c.repeats = record.content, record.repeats
+	c.applyAction(previousAction)
 	dismissible := c.data.Kind != NoticeLoading
 	if !dismissible {
 		window := c.host.window()
@@ -161,10 +168,7 @@ func (c *noticeCard) apply(record *noticeRecord, status toast.Status) {
 }
 
 func (c *noticeCard) measure(width float64) float64 {
-	textWidth := width - 2*noticeMargin - noticeIconSize - 10 - 22
-	if c.repeats > 1 {
-		textWidth -= 28
-	}
+	textWidth := noticeTextWidth(c.data, c.repeats, width)
 	titleHeight := noticeLabelHeight(c.title, textWidth, 16, 34)
 	messageHeight := 0.0
 	if c.data.Message != "" {
@@ -181,7 +185,13 @@ func (c *noticeCard) measure(width float64) float64 {
 		setFrame(c.message, textX, top-titleHeight-messageHeight, textWidth, messageHeight-3)
 	}
 	setFrame(c.closeButton, width-noticeMargin-20, height-noticeMargin-20, 22, 22)
-	setFrame(c.count, width-noticeMargin-50, height-noticeMargin-16, 26, 16)
+	countX := width - noticeMargin - 50
+	if c.hasAction() {
+		setFrame(c.actionButton, width-noticeMargin-22-noticeActionGap-noticeActionSize,
+			(height-noticeActionSize)/2, noticeActionSize, noticeActionSize)
+		countX -= noticeActionSize + 2*noticeActionGap
+	}
+	setFrame(c.count, countX, height-noticeMargin-16, 26, 16)
 	iconY := height - noticeMargin - noticeIconSize + 1
 	setFrame(c.spinner, noticeMargin, iconY, noticeIconSize, noticeIconSize)
 	if c.icon != nil {
@@ -225,6 +235,7 @@ func (c *noticeCard) paintPosition() {
 
 func (c *noticeCard) syncVisibility(status toast.Status) {
 	showing := c.host.visible()
+	c.syncActionMotion(showing && status != toast.Ending)
 	if c.data.Kind == NoticeLoading && showing && status != toast.Ending {
 		c.spinner.Send(sel("startAnimation:"), objc.ID(0))
 	} else {
@@ -344,6 +355,7 @@ func (c *noticeCard) close() {
 	c.positioning.stop()
 	c.spinner.Send(sel("stopAnimation:"), objc.ID(0))
 	discardIconButton(c.closeButton)
+	c.closeAction()
 	delete(noticeCardsByView, c.view)
 	delete(noticeCardsByClose, c.closeButton)
 	if c.icon != nil {
@@ -352,4 +364,5 @@ func (c *noticeCard) close() {
 	}
 	c.view.Send(sel("removeFromSuperview"))
 	c.view.Send(sel("release"))
+	c.data = Notice{}
 }

@@ -22,7 +22,7 @@ const (
 	NoticeLoading
 )
 
-// Notice is passive feedback. A stable ID replaces a previous notice in the
+// Notice is lightweight feedback. A stable ID replaces a previous notice in the
 // same window. Duration overrides the default; a negative duration is sticky.
 // Loading stays until updated or programmatically dismissed; it has no user
 // close action while the operation is running.
@@ -32,6 +32,7 @@ type Notice struct {
 	Title    string
 	Message  string
 	Duration time.Duration
+	Action   *NoticeAction
 }
 
 // NoticeHandle belongs to one invocation. Showing the same ID again supersedes
@@ -116,6 +117,9 @@ func normalizedNotice(n Notice) Notice {
 	}
 	n.Title = strings.TrimSpace(n.Title)
 	n.Message = strings.TrimSpace(n.Message)
+	if n.Action != nil && (n.Action.label == "" || n.Action.perform == nil) {
+		n.Action = nil
+	}
 	if n.Title == "" {
 		n.Title = noticeKindTitle(n.Kind)
 	}

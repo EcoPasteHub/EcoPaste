@@ -2,7 +2,7 @@
 
 ## 调研与设计（2026-12-07，编码前）
 
-目标：以一套 AppKit 消息组件取代历史面板/设置页底部的错误占位和被动结果弹窗，覆盖成功、错误、警告、信息、加载。需要决策的确认、权限引导、密码与文件选择继续使用原生对话框。
+目标：以一套 AppKit 消息组件取代历史面板/设置页底部的错误占位和被动结果弹窗，覆盖成功、错误、警告、信息、加载。需要决策的确认、密码与文件选择继续使用原生对话框；可直接前往系统设置的权限恢复使用可选 Toast 操作入口。
 
 ### 官方参考
 
@@ -30,7 +30,7 @@ Raycast、Hapigo 和 Linear 在本次仅作为官方 API/产品设计参考，�
 
 ### 组件与迁移边界
 
-- 统一原生 API：`ShowNotice(Notice) *NoticeHandle`、`handle.Update(Notice)`、`handle.Dismiss()`；`Notice` 只包含 ID、语义状态、标题、说明与可选显示时长。
+- 统一原生 API：`ShowNotice(Notice) *NoticeHandle`、`handle.Update(Notice)`、`handle.Dismiss()`；`Notice` 包含 ID、语义状态、标题、说明、可选显示时长和可选 `Action`。
 - 视图内调用使用同一 `notice` native command，显式绑定历史面板/设置窗口 host；业务服务调用共享入口并选择当前可见窗口或 HUD。
 - 所有 Manager/视图/句柄变更集中到 AppKit 主线程；窗口销毁时清理 manager、卡片、spinner、tracking 与 transition；共享观察器和 HUD 在应用退出时释放。
 - 迁移：历史加载/行操作/分组/备注错误，设置保存与快捷键错误，诊断复制，备份导出/合并/覆盖导入，托盘目录/日志/空间/清理/读取操作，更新检查。保留列表本身的分页 loading 与条数，避免每次搜索都显示 Toast。
@@ -59,7 +59,7 @@ Raycast、Hapigo 和 Linear 在本次仅作为官方 API/产品设计参考，�
 | 数据目录迁移与恢复 | 进行中反馈；完成后重启，不用短暂结果消息阻塞或延误重启 |
 | 检查更新 | loading 原地更新；Sparkle 已显示原生界面时关闭消息；下载确认继续使用原生对话框 |
 
-旧的 `ShowMessage` 被动结果弹窗入口、面板错误 footer 和设置错误/诊断 footer 已移除。确认、权限引导、密码、文件选择等需要用户决策的原生交互保留。
+旧的 `ShowMessage` 被动结果弹窗入口、面板错误 footer 和设置错误/诊断 footer 已移除。确认、密码、文件选择等需要用户决策的原生交互保留；辅助功能授权失败不再自动弹出 Modal，改为下述操作入口。
 
 ### 自动检查与原生测试（2026-12-07）
 
@@ -97,6 +97,35 @@ Raycast、Hapigo 和 Linear 在本次仅作为官方 API/产品设计参考，�
 新增 `notice_panel_timer_test.go` 使用真实可见、非 key 的非激活 NSPanel；只运行原生主事件循环，验证四种终态、默认 8 秒错误、Loading 常驻后分别转成功/失败、同 ID/句柄更新续时、旧句柄隔离、唯一 timer 复用及隐藏后恢复。`notice_focus_timer_test.go` 验证真实窗口保留关闭按钮 `firstResponder` 时仍能关闭。测试同时断言条目、卡片、句柄、原生事件映射与计时器清理，以及所属面板保持可见。短时用例在修改前均复现 `Present / paused=true / timer=false`；修改后含默认 8 秒错误的完整新回归通过。测试使用合成内容，不读取剪贴板或用户配置，不改变鼠标位置、系统权限或前台应用焦点。
 
 本轮全量验证：全部 Go 文件格式与 `git diff --check` 通过；`CGO_ENABLED=0 go vet ./...`、`CGO_ENABLED=0 go test ./... -count=1 -timeout=90s`、`CGO_ENABLED=1 go test -race ./... -count=1 -timeout=120s` 通过。固定 v0.4.0 CLI 的 NSGo check/test 与独立开发身份构建通过；NSGo test 仍为 0 个独立场景，真实交互覆盖来自上述 AppKit Go 测试。本轮没有操作实际系统权限对话框或用户跨应用粘贴流程，不将这些人工路径记为已验收。
+
+### 可选操作入口（2026-12-07）
+
+先检查现有 Notice/Manager、原生按钮和权限调用链，再扩展现有卡片。NSGo v0.4.0 的 `ui.ToastContent.Action/OnAction` 会在点击后关闭提示，且使用通用视图渲染；本需求要求原生按钮和点击不隐式改变生命周期，因此继续复用 `base/toast.Manager`，在 AppKit 桥接层增加最小操作模型，没有新增或升级依赖。
+
+```go
+macos.ShowNotice(macos.Notice{
+    ID:      "accessibility-permission",
+    Kind:    macos.NoticeError,
+    Title:   i18n.T(i18n.NoticeOperationFailed),
+    Message: err.Error(),
+    Action: macos.NewNoticeAction(
+        i18n.T(i18n.PermissionOpenSettings),
+        macos.OpenAccessibilitySettings,
+    ),
+})
+```
+
+- `NoticeAction` 由构造器创建且不可变，必须同时提供非空无障碍名称与回调；无效动作被忽略。名称仅用于 VoiceOver 与原生 Tooltip，视觉上只有 SF Symbols 的 `arrow.right`。未提供动作的普通 Toast 保持既有布局；Loading 隐藏并禁用操作入口，进入终态后才显示。
+- 无 ID 的重复消息还需动作身份相同才合并，避免同文案的不同目的地互相覆盖；重复创建动作时使用稳定 Notice ID 更新。旧句柄仍无法覆盖新操作，更新后的按钮只执行当前回调。隐藏、退出和销毁后的迟到点击被忽略，禁止同步嵌套触发同一卡片。
+- 回调在 AppKit 主线程执行，须快速返回；耗时工作与取消由调用方管理。点击本身不关闭、不改变状态、不重新计时；调用方确实需要反馈结果时显式使用 `Update`/`Dismiss`。回调允许同步替换或关闭 Toast、关闭窗口及 `CloseNotices()`，组件不在回调后访问原生对象。
+- 自动关闭仍使用原时长和唯一生命周期计时器，包括带动作的成功/信息 4 秒、错误/警告 8 秒。活动窗口中箭头或关闭按钮的键盘焦点暂停寿命，离开后恢复；非 key 窗口残留的第一响应者不暂停。移除动作或切换 Loading 会清理其焦点与 Hover 过渡。
+- 动作使用现有 `newIconButton`，Hover 复用共享 Transition；为动作与重复次数统一预留文案宽度。预估高度的临时标签同步实际卡片的最大行数，防止长文案和窄窗口下测量漂移。
+- 箭头展示时使用有限的原生 `CABasicAnimation`，2pt、每程 0.55 秒、两次往返后静止。模型 frame 和点击区域保持不变，不增加 Go 帧计时器，也不持续循环。减少动态效果时不播放；隐藏、退出、替换动作或销毁时移除动画及事件映射，释放回调与 Hover 引用。相关原生能力见 [CABasicAnimation](https://developer.apple.com/documentation/quartzcore/cabasicanimation) 和 [CAMediaTiming](https://developer.apple.com/documentation/quartzcore/camediatiming)。
+- 权限失败在历史面板只发一条稳定 ID 的 Error Toast，点击直接复用现有 `OpenAccessibilitySettings()`；删除无调用者的 `showAccessibilityAlert` 命令和阻塞对话框。设置页已有的权限按钮保持原流程。
+
+验证：新增 16 个原生 Action 测试（含子用例），覆盖无效动作、身份去重、同 ID 替换、迟到/隐藏/Loading/退出点击、同步更新与销毁、嵌套调用、自动过期、Loading 转成功/失败、焦点清理、窄窗口长文案、有限动画、减少动态效果，以及设置窗口与非激活 HUD 的操作归属。实际 `NSButton.performClick:` 与原生事件循环验证点击不改变状态或续时、自动移除和资源释放；设置/HUD 入口额外重复三轮通过。键盘回归用实际第一响应者与 `selectNextKeyView:`，仅在测试进程模拟 key 状态，不抢用户前台焦点，不视为物理键盘验收。独立复核还观察到箭头 presentation 位移按期回到零；夹具读取 presentation layer 以同步空闲 Core Animation 事务，不把调度差异误判为持续动画。
+
+全部 Go 文件格式、`git diff --check`、全项目 vet/test/race/build 与 staticcheck 通过；固定 v0.4.0 的 NSGo check/test 和独立开发身份构建通过，NSGo test 仍无独立场景。新操作测试另以 race 复测通过。已检查深浅色合成原生位图中的动作布局和 Loading 普通布局；位图不代表系统窗口合成材质。测试未打开系统设置或更改实际权限、剪贴板与用户配置；真实系统设置跳转及权限授予后粘贴、物理键盘与 VoiceOver 路径仍需人工验收。
 
 ### 仍需人工验收
 

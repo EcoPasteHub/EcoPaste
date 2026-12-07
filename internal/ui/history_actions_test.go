@@ -189,6 +189,11 @@ func TestItemActionsRepeatFailureRenewsFeedback(t *testing.T) {
 	if len(h.notices.notices) != 2 {
 		t.Fatalf("repeated failure notices = %+v", h.notices.notices)
 	}
+	for _, notice := range h.notices.notices {
+		if notice.Action != nil || notice.ID != "" {
+			t.Errorf("ordinary failure acquired a recovery action: %+v", notice)
+		}
+	}
 }
 
 func TestItemActionsCanceledFailureDoesNotChangeFeedback(t *testing.T) {
@@ -228,12 +233,56 @@ func TestItemActionsActivatePastesWithoutReloading(t *testing.T) {
 func TestItemActionsActivateReportsPermissionFailure(t *testing.T) {
 	model := &stubHistoryModel{err: errors.New("permission"), accessError: true}
 	h := newActionsHarness(t, model)
-	h.actions.activate("1")
-	h.waitError(t, "permission")
+	// Permission recovery belongs to the toast, without an additional modal
+	// command or any system-settings operation before the user chooses it.
+	h.actions.ref = nil
+	for range 2 {
+		h.actions.activate("1")
+		h.waitError(t, "permission")
+	}
+	if len(h.notices.notices) != 2 {
+		t.Fatalf("permission errors emitted extra feedback: %+v", h.notices.notices)
+	}
+	for _, notice := range h.notices.notices {
+		if notice.ID != "accessibility-permission" || notice.Action == nil || notice.Title != i18n.T(i18n.NoticeOperationFailed) {
+			t.Errorf("permission failure lacks reusable, replaceable recovery: %+v", notice)
+		}
+	}
 	if h.loading.GetUntracked() {
 		t.Error("loading stayed set after a failure")
 	}
 	h.expectNoReload(t)
+}
+
+func TestItemActionsPermissionRecoveryIgnoresCanceledAndDisposedWork(t *testing.T) {
+	h := newActionsHarness(t, &stubHistoryModel{accessError: true})
+	h.actions.ref = nil
+	h.actions.reportError(nil)
+	h.actions.reportError(fmt.Errorf("permission lookup canceled: %w", context.Canceled))
+	h.actions.cx.Dispose()
+	h.actions.reportError(errors.New("permission"))
+	if len(h.notices.notices) != 0 || !h.loading.GetUntracked() {
+		t.Fatalf("ignored permission failure changed feedback: notices=%+v, loading=%t", h.notices.notices, h.loading.GetUntracked())
+	}
+}
+
+func TestItemActionsPastePermissionFailureOffersRecovery(t *testing.T) {
+	for _, pinned := range []bool{false, true} {
+		t.Run(fmt.Sprint("pinned=", pinned), func(t *testing.T) {
+			model := &stubHistoryModel{pasteErr: errors.New("paste permission"), accessError: true}
+			h := newActionsHarness(t, model)
+			h.pinned = pinned
+			h.actions.activate("1")
+			h.waitError(t, "paste permission")
+			if model.pastes != 1 || len(h.notices.notices) != 1 || h.loading.GetUntracked() {
+				t.Fatalf("paste failure did not settle once: pastes=%d, notices=%+v, loading=%t", model.pastes, h.notices.notices, h.loading.GetUntracked())
+			}
+			notice := h.notices.notices[0]
+			if notice.ID != "accessibility-permission" || notice.Action == nil {
+				t.Errorf("paste permission failure lacks recovery: %+v", notice)
+			}
+		})
+	}
 }
 
 func TestItemActionsPreviewPublishesEnabledContent(t *testing.T) {

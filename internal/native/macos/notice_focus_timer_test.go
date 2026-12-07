@@ -20,7 +20,7 @@ func TestNoticeNonKeyPanelIgnoresInactiveCloseResponder(t *testing.T) {
 			t.Error("fixture could not preserve the close button as first responder")
 			return
 		}
-		if host.closeButtonFocused() {
+		if host.controlFocused() {
 			t.Error("a non-key window reports an actively focused close button")
 		}
 		if !waitNoticeRunLoop("", time.Second, func() bool { return host.manager.Len() == 0 }) {

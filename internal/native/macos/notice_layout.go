@@ -47,12 +47,11 @@ func (h *noticeHost) fitVisible() {
 func measuredNoticeHeight(record *noticeRecord, width float64) float64 {
 	title := newNoticeLabel(13, true)
 	message := newNoticeLabel(12, false)
+	title.Send(sel("setMaximumNumberOfLines:"), int64(2))
+	message.Send(sel("setMaximumNumberOfLines:"), int64(3))
 	title.Send(sel("setStringValue:"), nsString(record.content.Title))
 	message.Send(sel("setStringValue:"), nsString(record.content.Message))
-	textWidth := width - 2*noticeMargin - noticeIconSize - 10 - 22
-	if record.repeats > 1 {
-		textWidth -= 28
-	}
+	textWidth := noticeTextWidth(record.content, record.repeats, width)
 	height := noticeLabelHeight(title, textWidth, 16, 34)
 	if record.content.Message != "" {
 		height += noticeLabelHeight(message, textWidth, 15, 45) + 3

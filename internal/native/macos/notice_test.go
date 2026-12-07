@@ -364,6 +364,10 @@ func TestNoticeSnapshots(t *testing.T) {
 					{Kind: NoticeInfo, Title: "Storage usage", Message: "History 12.8 MB · Resources 46.2 MB\nTotal 59 MB"}},
 				{{Kind: NoticeLoading, Title: "Exporting backup…", Message: "Keep EcoPaste open until the export finishes."},
 					{Kind: NoticeSuccess, Title: "备注已保存", Message: "成功、错误、警告、信息和加载状态保持统一的原生视觉。"}},
+				{{Kind: NoticeError, Title: "操作未完成", Message: "需要开启辅助功能权限才能自动粘贴",
+					Action: NewNoticeAction("打开辅助功能设置", func() {})},
+					{Kind: NoticeInfo, Title: "Review the completed export", Message: "Open its folder to continue.",
+						Action: NewNoticeAction("Show in Finder", func() {})}},
 			} {
 				host := newNoticeHost(owner, 38)
 				window.Send(sel("orderFront:"), objc.ID(0))

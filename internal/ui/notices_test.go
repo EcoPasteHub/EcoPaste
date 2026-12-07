@@ -51,3 +51,28 @@ func TestWindowNoticesPreserveRepeatedErrorsAndIgnoreCanceledWork(t *testing.T) 
 		t.Fatal("disposed window published feedback")
 	}
 }
+
+func TestWindowNoticesKeepRecoveryActionAndIgnoreInactiveWork(t *testing.T) {
+	cx := core.NewRoot(core.RootOptions{})
+	t.Cleanup(cx.Dispose)
+	n := newWindowNotices(cx, nil)
+	recorder := captureWindowNotices(n)
+	invoked := false
+	action := macos.NewNoticeAction("Open synthetic destination", func() { invoked = true })
+	failure := errors.New("recovery required")
+	n.failureWithAction("recovery", i18n.NoticeOperationFailed, failure, action)
+	if len(recorder.notices) != 1 {
+		t.Fatalf("recovery notices = %+v", recorder.notices)
+	}
+	notice := recorder.notices[0]
+	if notice.ID != "recovery" || notice.Action != action || notice.Kind != macos.NoticeError || notice.Message != failure.Error() || invoked {
+		t.Errorf("publishing recovery changed its action or executed it: notice=%+v, invoked=%t", notice, invoked)
+	}
+	n.failureWithAction("recovery", i18n.NoticeOperationFailed, nil, action)
+	n.failureWithAction("recovery", i18n.NoticeOperationFailed, context.Canceled, action)
+	cx.Dispose()
+	n.failureWithAction("recovery", i18n.NoticeOperationFailed, failure, action)
+	if len(recorder.notices) != 1 || invoked {
+		t.Fatalf("inactive work published or executed recovery: notices=%+v, invoked=%t", recorder.notices, invoked)
+	}
+}

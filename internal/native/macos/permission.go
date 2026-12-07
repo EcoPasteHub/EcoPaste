@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"sync"
 
-	"github.com/EcoPasteHub/EcoPaste/internal/i18n"
 	"github.com/ebitengine/purego"
 	"github.com/ebitengine/purego/objc"
 )
@@ -61,21 +60,6 @@ func probeReadable(path string) error {
 		return err
 	}
 	return file.Close()
-}
-
-// showAccessibilityAlert explains why automatic paste is unavailable and
-// offers to open the system setting that grants it.
-func showAccessibilityAlert() {
-	alert := objc.ID(class("NSAlert")).Send(sel("new"))
-	defer alert.Send(sel("release"))
-	alert.Send(sel("setMessageText:"), nsString(i18n.T(i18n.AccessibilityTitle)))
-	alert.Send(sel("setInformativeText:"),
-		nsString(i18n.T(i18n.AccessibilityBody)))
-	alert.Send(sel("addButtonWithTitle:"), nsString(i18n.T(i18n.PermissionOpenSettings)))
-	alert.Send(sel("addButtonWithTitle:"), nsString(i18n.T(i18n.CommonLater)))
-	if alert.Send(sel("runModal")) == 1000 {
-		OpenAccessibilitySettings()
-	}
 }
 
 // OpenAccessibilitySettings opens the privacy pane for accessibility.
