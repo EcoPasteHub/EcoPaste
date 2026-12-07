@@ -133,6 +133,12 @@ macos.ShowNotice(macos.Notice{
 
 新增资源回归覆盖四种终态、Loading 和带未来 Action 的 Loading 初始不分配操作控件；验证首次终态创建、反复更新与复用、Ending 禁用及从未创建/已创建两条销毁路径。新用例重复五轮、全部 Action 用例通过；全项目格式、vet/test/race/build、staticcheck、固定 v0.4.0 的 NSGo check/test 和独立开发构建通过。NSGo test 仍无独立场景，不以此替代下述真实交互验收。
 
+### 动态操作的原生键盘导航（2026-12-07）
+
+复核 NSGo v0.4.0 的 `internal/platform/macos/app.go`：普通窗口启用自动 key view loop，而历史面板使用的 `newPanel` 没有启用。原测试手写 `setNextKeyView`，遗漏了真实面板在搜索框已初始化后，动态新增的箭头不在原生导航链中的问题。原生对照在修复前复现空键链以及无法从搜索进入箭头。
+
+现在在 Toast 同步最终布局后，仅为未启用自动导航的所属窗口重算 key view loop；保持窗口原导航策略与第一响应者，HUD 不参与。新增测试覆盖首次显示、移除 Action、Loading 隐藏与终态恢复、销毁、延迟挂载、自动导航窗口和非激活 HUD；原焦点计时测试改用真正的搜索→箭头→关闭→搜索导航，不再手写控件链接。相关五个用例重复三轮通过，Action/Keyboard 定向测试普通与 race 通过。全项目格式、vet/test/race/build、staticcheck、固定 v0.4.0 的 NSGo check/test 和独立开发构建通过；NSGo test 仍无独立场景，物理键盘与 VoiceOver 人工验收边界不变。
+
 ### 仍需人工验收
 
 自动化和开发构建已通过；未将以下项目记为已通过：真实多屏/Spaces、窗口合成材质、VoiceOver 实际播报与键盘遍历、跨应用粘贴和托盘/快捷键完整回归，以及真实文件选择、备份导入导出和重启流程。应使用独立开发身份与临时数据完成这些验收，不以合成 AppKit 测试替代真实操作。

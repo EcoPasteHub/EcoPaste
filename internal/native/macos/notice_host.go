@@ -279,6 +279,12 @@ func (h *noticeHost) sync(now time.Time) {
 		}
 	}
 	h.layout()
+	// NSGo panels keep a manual key loop. Integrate dynamic controls after their
+	// final layout without changing the window's navigation policy or focus.
+	if window := h.window(); h != noticeHUDHost && window != 0 &&
+		!objc.Send[bool](window, sel("autorecalculatesKeyViewLoop")) {
+		window.Send(sel("recalculateKeyViewLoop"))
+	}
 	h.wasVisible = h.visible()
 	if h == noticeHUDHost && h.manager.Len() == 0 {
 		noticeHUD.Send(sel("orderOut:"), objc.ID(0))

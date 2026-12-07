@@ -294,16 +294,16 @@ func TestNoticeActionKeyboardFocusPausesAndTabAwayResumesExpiry(t *testing.T) {
 			return self == window
 		}))
 		defer replaceImplementation(method, previous)
-		handle := host.show(Notice{Title: "Synthetic keyboard follow-up", Duration: 200 * time.Millisecond,
-			Action: NewNoticeAction("Synthetic destination", func() {})}, time.Now())
-		card := host.cards[handle.id]
 		field := objc.ID(class("NSSearchField")).Send(sel("new"))
 		setFrame(field, 20, 380, 200, 24)
 		host.owner.Send(sel("addSubview:"), field)
 		field.Send(sel("release"))
-		card.actionButton.Send(sel("setNextKeyView:"), field)
-		if !objc.Send[bool](window, sel("makeFirstResponder:"), card.actionButton) || !host.controlFocused() {
-			t.Error("native action button could not take active keyboard focus")
+		handle := host.show(Notice{Title: "Synthetic keyboard follow-up", Duration: 200 * time.Millisecond,
+			Action: NewNoticeAction("Synthetic destination", func() {})}, time.Now())
+		card := host.cards[handle.id]
+		window.Send(sel("selectKeyViewFollowingView:"), field)
+		if window.Send(sel("firstResponder")) != card.actionButton || !host.controlFocused() {
+			t.Error("native key navigation did not reach the action button")
 			return
 		}
 		if !waitNoticeRunLoop("", time.Second, func() bool { return noticeEntry(t, host, handle.id).Status == toast.Present }) {
@@ -315,7 +315,9 @@ func TestNoticeActionKeyboardFocusPausesAndTabAwayResumesExpiry(t *testing.T) {
 			t.Error("active arrow focus consumed its timeout or stopped polling for Tab away")
 			return
 		}
-		window.Send(sel("selectNextKeyView:"), objc.ID(0))
+		for step := 0; step < 3 && host.controlFocused(); step++ {
+			window.Send(sel("selectNextKeyView:"), objc.ID(0))
+		}
 		if window.Send(sel("firstResponder")) == card.actionButton || host.controlFocused() {
 			t.Error("native Tab navigation did not leave the action control")
 			return
