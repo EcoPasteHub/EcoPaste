@@ -182,12 +182,13 @@ func (h *noticeHost) paused() bool {
 	if !h.visible() {
 		return true
 	}
-	if h != noticeHUDHost && !objc.Send[bool](h.window(), sel("isKeyWindow")) {
+	// A pinned panel remains visible after losing key focus. Only active
+	// control focus, not the window's stored first responder, pauses expiry.
+	if h.closeButtonFocused() {
 		return true
 	}
-	responder := h.window().Send(sel("firstResponder"))
 	for _, card := range h.cards {
-		if card.hovered || (card.data.Kind != NoticeLoading && responder == card.closeButton) {
+		if card.hovered {
 			return true
 		}
 	}
