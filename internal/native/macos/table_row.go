@@ -299,7 +299,7 @@ func fillHistoryRow(cell objc.ID, row HistoryRow, display PanelDisplay, revealOr
 func applySourceIcon(cell objc.ID, row HistoryRow) {
 	icon := viewWithTag(cell, rowIconTag)
 	if row.SourceIconPath != "" {
-		if image := loadImage(row.SourceIconPath); image != 0 {
+		if image := loadIconImage(row.SourceIconPath); image != 0 {
 			icon.Send(sel("setImage:"), image)
 			icon.Send(sel("setContentTintColor:"), objc.ID(0))
 			return

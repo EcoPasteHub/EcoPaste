@@ -169,7 +169,7 @@ func (v *SettingsView) rebuildSourceApps(apps []SettingsApp) {
 		icon.Send(sel("setImageScaling:"), int64(3))
 		icon.Send(sel("setAccessibilityElement:"), false)
 		if app.IconPath != "" {
-			icon.Send(sel("setImage:"), loadImage(app.IconPath))
+			icon.Send(sel("setImage:"), loadIconImage(app.IconPath))
 		}
 		row.Send(sel("addSubview:"), icon)
 		icon.Send(sel("release"))

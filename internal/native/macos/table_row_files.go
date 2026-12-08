@@ -21,7 +21,7 @@ func fillFileRows(cell objc.ID, files []HistoryFile) {
 		entry := files[index]
 		var image objc.ID
 		if entry.IconPath != "" {
-			image = loadImage(entry.IconPath)
+			image = loadIconImage(entry.IconPath)
 		}
 		if image != 0 {
 			clearFileKindIcon(icon)
