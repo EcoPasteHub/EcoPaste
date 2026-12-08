@@ -254,3 +254,18 @@ token 前缀检查改为单遍扫描首字节，不再对 9 个前缀各做一�
 当前 539 个键全部通过，无需改动任何译文；校验只拦截后续误改。
 
 验证：`gofmt -l`（全部跟踪与未跟踪 Go 文件）、`go vet ./...`、`staticcheck ./...`、`go test ./...` 通过；本次未改 NSGo 视图，未重跑 `nsgo check`/`nsgo build`。
+
+## 17. 日志模块按职责拆分
+
+`internal/logging/logging.go` 原有 513 行，同时包含公开 API（`Open`/`Configure`/`SetLevel`/`Close`）、轮转与保留、异步队列、脱敏规则和崩溃输出。按职责拆成四个文件：
+
+| 文件 | 职责 | 行数 |
+| --- | --- | --- |
+| `logging.go` | `Level`/`Logger`、打开与关闭、`slog` 与标准库桥接、崩溃输出 | 242 |
+| `writer_rotation.go` | `rotatingWriter`、小时级清理、`lumberjack` 配置与保留常量 | 144 |
+| `writer_async.go` | `asyncWriter` 有界队列与丢弃计数 | 84 |
+| `redact.go` | `redactingWriter`、脱敏正则、`Redact` 与前缀预筛 | 72 |
+
+拆分只移动代码与常量，未改任何逻辑；`dropWarning` 提取为共享构造函数，写入路径与关闭路径的丢弃告警不再各写一遍 JSON。关闭路径的告警补上 `"module":"logging"`，与写入路径一致，便于按模块过滤；字段变化只影响日志内容，不影响功能。
+
+验证：`gofmt -l`（全部跟踪与未跟踪 Go 文件）、`go vet ./...`、`staticcheck ./...`、`go test ./...` 通过；`go test ./internal/logging -count=1` 覆盖异步丢弃、保留清理与脱敏；本次未改 NSGo 视图。
