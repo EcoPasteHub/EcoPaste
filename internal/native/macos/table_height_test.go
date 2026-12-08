@@ -2,33 +2,69 @@
 
 package macos
 
-import "testing"
+import (
+	"strings"
+	"testing"
 
-func TestReusedRowHeightsOnlyExtendsUnchangedPrefix(t *testing.T) {
-	previous := rowsWithIDs("a", "b", "c")
-	heights := []float64{10, 20, 30}
-	cases := []struct {
-		name     string
-		rows     []HistoryRow
-		heights  []float64
-		oldWidth float64
-		width    float64
-		want     int
-	}{
-		{"append reuses every previous height", rowsWithIDs("a", "b", "c", "d"), heights, 420, 420, 3},
-		{"same-length replacement is remeasured", rowsWithIDs("a", "b", "c"), heights, 420, 420, 0},
-		{"changed prefix row is not reusable", rowsWithIDs("a", "x", "c", "d"), heights, 420, 420, 0},
-		{"shorter list is not an append", rowsWithIDs("a", "b"), heights, 420, 420, 0},
-		{"width change invalidates heights", rowsWithIDs("a", "b", "c", "d"), heights, 420, 500, 0},
-		{"height count mismatch invalidates", rowsWithIDs("a", "b", "c", "d"), []float64{10, 20}, 420, 420, 0},
-		{"empty previous list reuses nothing", nil, nil, 0, 420, 0},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := reusedRowHeights(previous, tc.heights, tc.rows, tc.oldWidth, tc.width); got != tc.want {
-				t.Errorf("reusedRowHeights = %d; want %d", got, tc.want)
+	"github.com/ayangweb/EcoPaste/internal/i18n"
+)
+
+func TestRowHeightCacheMatchesDirectMeasurement(t *testing.T) {
+	onMain(func() {
+		previous := i18n.Current()
+		t.Cleanup(func() { i18n.SetLanguage(string(previous)) })
+		i18n.SetLanguage(string(i18n.LanguageZhCN))
+
+		display := PanelDisplay{TextMaxLines: 2, ImageMaxHeight: 40, FileMaxCount: 3, ShowOriginal: true}
+		panel := &Panel{display: display}
+		files := func(count int) []HistoryFile {
+			result := make([]HistoryFile, count)
+			for index := range result {
+				result[index] = HistoryFile{Name: "document.pdf"}
 			}
-		})
+			return result
+		}
+		rows := []HistoryRow{
+			{ID: "plain", Kind: "text", Title: "ordinary text", Detail: "Text"},
+			{ID: "wrap", Kind: "text", Title: strings.Repeat("a long line of clipboard text ", 6)},
+			{ID: "note", Kind: "text", Title: "copied value", Note: "remember this"},
+			{ID: "image", Kind: "image", ImagePath: "/tmp/thumb.png", ImageWidth: 800, ImageHeight: 600},
+			{ID: "files", Kind: "files", Files: files(5)},
+			{ID: "preview", Kind: "text", Title: "headline", Preview: "body copy"},
+			{ID: "same-shape", Kind: "text", Title: "ordinary text", Detail: "Files"},
+			{ID: "empty"},
+		}
+		panel.setRows(rows)
+
+		// Reversing the list shifts every row but keeps its rendering inputs,
+		// so heights must come from the cache and still match a fresh measure.
+		reversed := make([]HistoryRow, len(rows))
+		for index, row := range rows {
+			reversed[len(rows)-1-index] = row
+		}
+		panel.setRows(reversed)
+		assertRowHeights(t, panel, reversed, display)
+
+		// Density changes must remeasure instead of returning cached values.
+		panel.display = PanelDisplay{TextMaxLines: 1, ImageMaxHeight: 20, ShowOriginal: false}
+		panel.setRows(rows)
+		assertRowHeights(t, panel, rows, panel.display)
+
+		// Note rows are measured with a translated prefix, so the cached
+		// height is language-specific.
+		i18n.SetLanguage(string(i18n.LanguageEnUS))
+		panel.setRows(rows)
+		assertRowHeights(t, panel, rows, panel.display)
+	})
+}
+
+func assertRowHeights(t *testing.T, panel *Panel, rows []HistoryRow, display PanelDisplay) {
+	t.Helper()
+	for index, row := range rows {
+		want := historyRowHeight(row, display, panel.rowWidth())
+		if got := panel.rowHeights[index]; got != want {
+			t.Fatalf("row %s height = %v; want %v", row.ID, got, want)
+		}
 	}
 }
 

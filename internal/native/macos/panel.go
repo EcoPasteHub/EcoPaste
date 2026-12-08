@@ -94,6 +94,7 @@ type Panel struct {
 	rows               []HistoryRow
 	rowHeights         []float64
 	rowHeightsWidth    float64
+	rowHeightCache     map[rowHeightKey]float64
 	total              int64
 	loading            bool
 	selection          string

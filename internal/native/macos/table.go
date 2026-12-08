@@ -237,43 +237,15 @@ func (p *Panel) rowWidth() float64 {
 // and the configured density. Callers reload the table afterwards so the
 // delegate reports the new heights.
 func (p *Panel) recomputeRowHeights() {
-	width := p.rowWidth()
-	heights := make([]float64, len(p.rows))
-	for index, row := range p.rows {
-		heights[index] = historyRowHeight(row, p.display, width)
-	}
-	p.rowHeights = heights
-	p.rowHeightsWidth = width
+	p.rowHeights = p.measureRowHeights(p.rows)
 }
 
-// setRows swaps in new rows together with their measured heights. The
-// loadMore path only extends the current list, so the heights already
-// measured for the shared prefix are reused and just the new tail is
-// measured. A full replace (search, group or category switch) still reuses
-// nothing but resets to one page, so the cost stays bounded by the page.
+// setRows swaps in new rows together with their measured heights. Heights
+// are cached by the rendering inputs, so a reload that merely shifts or
+// repeats cards on screen does not measure them again.
 func (p *Panel) setRows(rows []HistoryRow) {
-	width := p.rowWidth()
-	heights := make([]float64, len(rows))
-	reused := reusedRowHeights(p.rows, p.rowHeights, rows, p.rowHeightsWidth, width)
-	if reused > 0 {
-		copy(heights, p.rowHeights[:reused])
-	}
-	for index := reused; index < len(rows); index++ {
-		heights[index] = historyRowHeight(rows[index], p.display, width)
-	}
 	p.rows = rows
-	p.rowHeights = heights
-	p.rowHeightsWidth = width
-}
-
-// reusedRowHeights reports how many leading heights can be kept for rows.
-// Heights are reusable only for a strict append at the same width. A full
-// replacement may keep the same IDs while changing notes and content.
-func reusedRowHeights(previous []HistoryRow, previousHeights []float64, rows []HistoryRow, previousWidth, width float64) int {
-	if len(rows) <= len(previous) || len(previousHeights) != len(previous) || previousWidth != width || !rowsExtend(previous, rows) {
-		return 0
-	}
-	return len(previous)
+	p.rowHeights = p.measureRowHeights(rows)
 }
 
 // rowsExtend reports whether previous is a prefix of rows by row identity,
