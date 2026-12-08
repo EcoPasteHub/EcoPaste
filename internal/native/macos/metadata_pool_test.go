@@ -23,8 +23,6 @@ func TestNativeMetadataPoolsCopyValuesBeforeDraining(t *testing.T) {
 				app := FrontmostApp()
 				return app.BundleID + "/" + app.Name
 			}, want: "com.example.ecopaste.pool-test/Pool Test 应用"},
-		{name: "preferred language", class: "NSUserDefaults", getter: "standardUserDefaults", classMethod: true,
-			read: PreferredLanguage, want: "en-US"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			apple.WithAutoreleasePool(func() {

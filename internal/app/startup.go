@@ -82,7 +82,7 @@ func syncStoredSettings(app *core.Scope, store *settings.Store) {
 // native system text follows the user's languages instead of the previous
 // explicit choice.
 func applyAppLanguage(app *core.Scope, requested string) i18n.Language {
-	resolved := i18n.ResolveLanguage(requested, macos.PreferredLanguage())
+	resolved := i18n.ResolveLanguage(requested, app.Env().Locale())
 	i18n.Publish(resolved)
 	if requested == "" || requested == string(i18n.LanguageAuto) {
 		app.SetLocale("")
