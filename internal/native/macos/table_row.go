@@ -215,7 +215,7 @@ func fillHistoryRow(cell objc.ID, row HistoryRow, display PanelDisplay, revealOr
 	layout := &rowLayout{maxImageH: float64(display.ImageMaxHeight)}
 	showImage := false
 	if !noteMode && row.ImagePath != "" {
-		if image := loadImage(row.ImagePath); image != 0 {
+		if image := loadThumbnail(row.ImagePath); image != 0 {
 			imageView.Send(sel("setImage:"), image)
 			imageView.Send(sel("setContentTintColor:"), objc.ID(0))
 			layout.imageSize = CGSize{Width: float64(row.ImageWidth), Height: float64(row.ImageHeight)}
