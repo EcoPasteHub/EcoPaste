@@ -211,3 +211,36 @@ token 前缀检查改为单遍扫描首字节，不再对 9 个前缀各做一�
 `TestImagePreviewUsesFixedTitle` 加强为要求元信息以 `i18n.Tf(i18n.ImageSizeTitle, 2, 2) + " · "` 开头，避免前导标签在后续改动中悄悄退回通用类型名。
 
 验证：`gofmt -l`（全部跟踪与未跟踪 Go 文件）、`go vet ./...`、`staticcheck ./...`、`go test ./...`、`CGO_ENABLED=0 go build ./...` 通过；本次未改 NSGo 视图，未重跑 `nsgo check`/`nsgo build`，未做真机界面验收。
+
+## 15. 依赖能力复核（第二轮）
+
+按 `go list -m -u -f '{{if not .Indirect}}{{.Path}} {{.Version}} -> {{with .Update}}{{.Version}}{{end}}{{end}}' all` 与 `go mod tidy -diff` 复核直接依赖：
+
+| 依赖 | 当前版本 | 可升级 |
+| --- | --- | --- |
+| `github.com/ebitengine/purego` | v0.11.3 | 无 |
+| `github.com/google/renameio/v2` | v2.0.2 | 无 |
+| `github.com/nicksnyder/go-i18n/v2` | v2.7.0 | 无 |
+| `github.com/nsgo-dev/nsgo` | v0.5.0 | 无 |
+| `github.com/nsgo-dev/nsgo-icons-kubai` | v0.1.0 | 无 |
+| `github.com/zeebo/blake3` | v0.3.0 | 无 |
+| `golang.org/x/crypto` | v0.60.0 | 无 |
+| `golang.org/x/image` | v0.48.0 | 无 |
+| `golang.org/x/text` | v0.44.0 | 无 |
+| `gopkg.in/natefinch/lumberjack.v2` | v2.2.1 | 无 |
+| `modernc.org/sqlite` | v1.64.0 | 无 |
+
+`go list -m -u all` 里出现的 `moego`、`moejs`、`goja`、`esbuild`、`modelcontextprotocol` 等更新项都是 nsgo 的传递依赖，本项目不直接使用，不单独升级。本轮不新增、不移除依赖。
+
+平台能力复核：tray（`desktop.NewTray`）、应用菜单（`desktop.SetApplicationMenu` + `desktop.MenuItem` 角色）、窗口与面板（`desktop.OpenWindow`/`OpenPanel`）、更新（`core.CheckForUpdates` + `core.UpdaterStatus`，Sparkle 由 `cmd/ecopaste/nsgo.yaml` 配置托管）、权限（`cx.PermissionStatus`、`cx.OpenPermissionSettings`、`desktop.GuidePermission`）、主线程调度与自动释放池（`apple.OnMain`/`apple.WithAutoreleasePool`）已经在用 nsgo 官方实现，本轮无重复实现可删。
+
+以下能力对照后保留现有实现：
+
+- 全局快捷键：nsgo 的 `Scope.RegisterHotKey` 每次注册都会重挂整套快捷键，而本项目需要按单个键上报错误（`ErrorFor`/`HasErrors`）、运行时原地改绑、解析 `mod+alt+p` 形式的键位文本；改用 nsgo 会改变错误回传与重新注册的时机。
+- 权限同步快照：粘贴前用 `AccessibilityGranted`、图片预览用 `FullDiskAccessGranted` 同步判定；nsgo 的 `PermissionStatus` 是异步回调，同步探针保留。
+- 开机自启：现有 SMAppService 封装把注册状态码映射为本地化错误，设置页和还原逻辑依赖这些文案；nsgo 的 `SetLaunchAtLogin` 是异步且不回传状态码。
+- 前台应用：采集需要 bundle id、名称与图标路径（`AppIconPNG`/`AppIconForPath` 落盘），nsgo 的 `desktop.FrontmostApp` 只给 ID/名称/PID/全屏状态。
+- Finder 中显示：`RevealPaths` 一次选中多个文件；nsgo 的 `RevealFile` 是单路径异步回调。
+- i18n、日志、SQLite、键击注入：分别依赖编译期 Key 目录、slog + lumberjack、纯 Go 驱动与 CGEvent，nsgo 无对应能力或替换会改变既有行为。
+
+结论：本轮无升级、无替换；后续只有在 nsgo 提供单键注册/注销语义、同步权限查询或前台应用图标能力时再评估。
