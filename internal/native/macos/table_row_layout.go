@@ -158,6 +158,16 @@ func measureRowContent(layout *rowLayout, width float64) (height, titleHeight, p
 	case len(layout.files) > 0:
 		rows := float64(len(layout.files))
 		return rows*fileRowHeight + (rows-1)*fileRowGap + contentDetailGap + detailLineHeight, 0, 0
+	case layout.textHeights.valid && layout.measuredWidth == width:
+		// historyRowHeight already wrapped these labels at this width; laying
+		// the cell out again must not ask AppKit to measure the same text.
+		titleHeight = layout.textHeights.titleHeight
+		previewHeight = layout.textHeights.previewHeight
+		block := titleHeight
+		if layout.hasPreview && previewHeight > 0 {
+			block += previewTitleGap + previewHeight
+		}
+		return block + contentDetailGap + detailLineHeight, titleHeight, previewHeight
 	default:
 		titleLines := wrappedLines(layout.titleText, historyRowFont(historyRowTitleSize), width, layout.titleMax)
 		titleHeight = float64(max(titleLines, 1)) * titleLineHeight
@@ -172,36 +182,64 @@ func measureRowContent(layout *rowLayout, width float64) (height, titleHeight, p
 	}
 }
 
+// rowTextHeights is the measured label block of a text row. valid is false
+// for image and file rows, whose layout never wraps labels.
+type rowTextHeights struct {
+	titleHeight   float64
+	previewHeight float64
+	valid         bool
+}
+
+// rowMeasurement couples a card's natural height with the label block it
+// measured. The panel keeps one beside each row height so filling a cell
+// reuses those measurements instead of wrapping the same text again.
+type rowMeasurement struct {
+	width    float64
+	height   float64
+	normal   rowTextHeights
+	revealed rowTextHeights
+}
+
 // historyRowHeight returns the natural height of one card: its content
 // block plus symmetric vertical padding, capped by the configured density
 // through the text, image and file measurements.
 func historyRowHeight(row HistoryRow, display PanelDisplay, width float64) float64 {
-	contentWidth := rowContentWidth(width)
-	height := rowHeightForDisplay(row, display, contentWidth, false)
-	if display.ShowOriginal && strings.TrimSpace(row.Note) != "" {
-		height = math.Max(height, rowHeightForDisplay(row, display, contentWidth, true))
-	}
-	return height + 2*rowPadY
+	height, _ := historyRowMeasurement(row, display, width)
+	return height
 }
 
-func rowHeightForDisplay(row HistoryRow, display PanelDisplay, contentWidth float64, reveal bool) float64 {
+func historyRowMeasurement(row HistoryRow, display PanelDisplay, width float64) (float64, rowMeasurement) {
+	contentWidth := rowContentWidth(width)
+	height, normal := measureRowDisplay(row, display, contentWidth, false)
+	measurement := rowMeasurement{width: contentWidth, normal: normal}
+	if display.ShowOriginal && strings.TrimSpace(row.Note) != "" {
+		revealedHeight, revealed := measureRowDisplay(row, display, contentWidth, true)
+		height = math.Max(height, revealedHeight)
+		measurement.revealed = revealed
+	}
+	measurement.height = height + 2*rowPadY
+	return measurement.height, measurement
+}
+
+func measureRowDisplay(row HistoryRow, display PanelDisplay, contentWidth float64, reveal bool) (float64, rowTextHeights) {
 	noteMode := strings.TrimSpace(row.Note) != "" && display.ShowOriginal && !reveal
 	layout := &rowLayout{maxImageH: float64(display.ImageMaxHeight)}
 	if noteMode {
 		text := i18n.T(i18n.NoteDetailPrefix) + strings.TrimSpace(row.Note)
 		lines := wrappedLines(text, historyRowFont(historyRowTitleSize), contentWidth, max(display.TextMaxLines, 1))
-		return float64(max(lines, 1))*titleLineHeight + contentDetailGap + detailLineHeight
+		titleHeight := float64(max(lines, 1)) * titleLineHeight
+		return titleHeight + contentDetailGap + detailLineHeight, rowTextHeights{titleHeight: titleHeight, valid: true}
 	}
 	if row.ImagePath != "" {
 		natural := CGSize{Width: float64(row.ImageWidth), Height: float64(row.ImageHeight)}
-		return fitImageSize(natural, contentWidth, layout.maxImageH).Height + contentDetailGap + detailLineHeight
+		return fitImageSize(natural, contentWidth, layout.maxImageH).Height + contentDetailGap + detailLineHeight, rowTextHeights{}
 	}
 	if len(row.Files) > 0 {
 		rows := len(row.Files)
 		if rows > maxRowFiles {
 			rows = maxRowFiles
 		}
-		return float64(rows)*fileRowHeight + float64(rows-1)*fileRowGap + contentDetailGap + detailLineHeight
+		return float64(rows)*fileRowHeight + float64(rows-1)*fileRowGap + contentDetailGap + detailLineHeight, rowTextHeights{}
 	}
 	title, preview, _ := historyRowText(row, display, reveal)
 	titleMax := max(display.TextMaxLines, 1)
@@ -213,13 +251,15 @@ func rowHeightForDisplay(row HistoryRow, display PanelDisplay, contentWidth floa
 		preview = ""
 	}
 	titleLines := wrappedLines(title, historyRowFont(historyRowTitleSize), contentWidth, titleMax)
-	block := float64(max(titleLines, 1)) * titleLineHeight
+	heights := rowTextHeights{titleHeight: float64(max(titleLines, 1)) * titleLineHeight, valid: true}
+	block := heights.titleHeight
 	if preview != "" {
 		if lines := wrappedLines(preview, historyRowFont(historyRowPreviewSize), contentWidth, previewMax); lines > 0 {
-			block += previewTitleGap + float64(lines)*previewLineHeight
+			heights.previewHeight = float64(lines) * previewLineHeight
+			block += previewTitleGap + heights.previewHeight
 		}
 	}
-	return block + contentDetailGap + detailLineHeight
+	return block + contentDetailGap + detailLineHeight, heights
 }
 
 const historyRowTextInset = 16.0

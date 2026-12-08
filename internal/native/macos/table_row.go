@@ -58,6 +58,10 @@ type rowLayout struct {
 	imageSize   CGSize
 	maxImageH   float64
 	files       []HistoryFile
+	textHeights rowTextHeights
+	// measuredWidth is the content width textHeights were taken at. When it
+	// matches the cell's width, layout reuses them instead of wrapping again.
+	measuredWidth float64
 }
 
 var rowLayouts sync.Map // objc.ID -> *rowLayout
@@ -203,8 +207,15 @@ func newRowLabel(tag int64, font, color objc.ID, wrapping bool) objc.ID {
 	return label
 }
 
+// fillHistoryRow paints one card. measurements optionally carries the label
+// block the panel measured while sizing the list; tests and standalone callers
+// omit it and measure inline.
 func fillHistoryRow(cell objc.ID, row HistoryRow, display PanelDisplay, revealOriginal, selected bool,
-	query string, offset int, hintsActive bool) {
+	query string, offset int, hintsActive bool, measurements ...rowMeasurement) {
+	var metrics rowMeasurement
+	if len(measurements) > 0 {
+		metrics = measurements[0]
+	}
 	title := viewWithTag(cell, rowTitleTag)
 	preview := viewWithTag(cell, rowPreviewTag)
 	imageView := viewWithTag(cell, rowImageTag)
@@ -213,6 +224,16 @@ func fillHistoryRow(cell objc.ID, row HistoryRow, display PanelDisplay, revealOr
 	noteMode := strings.TrimSpace(row.Note) != "" && display.ShowOriginal && !revealOriginal
 
 	layout := &rowLayout{maxImageH: float64(display.ImageMaxHeight)}
+	// The panel measured this row's labels while sizing the list; reuse that
+	// block unless hover revealed another variant or the cell width differs.
+	heights := metrics.normal
+	if revealOriginal && metrics.revealed.valid {
+		heights = metrics.revealed
+	}
+	if heights.valid && metrics.width > 0 {
+		layout.textHeights = heights
+		layout.measuredWidth = metrics.width
+	}
 	showImage := false
 	if !noteMode && row.ImagePath != "" {
 		if image := loadThumbnail(row.ImagePath); image != 0 {

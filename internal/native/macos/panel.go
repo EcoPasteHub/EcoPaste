@@ -93,8 +93,9 @@ type Panel struct {
 	query              string
 	rows               []HistoryRow
 	rowHeights         []float64
+	rowMetrics         []rowMeasurement
 	rowHeightsWidth    float64
-	rowHeightCache     map[rowHeightKey]float64
+	rowHeightCache     map[rowHeightKey]rowMeasurement
 	total              int64
 	loading            bool
 	selection          string

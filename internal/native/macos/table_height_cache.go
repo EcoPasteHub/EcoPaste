@@ -46,21 +46,35 @@ func historyRowHeightKey(row HistoryRow, display PanelDisplay, width float64) ro
 
 // measureRowHeights returns the height of every row at the panel's current
 // width. It keeps the cache bounded to the rows that remain mounted, so a
-// replacement never retains measurements for a previous list.
+// replacement never retains measurements for a previous list. The label
+// measurements travel with the heights so cell fills can reuse them.
 func (p *Panel) measureRowHeights(rows []HistoryRow) []float64 {
 	width := p.rowWidth()
 	heights := make([]float64, len(rows))
-	cache := make(map[rowHeightKey]float64, len(rows))
+	measurements := make([]rowMeasurement, len(rows))
+	cache := make(map[rowHeightKey]rowMeasurement, len(rows))
 	for index, row := range rows {
 		key := historyRowHeightKey(row, p.display, width)
-		height, ok := p.rowHeightCache[key]
+		measurement, ok := p.rowHeightCache[key]
 		if !ok {
-			height = historyRowHeight(row, p.display, width)
+			measurement.height, measurement = historyRowMeasurement(row, p.display, width)
 		}
-		heights[index] = height
-		cache[key] = height
+		heights[index] = measurement.height
+		measurements[index] = measurement
+		cache[key] = measurement
 	}
+	p.rowMetrics = measurements
 	p.rowHeightCache = cache
 	p.rowHeightsWidth = width
 	return heights
+}
+
+// rowMetricsAt returns the measured label block for a mounted row. The
+// layout pass checks its width before using it, so a cell laid out against
+// another width still measures its own text.
+func (p *Panel) rowMetricsAt(index int) rowMeasurement {
+	if index >= 0 && index < len(p.rowMetrics) {
+		return p.rowMetrics[index]
+	}
+	return rowMeasurement{}
 }
