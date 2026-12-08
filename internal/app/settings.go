@@ -9,6 +9,7 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/native/macos"
 	"github.com/ayangweb/EcoPaste/internal/settings"
+	"github.com/ayangweb/EcoPaste/internal/sourceapp"
 )
 
 type settingsModel struct {
@@ -18,9 +19,11 @@ type settingsModel struct {
 	setAutoStart         func(bool) error
 	setAppearance        func(string) error
 	setLanguage          func(string) error
-	listApps             func() ([]database.App, error)
+	sourceAppsChanged    <-chan struct{}
+	listSourceApps       func() ([]sourceApp, error)
 	listGroups           func() ([]database.Group, error)
-	ensureApp            func(id, name string) error
+	setSourceAppMode     func(id, name string, mode sourceapp.Mode) error
+	resetSourceApps      func() error
 	appIconPath          func(string) string
 	onShortcutsChanged   func(string) error
 	onShortcutsSuspended func(bool)
@@ -82,7 +85,7 @@ func (m *settingsModel) Load() macos.SettingsValues {
 		MaxCount:               cfg.History.MaxCount,
 		CollectSecrets:         cfg.Sensitive.CollectSecrets,
 		RedactSecrets:          cfg.Sensitive.RedactSecrets,
-		Apps:                   m.loadSourceApps(cfg.SourceApps),
+		Apps:                   m.loadSourceApps(),
 		OpenClipboardShortcut:  snapshot.Shortcuts.OpenClipboard,
 		OpenPreferenceShortcut: snapshot.Shortcuts.OpenPreference,
 		SpacePreview:           cfg.Preview.SpaceEnabled,
@@ -184,6 +187,9 @@ func (m *settingsModel) resetSettings() error {
 			return err
 		}
 	}
+	if err := m.resetSourceAppPermissions(); err != nil {
+		return err
+	}
 	m.notifyChanged()
 	return nil
 }
@@ -199,6 +205,12 @@ func (m *settingsModel) notifyChanged() {
 	if m.onChanged != nil {
 		m.onChanged()
 	}
+}
+
+// SourceAppsChanges reports launches and quits so an open settings window can
+// re-check the running applications shown in the source-app list.
+func (m *settingsModel) SourceAppsChanges() <-chan struct{} {
+	return m.sourceAppsChanged
 }
 
 // SuspendShortcuts releases the global bindings while the recorder is

@@ -12,6 +12,7 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/native/macos"
 	"github.com/ayangweb/EcoPaste/internal/settings"
+	"github.com/ayangweb/EcoPaste/internal/sourceapp"
 	"github.com/ayangweb/EcoPaste/internal/storage"
 	"github.com/nsgo-dev/nsgo/core"
 )
@@ -26,6 +27,7 @@ type clipboardRuntime struct {
 	fileIconCache *fileIconCache
 	paths         *storage.Paths
 	apps          *appRegistry
+	sourceApps    *sourceapp.Policy
 	watcher       *clipboard.Watcher
 	changed       chan struct{}
 
@@ -97,13 +99,20 @@ func startClipboard(app *core.Scope, paths *storage.Paths, store *settings.Store
 	fileIcons := storage.NewFileIconStore(paths.Resources)
 	pruneIcons(context.Background(), "file icons", db.FileIconFiles, fileIcons.RemoveUnreferenced)
 	iconCache := newAppIconCache(appIcons)
-	registry := newAppRegistry(db, appIcons, iconCache)
+	sourceApps, err := loadSourceAppPolicy(context.Background(), db,
+		filepath.Join(paths.Config, settings.FileName))
+	if err != nil {
+		db.Close()
+		return nil, err
+	}
+	registry := newAppRegistry(db, appIcons, iconCache, sourceApps, core.App().ID)
 	fileIconCache := newFileIconCache(db, fileIcons)
 	changed := make(chan struct{}, 1)
 	service := &clipboard.Service{
 		DB:             db,
 		Images:         images,
 		Settings:       func() settings.Clipboard { return store.Snapshot().Clipboard },
+		SourceApps:     sourceApps,
 		Guard:          clipboard.NewGuard(),
 		Writer:         pasteboardWriter{},
 		CacheFileIcons: fileIconCache.Files,
@@ -141,7 +150,7 @@ func startClipboard(app *core.Scope, paths *storage.Paths, store *settings.Store
 	runtime := &clipboardRuntime{
 		ctx: ctx, db: db, service: service, images: images, appIcons: appIcons,
 		fileIcons: fileIcons, fileIconCache: fileIconCache, paths: paths,
-		apps: registry, watcher: watcher, changed: changed,
+		apps: registry, sourceApps: sourceApps, watcher: watcher, changed: changed,
 	}
 	cleanupDone := startCleanup(ctx, runtime, store)
 	app.OnQuit(func(context.Context) {

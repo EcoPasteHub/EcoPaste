@@ -32,6 +32,9 @@ func (d *DB) MergeBackup(ctx context.Context, backup *DB) (MergeResult, error) {
 	if err := mergeApps(ctx, tx, backup); err != nil {
 		return result, err
 	}
+	if err := mergeSourceAppPermissions(ctx, tx, backup); err != nil {
+		return result, err
+	}
 	if err := mergeFileIcons(ctx, tx, backup); err != nil {
 		return result, err
 	}
@@ -89,6 +92,42 @@ func mergeApps(ctx context.Context, tx *sql.Tx, backup *DB) error {
 	}
 	if err := rows.Err(); err != nil {
 		return fmt.Errorf("read backup apps: %w", err)
+	}
+	return nil
+}
+
+func mergeSourceAppPermissions(ctx context.Context, tx *sql.Tx, backup *DB) error {
+	var hasTable int
+	if err := backup.sql.QueryRowContext(ctx, `SELECT COUNT(*) FROM sqlite_schema
+		WHERE type = 'table' AND name = 'clipboard_app_permissions'`).Scan(&hasTable); err != nil {
+		return fmt.Errorf("inspect backup source app permissions: %w", err)
+	}
+	if hasTable == 0 {
+		return nil
+	}
+	rows, err := backup.sql.QueryContext(ctx, `SELECT app_id, mode, origin,
+		created_at, updated_at FROM clipboard_app_permissions`)
+	if err != nil {
+		return fmt.Errorf("read backup source app permissions: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id, mode, origin, createdAt, updatedAt string
+		if err := rows.Scan(&id, &mode, &origin, &createdAt, &updatedAt); err != nil {
+			return fmt.Errorf("scan backup source app permission: %w", err)
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO clipboard_app_permissions
+			(app_id, mode, origin, created_at, updated_at) VALUES (?, ?, ?, ?, ?)
+			ON CONFLICT(app_id) DO UPDATE SET
+				mode = excluded.mode,
+				origin = excluded.origin,
+				updated_at = excluded.updated_at`,
+			id, mode, origin, createdAt, updatedAt); err != nil {
+			return fmt.Errorf("merge backup source app permission: %w", err)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("read backup source app permissions: %w", err)
 	}
 	return nil
 }

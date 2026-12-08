@@ -9,6 +9,7 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/logging"
 	"github.com/ayangweb/EcoPaste/internal/native/macos"
 	"github.com/ayangweb/EcoPaste/internal/settings"
+	"github.com/ayangweb/EcoPaste/internal/sourceapp"
 	"github.com/ayangweb/EcoPaste/internal/storage"
 	"github.com/ayangweb/EcoPaste/internal/ui"
 	"github.com/ayangweb/EcoPaste/internal/update"
@@ -31,6 +32,7 @@ type settingsWiring struct {
 	openPreferenceKey    func() string
 	applyApplicationMenu func()
 	reloadHotkeys        func() error
+	sourceAppsChanged    <-chan struct{}
 }
 
 func (w *settingsWiring) open() {
@@ -55,9 +57,11 @@ func (w *settingsWiring) newModel() *settingsModel {
 	model.changeDataDir = w.changeDataDir
 	model.canRestoreDataDir = w.canRestoreDataDir
 	model.restoreDataDir = w.restoreDataDir
-	model.listApps = w.listApps
+	model.sourceAppsChanged = w.sourceAppsChanged
+	model.listSourceApps = w.listSourceApps
 	model.listGroups = w.listGroups
-	model.ensureApp = w.ensureApp
+	model.setSourceAppMode = w.setSourceAppMode
+	model.resetSourceApps = w.resetSourceApps
 	model.appIconPath = w.appIconPath
 	model.onShortcutsChanged = w.onShortcutsChanged
 	model.onShortcutsSuspended = w.onShortcutsSuspended
@@ -121,13 +125,12 @@ func (w *settingsWiring) restoreDataDir() error {
 	})
 }
 
-func (w *settingsWiring) listApps() ([]database.App, error) {
-	required := w.store.Snapshot().Clipboard.SourceApps.ListedIDs()
-	return runWithTimeoutValue(w.runtime(), 5*time.Second, func(ctx context.Context, rt *clipboardRuntime) ([]database.App, error) {
+func (w *settingsWiring) listSourceApps() ([]sourceApp, error) {
+	return runWithTimeoutValue(w.runtime(), 5*time.Second, func(ctx context.Context, rt *clipboardRuntime) ([]sourceApp, error) {
 		if rt.apps == nil {
 			return nil, clipboardServiceDown()
 		}
-		return rt.apps.List(ctx, required)
+		return rt.apps.List(ctx)
 	})
 }
 
@@ -137,14 +140,23 @@ func (w *settingsWiring) listGroups() ([]database.Group, error) {
 	})
 }
 
-// ensureApp materializes an app discovered from the running list so a saved
-// rule stays visible after the app quits.
-func (w *settingsWiring) ensureApp(id, name string) error {
+// setSourceAppMode stores the choice and refreshes the in-memory policy
+// immediately, so capture and the global shortcut observe it without a restart.
+func (w *settingsWiring) setSourceAppMode(id, name string, mode sourceapp.Mode) error {
 	return runWithTimeout(w.runtime(), 5*time.Second, func(ctx context.Context, rt *clipboardRuntime) error {
 		if rt.apps == nil {
 			return clipboardServiceDown()
 		}
-		return rt.apps.Ensure(ctx, id, name)
+		return rt.apps.SetPermission(ctx, id, name, mode)
+	})
+}
+
+func (w *settingsWiring) resetSourceApps() error {
+	return runWithTimeout(w.runtime(), 5*time.Second, func(ctx context.Context, rt *clipboardRuntime) error {
+		if rt.apps == nil {
+			return clipboardServiceDown()
+		}
+		return rt.apps.ResetPermissions(ctx)
 	})
 }
 

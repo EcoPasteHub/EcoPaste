@@ -29,6 +29,8 @@ const (
 
 	// DevelopmentBundleID separates local builds from the published app.
 	DevelopmentBundleID = "com.ayangweb.eco-paste.dev"
+	// ReleaseBundleID is the published app's bundle identifier.
+	ReleaseBundleID = "com.ayangweb.eco-paste"
 )
 
 // Paths are the directories EcoPaste persists to. The bootstrap directory

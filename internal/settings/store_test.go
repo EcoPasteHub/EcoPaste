@@ -233,19 +233,15 @@ func TestSnapshotAndUpdateResultsDoNotAliasStore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.Update(map[string]any{"clipboard": map[string]any{"sourceApps": map[string]any{
-		"rules": []any{map[string]any{"id": "com.example.app", "mode": "blockCapture"}},
+	if _, err := store.Update(map[string]any{"clipboard": map[string]any{"capture": map[string]any{
+		"order": []any{"files", "text"},
 	}}}); err != nil {
 		t.Fatal(err)
 	}
 	snapshot := store.Snapshot()
 	snapshot.Clipboard.Capture.Order[0] = CaptureText
-	snapshot.Clipboard.SourceApps.Rules[0].Mode = SourceAppAllowed
 	if got := store.Snapshot().Clipboard.Capture.Order[0]; got != CaptureFiles {
 		t.Errorf("capture order aliased store: %q", got)
-	}
-	if got := store.Snapshot().Clipboard.SourceApps.Rules[0].Mode; got != SourceAppBlockCapture {
-		t.Errorf("source app rules aliased store: %q", got)
 	}
 
 	updated, err := store.Update(map[string]any{"appearance": map[string]any{"theme": "dark"}})

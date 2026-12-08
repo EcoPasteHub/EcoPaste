@@ -13,6 +13,18 @@ CREATE TABLE clipboard_apps (
     updated_at  TEXT    NOT NULL
 );
 
+-- One row per application whose clipboard handling was configured. Origin
+-- separates permissions seeded by the app from choices the user made.
+CREATE TABLE clipboard_app_permissions (
+    app_id     TEXT    PRIMARY KEY,
+    mode       TEXT    NOT NULL,
+    origin     TEXT    NOT NULL,
+    created_at TEXT    NOT NULL,
+    updated_at TEXT    NOT NULL,
+    CHECK (mode IN ('allowed', 'blockCapture', 'blockWake', 'blockCaptureAndWake')),
+    CHECK (origin IN ('system', 'user'))
+);
+
 CREATE TABLE clipboard_items (
     id            TEXT    PRIMARY KEY,
     kind          TEXT    NOT NULL,

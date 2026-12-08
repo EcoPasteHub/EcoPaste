@@ -18,6 +18,7 @@ import (
 
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/settings"
+	"github.com/ayangweb/EcoPaste/internal/sourceapp"
 	"github.com/ayangweb/EcoPaste/internal/storage"
 )
 
@@ -31,9 +32,10 @@ func testService(t *testing.T, cfg settings.Clipboard) (*Service, *database.DB, 
 	t.Cleanup(func() { db.Close() })
 	images := storage.NewImageStore(filepath.Join(dir, "resources"))
 	return &Service{
-		DB:       db,
-		Images:   images,
-		Settings: func() settings.Clipboard { return cfg },
+		DB:         db,
+		Images:     images,
+		Settings:   func() settings.Clipboard { return cfg },
+		SourceApps: sourceapp.NewPolicy(),
 	}, db, images
 }
 
@@ -127,11 +129,12 @@ func TestCaptureDetailedDistinguishesNewAndRepeatedContent(t *testing.T) {
 
 func TestBlockCaptureAppsAreNotCaptured(t *testing.T) {
 	cfg := settings.Default().Clipboard
-	cfg.SourceApps.Rules = []settings.SourceAppRule{
-		{ID: "com.example.blockCapture", Mode: settings.SourceAppBlockCapture},
-		{ID: "com.example.blockBoth", Mode: settings.SourceAppBlockCaptureAndWake},
-	}
 	svc, db, _ := testService(t, cfg)
+	svc.SourceApps = sourceapp.NewPolicy()
+	svc.SourceApps.Replace([]sourceapp.Permission{
+		{AppID: "com.example.blockCapture", Mode: sourceapp.ModeBlockCapture, Origin: sourceapp.OriginUser},
+		{AppID: "com.example.blockBoth", Mode: sourceapp.ModeBlockCaptureAndWake, Origin: sourceapp.OriginUser},
+	})
 	ctx := context.Background()
 	for _, id := range []string{"com.example.blockCapture", "com.example.blockBoth"} {
 		if _, changed, err := svc.Capture(ctx, Payload{Text: "secret"}, SourceApp{ID: id}); err != nil || changed {
@@ -156,10 +159,9 @@ func TestDefaultPasswordAppsAreNotCaptured(t *testing.T) {
 		t.Skip("password-manager defaults only apply on macOS")
 	}
 	cfg := settings.Default().Clipboard
-	if len(cfg.SourceApps.Rules) != 0 {
-		t.Fatalf("default rules = %+v, want none", cfg.SourceApps.Rules)
-	}
 	svc, db, _ := testService(t, cfg)
+	svc.SourceApps = sourceapp.NewPolicy()
+	svc.SourceApps.Replace(sourceapp.Defaults())
 	ctx := context.Background()
 	for _, id := range []string{"com.apple.keychainaccess", "com.apple.Passwords"} {
 		if _, changed, err := svc.Capture(ctx, Payload{Text: "secret from " + id}, SourceApp{ID: id}); err != nil || changed {
@@ -296,10 +298,12 @@ func TestCaptureCachesIconsOnlyForAcceptedFileRepresentation(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			cfg := settings.Default().Clipboard
 			cfg.Capture.Order = test.order
-			if test.blocked {
-				cfg.SourceApps.Rules = []settings.SourceAppRule{{ID: "com.example.blocked", Mode: settings.SourceAppBlockCapture}}
-			}
 			svc, db, _ := testService(t, cfg)
+			if test.blocked {
+				svc.SourceApps.Replace([]sourceapp.Permission{
+					{AppID: "com.example.blocked", Mode: sourceapp.ModeBlockCapture, Origin: sourceapp.OriginUser},
+				})
+			}
 			ctx := context.Background()
 			paths := []string{filepath.Join(t.TempDir(), "note.txt")}
 			calls := 0

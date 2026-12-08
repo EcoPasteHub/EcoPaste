@@ -8,6 +8,7 @@ import (
 
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/settings"
+	"github.com/ayangweb/EcoPaste/internal/sourceapp"
 	"github.com/ayangweb/EcoPaste/internal/storage"
 )
 
@@ -19,6 +20,7 @@ type Service struct {
 	DB             *database.DB
 	Images         *storage.ImageStore
 	Settings       func() settings.Clipboard
+	SourceApps     *sourceapp.Policy
 	Guard          *Guard
 	Writer         Writer
 	CacheFileIcons func(context.Context, []string)
@@ -37,7 +39,7 @@ func (s *Service) CaptureDetailed(ctx context.Context, payload Payload, source S
 	if s.Settings != nil {
 		cfg = s.Settings()
 	}
-	if source.ID != "" && cfg.SourceApps.BlocksCapture(source.ID) {
+	if source.ID != "" && s.SourceApps != nil && s.SourceApps.BlocksCapture(source.ID) {
 		return "", false, false, nil
 	}
 	item, err := s.buildItem(payload, source, cfg)

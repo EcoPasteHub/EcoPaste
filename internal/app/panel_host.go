@@ -5,6 +5,7 @@ import (
 
 	"github.com/ayangweb/EcoPaste/internal/native/macos"
 	"github.com/ayangweb/EcoPaste/internal/settings"
+	"github.com/ayangweb/EcoPaste/internal/sourceapp"
 	"github.com/ayangweb/EcoPaste/internal/storage"
 	"github.com/ayangweb/EcoPaste/internal/ui"
 	"github.com/nsgo-dev/nsgo/core"
@@ -15,16 +16,18 @@ import (
 type panelHost struct {
 	app         *core.Scope
 	store       *settings.Store
+	sourceApps  *sourceapp.Policy
 	windowState *storage.WindowState
 	content     func(*core.Scope) core.Node
 	window      *desktop.Window
 }
 
-func newPanelHost(app *core.Scope, store *settings.Store, windowState *storage.WindowState,
-	history ui.HistoryModel) *panelHost {
+func newPanelHost(app *core.Scope, store *settings.Store, sourceApps *sourceapp.Policy,
+	windowState *storage.WindowState, history ui.HistoryModel) *panelHost {
 	host := &panelHost{
 		app:         app,
 		store:       store,
+		sourceApps:  sourceApps,
 		windowState: windowState,
 	}
 	host.content = ui.ClipboardPanel(history, host.Hide)
@@ -72,20 +75,8 @@ func (h *panelHost) Toggle() {
 // configured to ignore the global shortcut. The check only guards opening the
 // panel; closing an already visible panel still works.
 func (h *panelHost) wakeBlocked() bool {
-	if h.store == nil {
-		return false
-	}
 	front := macos.FrontmostApp()
-	return sourceAppWakeBlocked(h.store.Snapshot().Clipboard, front.BundleID)
-}
-
-// sourceAppWakeBlocked reports whether the shortcut must be ignored for the
-// frontmost application.
-func sourceAppWakeBlocked(cfg settings.Clipboard, bundleID string) bool {
-	if bundleID == "" {
-		return false
-	}
-	return cfg.SourceApps.BlocksWake(bundleID)
+	return h.sourceApps.BlocksWake(front.BundleID)
 }
 
 func (h *panelHost) Window() *desktop.Window {

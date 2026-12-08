@@ -47,6 +47,26 @@ func SettingsWindow(model SettingsModel) func(*core.Scope) core.Node {
 			cx.SetTitle(i18n.T(i18n.SettingsWindowTitle))
 		})
 		values := core.NewSignalFunc(cx, model.Load(), nil)
+		if notifier, ok := model.(interface{ SourceAppsChanges() <-chan struct{} }); ok {
+			if changes := notifier.SourceAppsChanges(); changes != nil {
+				cx.Effect(func() {
+					go func() {
+						for {
+							select {
+							case <-ctx.Done():
+								return
+							case <-changes:
+								cx.Post(func() {
+									if ctx.Err() == nil {
+										values.Set(model.Load())
+									}
+								})
+							}
+						}
+					}()
+				})
+			}
+		}
 		notices := newWindowNotices(cx, nativeRef)
 		selected := core.NewSignal(cx, macos.InitialSettingsTab())
 		return core.View{

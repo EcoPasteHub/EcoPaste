@@ -3,17 +3,17 @@ package app
 import (
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/native/macos"
-	"github.com/ayangweb/EcoPaste/internal/settings"
+	"github.com/ayangweb/EcoPaste/internal/sourceapp"
 )
 
-// loadSourceApps presents the registry to the settings window with each
-// application's effective mode, including the macOS default for password
-// managers that is never written to settings.json.
-func (m *settingsModel) loadSourceApps(cfg settings.SourceApps) []macos.SettingsApp {
-	if m.listApps == nil {
+// loadSourceApps presents the stored permissions and running applications to
+// the settings window. Applications without a stored permission appear only
+// while they are running.
+func (m *settingsModel) loadSourceApps() []macos.SettingsApp {
+	if m.listSourceApps == nil {
 		return nil
 	}
-	apps, err := m.listApps()
+	apps, err := m.listSourceApps()
 	if err != nil {
 		return nil
 	}
@@ -23,50 +23,35 @@ func (m *settingsModel) loadSourceApps(cfg settings.SourceApps) []macos.Settings
 		if app.IconFile != nil && m.appIconPath != nil {
 			iconPath = m.appIconPath(*app.IconFile)
 		}
+		mode := app.Mode
+		if mode == "" {
+			mode = sourceapp.ModeAllowed
+		}
 		out = append(out, macos.SettingsApp{
-			ID: app.ID, Name: app.Name, IconPath: iconPath,
-			Mode: string(cfg.ModeFor(app.ID)),
+			ID: app.ID, Name: app.Name, IconPath: iconPath, Mode: string(mode),
 		})
 	}
 	return out
 }
 
-// applySourceAppMode stores one application's mode. Selecting the default
-// removes the rule so only modified applications keep a record.
+// applySourceAppMode stores one application's mode in the permission table.
+// An existing record is never deleted, so opting back into capture keeps the
+// user origin instead of looking like a seeded default.
 func (m *settingsModel) applySourceAppMode(value any) error {
 	selection, ok := value.(macos.SettingsAppSelection)
 	if !ok || selection.ID == "" {
 		return i18n.Error(i18n.ErrorInvalidSourceApp)
 	}
-	mode := settings.SourceAppMode(selection.Mode)
-	if !settings.IsSourceAppMode(mode) {
+	mode := sourceapp.Mode(selection.Mode)
+	if !sourceapp.IsMode(mode) || m.setSourceAppMode == nil {
 		return i18n.Error(i18n.ErrorInvalidSourceApp)
 	}
-	rules := m.store.Snapshot().Clipboard.SourceApps.Rules
-	next := make([]settings.SourceAppRule, 0, len(rules)+1)
-	for _, rule := range rules {
-		if rule.ID != selection.ID {
-			next = append(next, rule)
-		}
-	}
-	// A rule is only needed when it differs from the platform default. This
-	// also lets a password app be explicitly allowed without losing that
-	// choice to the default rule.
-	if mode != settings.DefaultSourceAppMode(selection.ID) {
-		next = append(next, settings.SourceAppRule{ID: selection.ID, Mode: mode})
-		if m.ensureApp != nil {
-			if err := m.ensureApp(selection.ID, selection.Name); err != nil {
-				return err
-			}
-		}
-	}
-	return m.setSourceApps(settings.NormalizeSourceAppRules(next))
+	return m.setSourceAppMode(selection.ID, selection.Name, mode)
 }
 
-func (m *settingsModel) setSourceApps(rules []settings.SourceAppRule) error {
-	return m.update(map[string]any{
-		"clipboard": map[string]any{
-			"sourceApps": map[string]any{"rules": rules},
-		},
-	})
+func (m *settingsModel) resetSourceAppPermissions() error {
+	if m.resetSourceApps == nil {
+		return nil
+	}
+	return m.resetSourceApps()
 }

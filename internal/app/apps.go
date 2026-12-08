@@ -5,116 +5,200 @@ import (
 	"fmt"
 	"sort"
 	"strings"
-	"time"
 
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/native/macos"
+	"github.com/ayangweb/EcoPaste/internal/sourceapp"
 	"github.com/ayangweb/EcoPaste/internal/storage"
 )
 
-// appRegistry merges persisted source apps with the applications that are
-// running now, and owns icon extraction for apps added from disk.
+// sourceApp is one row in the source-app settings list. Mode and Origin are
+// empty for applications that only happen to be running and have no stored
+// permission.
+type sourceApp struct {
+	ID       string
+	Name     string
+	IconFile *string
+	Mode     sourceapp.Mode
+	Origin   sourceapp.Origin
+}
+
+// appRegistry merges stored source-app permissions with the applications that
+// are running now, and owns icon extraction for apps added from disk.
 type appRegistry struct {
 	db           *database.DB
 	icons        *appIconCache
 	iconStore    *storage.AppIconStore
+	permissions  *sourceapp.Policy
+	excluded     map[string]struct{}
 	running      func() []macos.RunningApp
 	resolve      func(string) (macos.RunningApp, error)
 	pathForID    func(string) string
 	iconFromPath func(string) []byte
 }
 
-func newAppRegistry(db *database.DB, store *storage.AppIconStore, icons *appIconCache) *appRegistry {
+func newAppRegistry(db *database.DB, store *storage.AppIconStore, icons *appIconCache,
+	permissions *sourceapp.Policy, selfID string) *appRegistry {
+	excluded := map[string]struct{}{
+		storage.DevelopmentBundleID: {},
+		storage.ReleaseBundleID:     {},
+	}
+	if selfID != "" {
+		excluded[selfID] = struct{}{}
+	}
 	return &appRegistry{
-		db: db, icons: icons, iconStore: store,
+		db: db, icons: icons, iconStore: store, permissions: permissions, excluded: excluded,
 		running: macos.RunningApps, resolve: macos.ResolveApp,
 		pathForID: macos.AppPathForBundleID, iconFromPath: macos.AppIconForPath,
 	}
 }
 
-// List returns persisted apps, running apps and every required app that has
-// not been stored. Running and required apps stay transient until copied or
-// configured; requiring an id keeps default and configured apps in the list
-// even when they are not running.
-func (r *appRegistry) List(ctx context.Context, requiredIDs []string) ([]database.App, error) {
+// List returns only applications that have a stored permission or are running
+// now. Applications that merely appear in history stay out of the list, so an
+// app that quits without a retained permission disappears on the next load.
+func (r *appRegistry) List(ctx context.Context) ([]sourceApp, error) {
 	known, err := r.db.ListApps(ctx)
 	if err != nil {
 		return nil, err
 	}
-	byID := make(map[string]int, len(known))
+	byID := make(map[string]database.App, len(known))
 	for i := range known {
-		byID[known[i].ID] = i
-		if known[i].IconFile == nil {
-			known[i].IconFile = r.icons.File(known[i].ID)
-		}
+		byID[known[i].ID] = known[i]
 	}
-	now := time.Now().UTC()
+	entries := make(map[string]sourceApp)
+	for _, permission := range r.permissions.Permissions() {
+		if r.isExcluded(permission.AppID) {
+			continue
+		}
+		entry := sourceApp{
+			ID: permission.AppID, Name: permission.AppID,
+			Mode: permission.Mode, Origin: permission.Origin,
+		}
+		if app, ok := byID[permission.AppID]; ok {
+			entry.Name = app.Name
+			entry.IconFile = app.IconFile
+		}
+		r.fillEntryMetadata(&entry)
+		entries[entry.ID] = entry
+	}
 	for _, running := range r.running() {
-		if running.BundleID == "" {
+		if running.BundleID == "" || r.isExcluded(running.BundleID) {
 			continue
 		}
-		if index, ok := byID[running.BundleID]; ok {
-			if known[index].IconFile == nil {
-				known[index].IconFile = r.icons.File(running.BundleID)
+		entry, exists := entries[running.BundleID]
+		if !exists {
+			entry = sourceApp{
+				ID: running.BundleID, Name: running.Name, Mode: sourceapp.ModeAllowed,
 			}
-			continue
-		}
-		name := running.Name
-		if name == "" {
-			name = running.BundleID
-		}
-		known = append(known, database.App{
-			ID: running.BundleID, Name: name, IconFile: r.icons.File(running.BundleID),
-			CreatedAt: now, UpdatedAt: now,
-		})
-		byID[running.BundleID] = len(known) - 1
-	}
-	for _, id := range requiredIDs {
-		if id == "" {
-			continue
-		}
-		index, exists := byID[id]
-		if exists && known[index].IconFile != nil {
-			continue
-		}
-		path := ""
-		if r.pathForID != nil {
-			path = r.pathForID(id)
-		}
-		if exists {
-			if path != "" {
-				known[index].IconFile = r.icons.FileAtPath(id, path)
+			if entry.Name == "" {
+				entry.Name = running.BundleID
 			}
-			continue
-		}
-		name := id
-		var iconFile *string
-		if path != "" {
-			if meta, err := r.resolve(path); err == nil && meta.Name != "" {
-				name = meta.Name
+			if app, ok := byID[running.BundleID]; ok {
+				entry.Name = app.Name
+				entry.IconFile = app.IconFile
 			}
-			iconFile = r.icons.FileAtPath(id, path)
 		}
-		known = append(known, database.App{
-			ID: id, Name: name, IconFile: iconFile,
-			CreatedAt: now, UpdatedAt: now,
-		})
-		byID[id] = len(known) - 1
+		if entry.IconFile == nil {
+			if running.Path != "" {
+				entry.IconFile = r.icons.FileAtPath(running.BundleID, running.Path)
+			} else {
+				entry.IconFile = r.icons.File(running.BundleID)
+			}
+		}
+		entries[entry.ID] = entry
 	}
-	sortKeys := make(map[string]string, len(known))
-	for i := range known {
-		sortKeys[known[i].ID] = strings.ToLower(known[i].Name)
+	out := make([]sourceApp, 0, len(entries))
+	for _, entry := range entries {
+		out = append(out, entry)
 	}
-	sort.SliceStable(known, func(i, j int) bool {
-		left := sortKeys[known[i].ID]
-		right := sortKeys[known[j].ID]
+	sort.SliceStable(out, func(i, j int) bool {
+		left := strings.ToLower(out[i].Name)
+		right := strings.ToLower(out[j].Name)
 		if left == right {
-			return known[i].ID < known[j].ID
+			return out[i].ID < out[j].ID
 		}
 		return left < right
 	})
-	return known, nil
+	return out, nil
+}
+
+// fillEntryMetadata resolves an application's icon and localized name when it
+// is configured but has never been copied from.
+func (r *appRegistry) fillEntryMetadata(entry *sourceApp) {
+	if entry.IconFile != nil && entry.Name != entry.ID {
+		return
+	}
+	path := ""
+	if r.pathForID != nil {
+		path = r.pathForID(entry.ID)
+	}
+	if entry.IconFile == nil {
+		if path != "" {
+			entry.IconFile = r.icons.FileAtPath(entry.ID, path)
+		} else {
+			entry.IconFile = r.icons.File(entry.ID)
+		}
+	}
+	if entry.Name == entry.ID && path != "" && r.resolve != nil {
+		if meta, err := r.resolve(path); err == nil && meta.Name != "" {
+			entry.Name = meta.Name
+		}
+	}
+}
+
+func (r *appRegistry) isExcluded(id string) bool {
+	_, excluded := r.excluded[id]
+	return id == "" || excluded
+}
+
+// SetPermission stores a user-selected mode and keeps the record. Selecting
+// "allowed" never deletes an existing row: the origin changes to user so a
+// deliberate allowance stays distinguishable from a seeded default.
+func (r *appRegistry) SetPermission(ctx context.Context, id, name string, mode sourceapp.Mode) error {
+	if id == "" || !sourceapp.IsMode(mode) || r.isExcluded(id) {
+		return i18n.Error(i18n.ErrorInvalidSourceApp)
+	}
+	if _, exists := r.permissions.PermissionFor(id); !exists && mode == sourceapp.ModeAllowed {
+		return nil
+	}
+	if err := r.Ensure(ctx, id, name); err != nil {
+		return err
+	}
+	if err := r.db.SaveSourceAppPermission(ctx, id, mode, sourceapp.OriginUser); err != nil {
+		return fmt.Errorf(i18n.T(i18n.ErrorSaveApp), err)
+	}
+	r.permissions.Apply(sourceapp.Permission{AppID: id, Mode: mode, Origin: sourceapp.OriginUser})
+	return nil
+}
+
+// ResetPermissions restores the seeded defaults and drops every user choice.
+// Metadata that only existed for a removed permission is cleaned up when no
+// history row references it.
+func (r *appRegistry) ResetPermissions(ctx context.Context) error {
+	defaults := sourceapp.Defaults()
+	removed, err := r.db.ResetSourceAppPermissions(ctx, defaults)
+	if err != nil {
+		return fmt.Errorf(i18n.T(i18n.ErrorSaveApp), err)
+	}
+	r.permissions.Replace(defaults)
+	if len(removed) > 0 {
+		if _, err := r.DeleteUnreferenced(ctx, removed); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// ReloadPermissions refreshes the policy after an out-of-band database change,
+// such as merging a backup.
+func (r *appRegistry) ReloadPermissions(ctx context.Context) error {
+	permissions, err := r.db.ListSourceAppPermissions(ctx)
+	if err != nil {
+		return err
+	}
+	r.permissions.Replace(permissions)
+	return nil
 }
 
 // Ensure stores an application discovered from the running list without

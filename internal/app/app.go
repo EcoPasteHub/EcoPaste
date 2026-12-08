@@ -8,6 +8,7 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/menu"
 	"github.com/ayangweb/EcoPaste/internal/native/macos"
+	"github.com/ayangweb/EcoPaste/internal/sourceapp"
 	"github.com/ayangweb/EcoPaste/internal/ui"
 	"github.com/ayangweb/EcoPaste/internal/update"
 	"github.com/nsgo-dev/nsgo/core"
@@ -69,6 +70,15 @@ func (application *Application) Run(app *core.Scope) {
 		}
 		openSettings = wiring.open
 		hotKeys.openSettings = openSettings
+		sourceAppsChanged := make(chan struct{}, 1)
+		wiring.sourceAppsChanged = sourceAppsChanged
+		stopRunningApps := macos.ObserveRunningApps(func() {
+			select {
+			case sourceAppsChanged <- struct{}{}:
+			default:
+			}
+		})
+		application.nativeCleanup = append(application.nativeCleanup, stopRunningApps)
 		var startErr error
 		runtime, startErr = startClipboard(app, paths, store)
 		if startErr != nil {
@@ -81,7 +91,11 @@ func (application *Application) Run(app *core.Scope) {
 			}
 		}
 	}
-	panelHost := newPanelHost(app, store, windowState, history)
+	var sourceApps *sourceapp.Policy
+	if runtime != nil {
+		sourceApps = runtime.sourceApps
+	}
+	panelHost := newPanelHost(app, store, sourceApps, windowState, history)
 	hotKeys.togglePanel = panelHost.Toggle
 
 	showPanel := panelHost.Show
