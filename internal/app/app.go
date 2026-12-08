@@ -18,13 +18,13 @@ const panelHotKey = "alt+c"
 
 // Run opens EcoPaste's panel, tray icon and global shortcut. The app
 // keeps running without windows until the user quits it.
-func Run(app *core.Scope) {
+func (application *Application) Run(app *core.Scope) {
 	if err := developmentIdentityError(core.App()); err != nil {
 		slog.Error("invalid application identity", "module", "app", "error", err)
 		os.Exit(1)
 	}
 	i18n.Bind(app)
-	app.OnQuit(func(context.Context) { macos.CloseNotices() })
+	application.nativeCleanup = []func(){macos.CloseNotices}
 	desktop.SetShutdownMode(app, desktop.ShutdownOnExplicit)
 	activation := instanceRequests(app)
 	var history ui.HistoryModel
@@ -35,16 +35,14 @@ func Run(app *core.Scope) {
 		}
 	})
 	stopPermissions := macos.ObservePermissions(permissions.Refresh)
-	app.OnQuit(func(context.Context) {
-		stopPermissions()
-		permissions.Close()
-	})
+	application.nativeCleanup = append(application.nativeCleanup, stopPermissions)
+	app.OnQuit(func(context.Context) { permissions.Close() })
 	var openSettings func()
 	var hotKeys *hotKeySet
 	var tray *desktop.Tray
 	var wiring *settingsWiring
 	manager := macos.NewHotKeyManager()
-	app.OnQuit(func(context.Context) { manager.Close() })
+	application.nativeCleanup = append(application.nativeCleanup, manager.Close)
 	applyApplicationMenu := func() {
 		desktop.SetApplicationMenu(app, menu.Application(string(i18n.Current()), func() {
 			if openSettings != nil {

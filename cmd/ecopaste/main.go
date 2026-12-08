@@ -7,7 +7,9 @@ import (
 )
 
 func main() {
-	nsgo.Run(app.Run,
+	application := new(app.Application)
+	defer application.Close()
+	nsgo.Run(application.Run,
 		nsgo.HideDock(),
 		nsgo.Component(macos.PanelComponent, macos.NewPanel),
 		nsgo.Component(macos.SettingsComponent, macos.NewSettings),

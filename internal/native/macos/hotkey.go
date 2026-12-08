@@ -66,6 +66,7 @@ type HotKeyManager struct {
 	bound  map[string]hotKeyRegistration
 	next   uint32
 	errors map[string]error
+	closed bool
 }
 
 type hotKeyRegistration struct {
@@ -75,22 +76,28 @@ type hotKeyRegistration struct {
 	id  uint32
 }
 
-// NewHotKeyManager installs the Carbon event handler once.
+// NewHotKeyManager creates a manager that installs the event handler on first use.
 func NewHotKeyManager() *HotKeyManager {
 	return &HotKeyManager{}
 }
 
 // Set replaces every registered shortcut with the given bindings.
 func (m *HotKeyManager) Set(bindings []HotKeyBinding) error {
-	loadCarbonHotKeys()
-	if carbonHotKeyErr != nil {
-		return carbonHotKeyErr
-	}
-	m.mu.Lock()
-	defer m.mu.Unlock()
-
 	var result error
 	onMain(func() {
+		// A worker may already be queued when the main thread starts shutdown.
+		// Never hold this lock while waiting for that thread, and do not let
+		// its delayed work restore bindings after Close.
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		if m.closed {
+			return
+		}
+		loadCarbonHotKeys()
+		if carbonHotKeyErr != nil {
+			result = carbonHotKeyErr
+			return
+		}
 		m.errors = map[string]error{}
 		wanted := make(map[string]HotKeyBinding, len(bindings))
 		rejected := make(map[string]bool)
@@ -118,11 +125,7 @@ func (m *HotKeyManager) Set(bindings []HotKeyBinding) error {
 			if _, keep := wanted[key]; keep && !rejected[key] {
 				continue
 			}
-			unregisterEventHotKeyFunc(registration.ref)
-			carbonHotKeyMu.Lock()
-			delete(carbonHotKeyCallbacks, registration.id)
-			carbonHotKeyMu.Unlock()
-			delete(m.bound, key)
+			m.unregister(key, registration)
 		}
 
 		for key, binding := range wanted {
@@ -174,15 +177,28 @@ func (m *HotKeyManager) HasErrors() bool {
 	return len(m.errors) > 0
 }
 
-// Close unregisters every shortcut this manager owns.
+// Close unregisters every owned shortcut and ignores any later Set calls.
 func (m *HotKeyManager) Close() {
-	m.mu.Lock()
-	empty := len(m.bound) == 0
-	m.mu.Unlock()
-	if empty {
-		return
-	}
-	_ = m.Set(nil)
+	onMain(func() {
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		if m.closed {
+			return
+		}
+		m.closed = true
+		for key, registration := range m.bound {
+			m.unregister(key, registration)
+		}
+		m.errors = nil
+	})
+}
+
+func (m *HotKeyManager) unregister(key string, registration hotKeyRegistration) {
+	unregisterEventHotKeyFunc(registration.ref)
+	carbonHotKeyMu.Lock()
+	delete(carbonHotKeyCallbacks, registration.id)
+	carbonHotKeyMu.Unlock()
+	delete(m.bound, key)
 }
 
 func loadCarbonHotKeys() {

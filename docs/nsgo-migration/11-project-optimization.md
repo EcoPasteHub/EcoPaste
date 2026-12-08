@@ -8,11 +8,13 @@
 | --- | --- | --- | --- |
 | 1 | 原生预览生命周期 | R-51：关闭动画期间 `isShown` 不能表示可以重用，旧回调可能清除重开的内容 | 已验证 |
 | 2 | 剪贴板原生对象 | watcher 后台线程创建 autoreleased AppKit 对象，采用 NSGo 官方线程绑定与释放池 | 已验证 |
-| 3 | 应用退出生命周期 | R-52：图退出 handler 同步等待正在等待图的 AppKit 主线程 | 待处理 |
-| 4 | 存储扫描与清理 | 用量统计与资源遍历未接收调用方取消；目标目录判空枚举全部条目 | 待处理 |
-| 5 | 数据目录复制 | 每个文件重复分配 IO 缓冲，可按一次迁移复用 | 待处理 |
-| 6 | 设置刷新 | `model.Load()` 在图线程执行数据库、应用与文件读取，需保留异步操作的发布顺序 | 待评估 |
-| 7 | 依赖能力 | 全部直接/间接依赖版本、官方 API 与漏洞检查；BLAKE3 v0.3.0 的 arm64 实现值得实测 | 调研中 |
+| 3 | 应用退出生命周期 | R-52：图退出 handler 同步等待正在等待图的 AppKit 主线程 | 已验证 |
+| 4 | 存储扫描与清理 | 用量统计与资源遍历未接收调用方取消 | 已定位，未实施 |
+| 5 | 数据目录复制 | 每个文件重复分配 IO 缓冲，可按一次迁移复用 | 已定位，未实施 |
+| 6 | 设置刷新 | `model.Load()` 在图线程执行数据库、应用与文件读取，需保留异步操作的发布顺序 | 已定位，未实施 |
+| 7 | 依赖能力 | 直接/间接依赖版本、官方 API 与漏洞检查；BLAKE3 v0.3.0 的 arm64 实现已做隔离评估 | 已调研，未升级 |
+
+用户结束持续优化后，本轮收尾止于模块 3。模块 4～7 保留检查结果与候选范围，未进入实现，不计为已完成优化；后续工作另行继续。本轮没有更改依赖版本或数据契约。
 
 检查覆盖 `app`、`ui`、`native/macos`、`clipboard`、`database`、`backup`、`storage`、`logging`、`settings`、`i18n`、`update`、菜单/快捷键/粘贴入口与构建配置。基线 `CGO_ENABLED=0 go test -count=1 ./...` 通过；预览重开测试本机单独重复 15 次也通过，但历史 CI 失败与代码中的回调竞争仍需修复。
 
@@ -50,3 +52,21 @@
 新增生命周期回归只使用唯一命名的私有 `NSPasteboard`、合成原生对象与进程内 getter 替换，并用 defer 还原；不读写真实剪贴板、用户默认设置或播放声音。getter 在生产入口的释放池内创建 autorelease 哨兵，真实 `dealloc` 回调验证该临时对象在入口返回前、创建它的同一线程上销毁。测试另设外层 fixture 池，能区分“入口及时释放”和“仅在测试收尾释放”。通过 `go test -overlay` 临时使用修改前源码时，剪贴板读 / 写 / 计数、应用元数据、无前台应用及声音入口均因临时对象仍存活而失败；工作区实现不受 overlay 影响。
 
 私有 pasteboard 往返覆盖纯文本、HTML / RTF 与纯文本回退、PNG、文件路径、空内容清除、TIFF 转 PNG，以及 `writeObjects:` 失败；读取结果在原生内容清除后仍保持不变。合成缓存声音验证仍按 stop / play 顺序调用，且缓存拥有的对象保持存活。定向测试普通模式连续 10 轮通过，race 模式 1 轮通过。模块提交前，全部 Go 格式、`git diff --check`、全项目 vet / staticcheck / Go 测试 / race，以及固定 NSGo v0.5.0 的 check / test / 开发构建通过；NSGo test 为 0 个独立场景。本项没有人工跨应用粘贴或长期驻留内存曲线验收。
+
+## 3. 退出阶段的原生资源清理
+
+NSGo v0.5.0 的 [`OnQuit`](https://github.com/nsgo-dev/nsgo/blob/v0.5.0/core/quit.go) 在图 goroutine 执行，整个 handler 阶段共用 200ms 的取消上下文。macOS 后端结束 AppKit 主事件循环后，由主线程调用 [`Engine.Close`](https://github.com/nsgo-dev/nsgo/blob/v0.5.0/internal/platform/macos/macos.go) 等待图退出。既有首个 handler 的 `CloseNotices` 同步 `onMain`，于是图等待主线程、主线程等待图；后续权限观察和热键清理也有同样问题。单纯异步排队无法保证执行，因为此时主事件循环已经结束。
+
+采用 [`nsgo.Run` 文档明确支持的返回后清理](https://github.com/nsgo-dev/nsgo/blob/v0.5.0/nsgo.go)：入口持有 `app.Application`，在 main 中 defer `Application.Close`。图上的 `Run` 只记录原生清理函数；`CloseNotices`、权限通知观察停止与热键 manager 关闭仍按原先顺序执行，但现在在事件循环和图结束后由 main 直接调用，不再占用 OnQuit 的图退出预算。权限协调器的 `Close` 仍在图 OnQuit / owner Cleanup 上执行，保留待处理权限重置与引导取消；剪贴板 watcher、数据库、日志和单实例锁继续由原有 owner 清理。清理函数在调用前从 Application 取出，重复或重入 Close 不会重复释放。
+
+热键 manager 另有同类锁顺序问题：此前 worker 持有 manager 锁再同步等待主线程，主线程退出清理又等待该锁。现在只在主线程回调内部持锁；最终 Close 解除自有注册、移除自有 Carbon callback 并清空错误状态，同时拒绝已经排队或之后到达的 Set。录制期间的 `Set(nil)` 仍是临时暂停，正常替换、增量保留和错误查询不变。没有更换 Carbon 方案或修改快捷键。
+
+`TestHotKeyManagerCloseDoesNotWaitForQueuedSet` 人为暂停 worker 的主线程派发，验证 main 能立即 Close，迟到请求不能恢复错误或绑定。通过临时 `go test -overlay` 使用修改前 hotkey 源码，该回归的 500ms watchdog 实际复现主线程等待 worker，以及关闭后旧请求和新请求继续执行的失败。测试只使用无效 binding，不注册实际快捷键。`TestHotKeyManagerCloseReleasesOnlyOwnedRegistrations` 使用合成注册及替换的 unregister 函数验证只释放自有引用一次，保留其他 callback；Application 回归覆盖图清理与原生清理的阶段、顺序、重复和重入。权限取消沿用既有 `TestPermissionClose*` 覆盖。
+
+NSGo 的重启辅助进程在 Run 返回前启动，其 [macOS/Unix 实现](https://github.com/nsgo-dev/nsgo/blob/v0.5.0/internal/restart/restart_unix.go) 最多等待旧 PID 退出 10 秒，因此正常退出时返回后的 main 清理先于新实例开始使用资源；不能将这一等待视为任意慢清理下的无限保证。没有自行实现退出通知、主循环轮询或重启协议。现有 watcher 等待、历史清理和日志 IO 仍可能受慢存储影响，本项不承诺所有退出都具有固定耗时上限。
+
+定向普通模式连续 5 轮、race 模式连续 3 轮通过；模块提交前，全部 Go 格式、`git diff --check`、全项目 vet / staticcheck / Go 测试 / race，以及固定 NSGo v0.5.0 的 check / test / 开发构建通过。NSGo test 为 0 个独立场景。收尾只读复核确认 NSGo macOS 后端在 init 锁定 main 所在线程，返回后的 defer 仍运行于 AppKit 主线程；Application 阶段单元测试与替换派发测试不代替真实应用验证。
+
+使用开发 Bundle ID `com.ayangweb.eco-paste.dev` 与临时 `ECOPASTE_HOME`，界面操作完成菜单退出，原进程结束且捕获输出没有此前的 `an OnQuit handler outlasted its time`。另一隔离实例在设置页确认临时数据根后，通过“迁移并重启”迁至同一临时目录内的新根：旧 PID 结束、新 PID 启动，数据目录显示与锚点一致，四条合成历史保留，随后再次菜单退出。捕获输出与实例日志未记录 OnQuit 超时，重启后的日志未记录快捷键注册错误；最后核对测试实例均已结束。
+
+本项没有确认物理快捷键唤起、托盘重启、多屏、跨应用粘贴或慢网络卷退出；自动化按键未形成可靠的全局快捷键验收证据。既有完整人工验收项继续保留，不据此标记全部通过。
