@@ -27,7 +27,6 @@ func (m *historyModel) Preview(ctx context.Context, id string) (ui.HistoryPrevie
 	preview := ui.HistoryPreview{Enabled: true, Kind: string(item.Kind)}
 	switch item.Kind {
 	case database.KindImage:
-		preview.Meta = previewMeta(item, "")
 		m.fillImagePreview(&preview, item)
 	case database.KindFiles:
 		fillFilesPreview(&preview, item)
@@ -40,10 +39,11 @@ func (m *historyModel) Preview(ctx context.Context, id string) (ui.HistoryPrevie
 
 func (m *historyModel) fillImagePreview(preview *ui.HistoryPreview, item *database.Item) {
 	preview.Title = i18n.T(i18n.PreviewTitleImage)
-	preview.Meta = previewMeta(item, "")
+	leading := ""
 	if item.Width != nil && item.Height != nil {
-		preview.Meta = previewMeta(item, i18n.Tf(i18n.ImageSizeTitle, *item.Width, *item.Height))
+		leading = i18n.Tf(i18n.ImageSizeTitle, *item.Width, *item.Height)
 	}
+	preview.Meta = previewMeta(item, leading)
 	preview.ImagePath = m.runtime.images.OriginPath(item.Content)
 }
 

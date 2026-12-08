@@ -260,8 +260,11 @@ func TestImagePreviewUsesFixedTitle(t *testing.T) {
 	if preview.Title != i18n.T(i18n.PreviewTitleImage) {
 		t.Errorf("preview title = %q, want fixed image title %q", preview.Title, i18n.T(i18n.PreviewTitleImage))
 	}
-	if !strings.Contains(preview.Meta, "2 × 2") {
-		t.Errorf("image dimensions missing from metadata: %q", preview.Meta)
+	// The leading metadata segment must be the dimensions label, so the
+	// preview does not fall back to the generic image type name.
+	wantMeta := i18n.Tf(i18n.ImageSizeTitle, 2, 2) + " · "
+	if !strings.HasPrefix(preview.Meta, wantMeta) {
+		t.Errorf("image metadata = %q, want prefix %q", preview.Meta, wantMeta)
 	}
 	if preview.ImagePath != images.OriginPath(stored.FileName) {
 		t.Errorf("image path = %q", preview.ImagePath)

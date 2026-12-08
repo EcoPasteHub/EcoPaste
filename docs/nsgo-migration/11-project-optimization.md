@@ -201,3 +201,13 @@ token 前缀检查改为单遍扫描首字节，不再对 9 个前缀各做一�
 `storage.SetRoot` 复核后保留：它被 `app` 与 `storage` 两个包的测试共同使用，是跨包把测试指向自定义数据根的唯入口，不属于可删除的遗留代码。
 
 验证：`gofmt`、`go vet ./...`、`staticcheck ./...`、`go test ./...`、`nsgo check`、`nsgo build -id com.ayangweb.eco-paste.dev` 通过；`deadcode ./...` 现在只剩 `storage.SetRoot`。
+
+## 14. 历史模型的行呈现拆分与预览元信息去重
+
+`internal/app/history.go` 同时承载模型方法与纯行呈现逻辑：`historyItem`、`historyItemBase`、`fillTextRow`、`fillImageRow`、`fillFilesRow` 只把数据库条目映射成 `ui.HistoryItem`，与查询、复制、粘贴、删除策略没有耦合。把这些函数连同其注释整体迁到 `internal/app/history_rows.go`，`history.go` 从 444 行降到 342 行，只保留列表查询、复制/激活、删除与清理策略、打开行为映射。函数签名与调用点未变，两个文件同属 `app` 包，`List` 的调用路径不受影响。
+
+图像预览此前有三处重复计算：`Preview` 先写一次 `preview.Meta = previewMeta(item, "")`，`fillImagePreview` 再写一次，尺寸存在时又写第三次。现在 `Preview` 的图像分支直接交给 `fillImagePreview`，函数内部只在计算一次元信息时决定前导标签：有宽高用 `history.imageSize`，否则回退到通用类型名。文本与文件分支原本就各自设置元信息，三个分支的行为保持一致。
+
+`TestImagePreviewUsesFixedTitle` 加强为要求元信息以 `i18n.Tf(i18n.ImageSizeTitle, 2, 2) + " · "` 开头，避免前导标签在后续改动中悄悄退回通用类型名。
+
+验证：`gofmt -l`（全部跟踪与未跟踪 Go 文件）、`go vet ./...`、`staticcheck ./...`、`go test ./...`、`CGO_ENABLED=0 go build ./...` 通过；本次未改 NSGo 视图，未重跑 `nsgo check`/`nsgo build`，未做真机界面验收。
