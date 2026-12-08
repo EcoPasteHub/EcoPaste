@@ -466,7 +466,6 @@ const (
 	ErrorFileMissing              = Key("error.fileMissing")
 	ErrorFilesMissing             = Key("error.filesMissing")
 	ErrorOpenFile                 = Key("error.openFile")
-	ErrorDockIcon                 = Key("error.dockIcon")
 	ErrorTrayNotReady             = Key("error.trayNotReady")
 	ErrorCheckTargetDir           = Key("error.checkTargetDir")
 	ErrorCreateTargetDir          = Key("error.createTargetDir")

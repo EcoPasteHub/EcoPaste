@@ -232,7 +232,6 @@
     "shortcutUnsupportedKey": "不支持的快捷键 %q",
     "shortcutUnsupportedModifier": "不支持的修饰键 %q",
     "trayNotReady": "菜单栏图标尚未初始化",
-    "dockIcon": "无法更新 Dock 图标状态",
     "unknownCaptureKind": "未知采集类型 %q",
     "unknownSetting": "未知设置项 %q",
     "writeDataFile": "写入数据文件 %s: %w",

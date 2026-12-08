@@ -33,16 +33,26 @@ type settingsWiring struct {
 	applyApplicationMenu func()
 	reloadHotkeys        func() error
 	sourceAppsChanged    <-chan struct{}
+	settingsWindow       *desktop.Window
 }
 
 func (w *settingsWiring) open() {
-	desktop.OpenWindow(w.app, desktop.WindowOptions{
+	opening := w.settingsWindow == nil || w.settingsWindow.Closed()
+	if opening {
+		desktop.SetDockVisible(w.app, true)
+	}
+	window := desktop.OpenWindow(w.app, desktop.WindowOptions{
 		Title:       i18n.T(i18n.SettingsWindowTitle),
 		Width:       480,
 		Height:      500,
 		Key:         "settings",
 		Constraints: core.WindowConstraints{MinWidth: 480, MaxWidth: 480, NoResize: true, NoMaximize: true},
 	}, ui.SettingsWindow(w.newModel()))
+	if !opening || window == nil {
+		return
+	}
+	w.settingsWindow = window
+	window.OnClosing(w.app, func(*desktop.WindowClosing) { desktop.SetDockVisible(w.app, false) })
 }
 
 func (w *settingsWiring) openTab(tab string) {

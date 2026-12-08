@@ -125,9 +125,6 @@ type SettingsView struct {
 	texts               []func()
 	tabItems            map[string]objc.ID
 	aboutIcons          []*nsgo.View
-	// managesDock marks a view built for the running app, whose lifetime
-	// decides whether the Dock icon shows. Views built by tests do not.
-	managesDock bool
 }
 
 type settingsField struct {
@@ -224,13 +221,7 @@ func SelectSettingsTab(tab string) bool {
 
 // NewSettings builds the native settings controls.
 func NewSettings(cx *core.NativeContext) core.NativeComponent {
-	v := newSettings(cx)
-	// Only a settings window in the real app shows the Dock icon. Tying it to
-	// NewSettings instead of the view constructor keeps a test binary, which
-	// has no bundle icon, from registering as a Dock app when it builds a view.
-	v.managesDock = true
-	syncSettingsDockIcon(true)
-	return v
+	return newSettings(cx)
 }
 
 func newSettings(cx settingsEmitter) *SettingsView {
@@ -456,11 +447,7 @@ func (v *SettingsView) Close() {
 	v.notices.close(true)
 	settingsTabMu.Lock()
 	delete(settingsOpenViews, v)
-	remaining := len(settingsOpenViews)
 	settingsTabMu.Unlock()
-	if v.managesDock && remaining == 0 {
-		syncSettingsDockIcon(false)
-	}
 	delete(settingsRoots, v.view)
 	for _, icon := range v.aboutIcons {
 		icon.Close()

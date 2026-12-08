@@ -232,7 +232,6 @@
     "shortcutUnsupportedKey": "Unsupported shortcut key %q",
     "shortcutUnsupportedModifier": "Unsupported modifier key %q",
     "trayNotReady": "The menu bar icon is not ready",
-    "dockIcon": "Unable to update the Dock icon",
     "unknownCaptureKind": "Unknown capture type %q",
     "unknownSetting": "Unknown setting %q",
     "writeDataFile": "Write data file %s: %w",
