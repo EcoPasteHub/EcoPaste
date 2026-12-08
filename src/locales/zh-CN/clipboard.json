@@ -1,4 +1,14 @@
 {
+  "crypto": {
+    "decrypt": "解密文本",
+    "decrypted": "明文已复制",
+    "encrypt": "加密文本",
+    "encrypted": "密文已复制",
+    "encryptedContent": "加密内容",
+    "messageLimit": "密文可能超过即时通讯软件的消息长度限制。",
+    "notSaved": "内容已复制，但未能保存到历史记录",
+    "passwordHint": "留空使用默认密码"
+  },
   "empty": {
     "categories": {
       "files": "文件",

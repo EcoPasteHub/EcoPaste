@@ -9,6 +9,7 @@ export const TAURI_COMMAND = {
   CHANGE_STORAGE_LOCATION: "change_storage_location",
   CHECK_FOR_UPDATES: "check_for_updates",
   CLEAN_RESOURCE_CACHE: "clean_resource_cache",
+  CLEAR_CLIPBOARD_CRYPTO_PASSWORD: "clear_clipboard_crypto_password",
   CLEAR_CLIPBOARD_ITEMS: "clear_clipboard_items",
   CLOSE_CLIPBOARD_PREVIEW: "close_clipboard_preview",
   CREATE_CLIPBOARD_GROUP: "create_clipboard_group",
@@ -61,6 +62,7 @@ export const TAURI_COMMAND = {
   REVEAL_CLIPBOARD_ITEM: "reveal_clipboard_item",
   SAVE_CLIPBOARD_IMAGE_TO_FILE: "save_clipboard_image_to_file",
   SET_AUTOSTART: "set_autostart",
+  SET_CLIPBOARD_CRYPTO_PASSWORD: "set_clipboard_crypto_password",
   SET_CLIPBOARD_WINDOW_AUTO_HIDE_SUSPENDED:
     "set_clipboard_window_auto_hide_suspended",
   SET_CLIPBOARD_WINDOW_EDITING: "set_clipboard_window_editing",
@@ -79,6 +81,7 @@ export const TAURI_COMMAND = {
   TAKE_PENDING_PREFERENCE_HIGHLIGHT: "take_pending_preference_highlight",
   TOGGLE_CLIPBOARD_ITEM_FAVORITE: "toggle_clipboard_item_favorite",
   TOGGLE_CLIPBOARD_ITEM_PINNED: "toggle_clipboard_item_pinned",
+  TRANSFORM_CLIPBOARD_TEXT: "transform_clipboard_text",
   UPDATE_CLIPBOARD_GROUP: "update_clipboard_group",
   UPDATE_CLIPBOARD_GROUPS_LAYOUT: "update_clipboard_groups_layout",
   UPDATE_CLIPBOARD_ITEM_GROUP: "update_clipboard_item_group",
