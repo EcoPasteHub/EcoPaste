@@ -7,12 +7,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"strings"
 	"sync"
 	"sync/atomic"
 
 	goi18n "github.com/nicksnyder/go-i18n/v2/i18n"
 	"github.com/nsgo-dev/nsgo/core"
+	nsgoi18n "github.com/nsgo-dev/nsgo/i18n"
 	"golang.org/x/text/language"
 )
 
@@ -38,6 +38,7 @@ var localeFS embed.FS
 var (
 	bundleOnce sync.Once
 	bundle     *goi18n.Bundle
+	catalog    = nsgoi18n.NewCatalog(string(LanguageZhCN), string(LanguageEnUS))
 
 	localizerMu sync.Mutex
 	localizers  = map[Language]*goi18n.Localizer{}
@@ -63,24 +64,7 @@ func Supported(language Language) bool {
 
 // MatchLocale maps a BCP 47 locale to the closest catalog language.
 func MatchLocale(locale string) Language {
-	tag, err := language.Parse(locale)
-	if err == nil {
-		base, _ := tag.Base()
-		switch base.String() {
-		case "zh":
-			return LanguageZhCN
-		case "en":
-			return LanguageEnUS
-		}
-	}
-	lower := strings.ToLower(strings.ReplaceAll(locale, "_", "-"))
-	switch {
-	case strings.HasPrefix(lower, "zh"):
-		return LanguageZhCN
-	case strings.HasPrefix(lower, "en"):
-		return LanguageEnUS
-	}
-	return DefaultLanguage
+	return Language(catalog.Match(locale))
 }
 
 // ResolveLanguage turns a stored setting into the language to show. Auto and
