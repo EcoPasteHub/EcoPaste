@@ -14,6 +14,7 @@
 //! [`ImageStore::ensure_thumbnail`] 在前端首次取图时懒生成并缓存。
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, RwLock};
 
 use anyhow::Context;
@@ -180,7 +181,14 @@ fn blake3_hex(bytes: &[u8]) -> String {
 }
 
 /// 写文件（自动建分片目录）；目标已存在则跳过，保证幂等且不重复 IO。
+///
+/// 先写同目录临时文件再 rename 到目标：其它路径用 `exists()` 判断图片可用，
+/// 直接写目标会让并发读取方（列表取缩略图、webview 加载）拿到半成品；进程中途退出也会
+/// 留下永久损坏、且因「已存在」而永不重写的文件。文件名即内容哈希，rename 竞争失败时
+/// 目标已由另一方写好，丢弃临时文件即可。
 fn write_if_absent(path: &Path, bytes: &[u8]) -> Result<()> {
+    static TMP_SEQ: AtomicU64 = AtomicU64::new(0);
+
     if path.exists() {
         return Ok(());
     }
@@ -188,7 +196,29 @@ fn write_if_absent(path: &Path, bytes: &[u8]) -> Result<()> {
         std::fs::create_dir_all(parent)
             .with_context(|| format!("failed to create image dir {parent:?}"))?;
     }
-    std::fs::write(path, bytes).with_context(|| format!("failed to write image {path:?}"))?;
+
+    let seq = TMP_SEQ.fetch_add(1, Ordering::Relaxed);
+    let mut tmp_name = path.as_os_str().to_owned();
+    tmp_name.push(format!(".{}-{seq}.tmp", std::process::id()));
+    let tmp_path = PathBuf::from(tmp_name);
+
+    if let Err(err) = std::fs::write(&tmp_path, bytes) {
+        let _ = std::fs::remove_file(&tmp_path);
+        return Err(anyhow::Error::new(err)
+            .context(format!("failed to write image {tmp_path:?}"))
+            .into());
+    }
+
+    if let Err(err) = std::fs::rename(&tmp_path, path) {
+        let _ = std::fs::remove_file(&tmp_path);
+        if path.exists() {
+            return Ok(());
+        }
+        return Err(anyhow::Error::new(err)
+            .context(format!("failed to move image into {path:?}"))
+            .into());
+    }
+
     Ok(())
 }
 
