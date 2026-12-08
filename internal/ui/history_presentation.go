@@ -44,16 +44,19 @@ func openSelection(opening HistoryOpenBehavior, filter, group string) (string, s
 }
 
 func historyRow(item HistoryItem) macos.HistoryRow {
+	return historyRowAt(item, time.Now())
+}
+
+func historyRowAt(item HistoryItem, now time.Time) macos.HistoryRow {
 	title, preview := historyRowTitlePreview(item)
 	if title == "" {
 		title = kindName(item.Kind)
 	}
 	// The metadata line under the content shows only the type and the
 	// timestamp; everything else stays out of the row.
-	detail := make([]string, 0, 2)
-	detail = append(detail, TypeName(item.Kind, item.SubKind))
+	detail := TypeName(item.Kind, item.SubKind)
 	if !item.CreatedAt.IsZero() {
-		detail = append(detail, relativeTime(time.Now(), item.CreatedAt))
+		detail += " · " + relativeTime(now, item.CreatedAt)
 	}
 	return macos.HistoryRow{
 		ID:             item.ID,
@@ -62,7 +65,7 @@ func historyRow(item HistoryItem) macos.HistoryRow {
 		SubKind:        item.SubKind,
 		Title:          title,
 		Preview:        preview,
-		Detail:         strings.Join(detail, " · "),
+		Detail:         detail,
 		ImagePath:      item.ImagePath,
 		ImageWidth:     item.ImageWidth,
 		ImageHeight:    item.ImageHeight,
@@ -78,8 +81,9 @@ func historyRow(item HistoryItem) macos.HistoryRow {
 
 func historyRows(items []HistoryItem) []macos.HistoryRow {
 	rows := make([]macos.HistoryRow, len(items))
+	now := time.Now()
 	for i, item := range items {
-		rows[i] = historyRow(item)
+		rows[i] = historyRowAt(item, now)
 	}
 	return rows
 }
