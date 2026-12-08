@@ -24,7 +24,7 @@
 | C-11 | P0 | 内容去重 | `db/items::upsert_item` | `blake3("<kind>:<content>")` 命中更新 | 已通过 | 真机重复复制 `use_count` 2；数据库测试 |
 | C-12 | P0 | 来源应用同步抓取 | `clipboard/source.rs` | 监听回调内取 frontmost app | 已通过 | 真机来源记录为 `com.openai.codex` |
 | C-13 | P1 | 来源应用图标 | `clipboard/icon.rs`、`app_store.rs` | `NSRunningApplication` 取图标，128px PNG 去重缓存 | 已通过 | `TestAppIconStoreIsIdempotent`、`TestDownscalePNG`、`TestAppIconStoreRemovesUnreferenced`；真机 Finder 图标缓存为 9.4KB / 128×128 |
-| C-14 | P0 | 来源应用处理模式 | `SourceApps.Rules` | 三档模式：不收录 / 禁止唤醒 / 不收录并禁止唤醒，默认不限制；macOS 密码类默认不收录且始终在列表展示 | 已通过 | 捕获路径按 `SourceApps.BlocksCapture` 跳过不收录应用；`TestBlockCaptureAppsAreNotCaptured`、`TestDefaultPasswordAppsAreNotCaptured`、`TestSourceAppsListedIDsKeepDefaultsAndRules` 校验自定义、macOS 默认规则与常驻列表 |
+| C-14 | P0 | 来源应用处理模式 | `clipboard_app_permissions` | 三档模式：不收录 / 禁止唤醒 / 不收录并禁止唤醒，未配置应用默认不限制；macOS 密码类默认权限在启动时写入数据库（`origin=system`），用户选择记为 `origin=user` | 已通过 | 捕获路径读取 SQLite 加载的内存策略跳过不收录应用；`TestBlockCaptureAppsAreNotCaptured`、`TestDefaultPasswordAppsAreNotCaptured`、`TestSourceAppPermissionsKeepUserChoiceOverSeededDefault`、`TestAppRegistryKeepsRecordWhenUserAllowsAgain` 校验默认种子、用户「不限制」保留记录与捕获拦截 |
 | C-15 | P0 | 敏感内容识别 | `clipboard/secrets.rs` | 私钥、token、AWS key、JWT、标签 secret | 已通过 | `TestContainsSecret` 固定样本矩阵 |
 | C-16 | P0 | 敏感内容策略 | `collectSecrets`、`redactSecrets` | 跳过或脱敏，日志不落原文 | 已通过 | `TestSecretCapturePolicy`、`TestPreviewRedactsSensitiveText` |
 | C-17 | P0 | 回环抑制 | `clipboard/guard.rs` | 写回前登记所有实际写出的表示 hash，2 秒 TTL | 已通过 | `TestWriteItemSuppressesItsOwnCapture`、`TestWriteRichTextSuppressesHTMLAndPlainFallback`、`TestWriteFilesAsTextSuppressesFallbackCapture`；真机复制 HTML 后 DB 不新增纯文本回环 |
@@ -60,7 +60,7 @@
 | D-22 | P1 | 存储占用 | `get_storage_usage` | total/database/resources/settings 分项 | 已通过 | `TestMeasureUsageSumsParts`；真机托盘显示 136.9 KB，与 `du` 结果可解释 |
 | D-23 | P1 | 缓存清理 | `clean_resource_cache` | 删除未被 DB 引用的图片/图标 | 已通过 | `TestCleanCacheKeepsReferencedFiles` 覆盖图片、应用图标、文件图标；真机清理孤儿文件且保留引用 |
 | D-24 | P1 | 旧版数据导入 | `commands/onboarding.rs` | 2.0.0 不迁移旧目录或导入旧备份 | 不纳入 | 用户自行清理；当前版本备份见 D-27 |
-| D-25 | P1 | 来源应用注册表 | `db/apps.go`、`app/apps.go` | 运行中、历史来源、平台默认应用与已配置应用合并展示 | 已通过 | 来源应用列表复用普通设置卡片行（带分割线），始终包含 macOS 密码类默认应用与所有已配置应用，即使未运行；其余按运行中与历史来源展示。行内显示应用图标、名称与处理模式下拉；`TestAppRegistryIncludesRequiredApps`、`TestSourceAppsListedIDsKeepDefaultsAndRules` 覆盖 |
+| D-25 | P1 | 来源应用注册表 | `db/apps.go`、`app/apps.go` | 仅展示已有权限记录的应用与当前运行中的应用，排除 EcoPaste 自身与仅出现在历史里的应用 | 已通过 | 设置列表复用普通设置卡片行（带分割线）；macOS 密码类默认记录与用户配置应用即使未运行也保留，运行中的应用在启动/退出通知后重新检查，退出且无配置的记录从列表消失。`TestAppRegistryListsRunningAppsAndDropsThemAfterQuit`、`TestAppRegistryIncludesConfiguredAppsThatAreNotRunning`、`TestAppRegistryExcludesEcoPasteAndHistoryOnlyApps` 覆盖 |
 | D-26 | P1 | 文件图标缓存 | `db/file_icons.rs`、`file_icon_store.rs` | `NSWorkspace` 图标 + cache key；源文件丢失后优先使用历史缓存 | 已通过（本轮自动回归） | `TestFileIconCacheReusesType`；既有真机 PDF/TXT 图标正确，两个 PDF 共享 `.pdf` 缓存。2026-12-08 增加采集时保存，缺失路径先查内存/持久化缓存；`TestFileIconCachePreservesIconAfterSourceDisappears`、`TestCaptureKeepsFileIconsBeforeFirstHistoryList` 覆盖普通文件/目录/图片在首次列表前删除及重建缓存实例；缺失或损坏缓存由 Kubai 回退，资源释放由原生测试覆盖。详见 [文件丢失展示](./13-missing-file-presentation.md) |
 | D-27 | P1 | 备份入口 | `commands/backup.rs` | 导出、格式检查、合并、覆盖 | 已通过（自动化） | `TestStageAndApplyImport` 覆盖明文和加密覆盖恢复；`TestMergeImport` 覆盖去重、资源与设置；`TestImportRejectsUnsupportedBackupBeforeChangingLocalData` 验证拒绝旧格式和非当前 schema |
 | D-28 | P1 | 打开数据目录 | `commands/storage.rs` | `NSWorkspace` 打开目录 | 已通过 | 真机从托盘打开当前数据根 |
@@ -179,7 +179,7 @@
 | S-10 | clipboard.window | `position`、`scrollToTopOnOpen`、`selectRangeOnOpen`、`selectCategoryOnOpen`、`selectGroupOnOpen` | 原生窗口等价行为；无运行时消费的 `lightweightMode`/`idleDestroySeconds` 已移除（§8.1） | 已通过（产品调整） | `position` 三档已真机验证；`TestOpenBehavior*`、`TestOpenSelectionAppliesCategoryAndGroup` 覆盖滚动/范围/分类/分组及组合优先级；真机设置“分类=图片 + 分组=全部”冷启动后图片分类选中且仅显示 1 条图片，设置“分组=测试打开”冷启动后分组下拉选中该组且仅显示组内 1 条，分类与分组选择不再互相清空 |
 | S-11 | clipboard.preview | `spaceEnabled` | Space 按开关生效；不实现的 hover 预览字段及校验已移除（§8.1），不影响备注悬停显示原文 | 已通过（产品调整） | `TestSpacePreviewHonorsSetting`；设置“预览”页关闭后 Space 不打开预览，开启后立即写入 `clipboard.preview.spaceEnabled`，面板下一次 props 即重读并恢复 Space 预览；`TestPanelBehaviorFollowsSettingsOnEveryPropsPass` 覆盖；设置页改用原生浮层的操作说明，不再暴露迁移计划文案；真机确认 `NSPopover` 按空间出现在面板左侧或右侧，Esc/Space 返回并保持当前行选中；短 HTML 预览按内容收缩至 406×158，长内容滚动到底完整可见，切换条目后回到顶部；默认字体为系统无衬线字体，保留粗体、显式颜色与列表，深色模式下默认深色墨水自动切换语义正文色；`TestAttributedPreviewKeepsNativeDefaultFont`、`TestAttributedPreviewPreservesExplicitColor`、`TestPreviewInkNeedsLabelForDefaultContrast`、`TestPreviewSizeFollowsTextHeight` 覆盖；悬停预览不实现的原因见 `03-migration-plan.md` Phase 4 |
 | S-12 | clipboard.feedback | `copySound` | 音效开关一致 | 已通过 | 设置“通用”页开关即时写入 `settings.json`；开启后监听/手动读取入库成功播放系统提示音，关闭后静音；`TestSettingsModelAppliesPaths` 覆盖读写 |
-| S-13 | clipboard.sourceApps | `rules[]`（`id` + `mode`） | 同应用单条记录、三种模式互斥、默认不落盘 | 已通过 | 仅保存用户修改过的应用；选择「不限制」删除记录；`TestSettingsModelAppliesSourceAppModeAndKeepsOneRule`、`TestNormalizeSourceAppRulesKeepsOneValidRule`、`TestDefaultSourceAppModeFollowsPlatform` 覆盖覆盖写、去重、默认规则与清理 |
+| S-13 | clipboard_app_permissions | `app_id` + `mode` + `origin` | 同应用单条记录、三种模式互斥、默认记录落库、用户选择保留 | 已通过 | 初始化写入 macOS 密码类 `system` 记录；用户选择任意模式写入 `user` 记录，选择「不限制」不删除；兼容迁移旧 `settings.json` 与 v1 备份中的 `sourceApps.rules[]`；重置恢复系统默认。`TestSourceAppPermissionsKeepUserChoiceOverSeededDefault`、`TestAppRegistryKeepsRecordWhenUserAllowsAgain`、`TestAppRegistryResetRestoresSeededDefaults`、`TestOpenMigratesVersionOneDatabase` 覆盖 |
 | S-14 | onboarding | `completed`、`lastStep`、`legacyImport{checked,imported,importTypes,importedAt}` | 移除引导/导入设置 | 不纳入 macOS 首版（产品调整） | `Onboarding` 结构与设置字段已移除 |
 | S-15 | update | 已移除 | 无独立更新配置，更新行为由 NSGo/Sparkle 管理（§8.1） | 已移除（产品调整） | 更新检查入口保留，正式 appcast 与签名升级验收仍见 W-20 |
 | S-16 | 默认值 | `settings.Default()` | 缺字段时补当前默认值 | 已通过 | `TestLoadKeepsDefaultsForMissingFields`、`TestOpenFallsBackToDefaultsForUnreadableSettings`、`TestSettingsJSONRoundTripsPublishedCamelCase`：缺字段、空文件、损坏 JSON、类型错误和非法枚举均回退完整默认值，camelCase 编码可无损回环 |
@@ -378,6 +378,8 @@
 同日实例复用优化：将操作 ID、调用代次与展示比较分开，重复 Show/Update 不再增加次数或刷新内容，只重置生命周期和当前回调；同一操作的 Success/Error → Loading → Success 复用原记录和原生卡片。检查更新及其它耗时入口使用稳定 ID，公共 `ShowNotice` 保持跨窗口归属，隐藏转移立即清理源展示，旧句柄不能影响新调用。箭头改为左右各 3pt、每程 0.36 秒的持续原生动画，重复触发不重置相位；隐藏、Loading、遮挡、减少动态效果和销毁均正确停止/恢复。等待取消和终态驱逐及时清理登记，不改变其它 Toast 的关闭时间；详细测试、命令及人工验收边界见消息系统文档。
 
 推送前复核补齐隐藏/最小化窗口取消时的 Ending 清理，以及更新检查旧回调在确认和打开下载地址期间覆盖新调用的问题；均补充回归测试，不扩大原有人工验收结论。
+
+同日来源应用权限：权限记录从 `settings.json` 移入 SQLite `clipboard_app_permissions`，增加 `origin` 区分系统默认与用户选择；设置列表只合并权限记录与实时运行应用并排除 EcoPaste 自身，旧设置与 v1 备份规则在启动/合并时迁入。`TestAppRegistry*`、`TestSourceAppPermissions*`、`TestSettingsModel*` 与全项目 Go 测试通过；真实设置窗口的启动/退出刷新与重启持久化仍需人工复核。
 
 ## 13. 验收记录规则
 

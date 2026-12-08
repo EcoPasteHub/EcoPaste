@@ -441,8 +441,8 @@ SQLite + resources + settings
 
 ### 7.5 状态与持久化边界
 
-- **SQLite**：历史、分组、来源应用、文件图标缓存。唯一业务数据源。
-- **settings.json**：用户偏好。Go struct + JSON patch，保持 camelCase。来源应用只保存用户修改过的 `sourceApps.rules[]`，默认规则由平台默认值在读取时补齐；设置列表始终展示平台默认应用与已配置应用，即使它们没有运行。
+- **SQLite**：历史、分组、来源应用元数据、来源应用权限、文件图标缓存。唯一业务数据源。`clipboard_app_permissions` 以 `mode` + `origin` 保存每个已配置应用的处理方式；`origin` 区分应用初始化写入的 `system` 默认与用户主动选择的 `user`，选择「不限制」只更新记录，不删除。启动时写入 macOS 密码管理类默认权限，旧 `settings.json` 的 `sourceApps.rules[]` 在启动时一次性导入数据库（`origin=user`），新的 Settings 结构不再读写该字段，后续保存时自然丢弃。
+- **settings.json**：用户偏好。Go struct + JSON patch，保持 camelCase；不再保存来源应用权限。设置列表只展示已有权限记录的应用与当前正在运行的应用（排除 EcoPaste 自身），应用退出且没有保留配置时在下一次刷新中消失。
 - **NSGo signals**：当前窗口的 UI 状态（搜索词、选中项、滚动位置、加载状态）。
 - **`core.Storage`**：只放小型 UI 状态（如上次窗口选择），不要放历史。
 - **图片/图标**：文件系统 + DB 引用；不要塞进 SQLite blob。
