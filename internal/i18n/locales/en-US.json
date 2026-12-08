@@ -272,7 +272,6 @@
   "history": {
     "filesCount": "%d files",
     "imageSize": "Image %d × %d",
-    "missing": " (missing)",
     "saveImagePanel": "Save Clipboard Image"
   },
   "kind": {

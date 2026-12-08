@@ -101,11 +101,12 @@ func startClipboard(app *core.Scope, paths *storage.Paths, store *settings.Store
 	fileIconCache := newFileIconCache(db, fileIcons)
 	changed := make(chan struct{}, 1)
 	service := &clipboard.Service{
-		DB:       db,
-		Images:   images,
-		Settings: func() settings.Clipboard { return store.Snapshot().Clipboard },
-		Guard:    clipboard.NewGuard(),
-		Writer:   pasteboardWriter{},
+		DB:             db,
+		Images:         images,
+		Settings:       func() settings.Clipboard { return store.Snapshot().Clipboard },
+		Guard:          clipboard.NewGuard(),
+		Writer:         pasteboardWriter{},
+		CacheFileIcons: fileIconCache.Files,
 	}
 	watcher := &clipboard.Watcher{
 		Source: pasteboardSource{icons: iconCache},

@@ -92,6 +92,108 @@ func TestFileIconCacheHandlesDirectoriesAndMissingFiles(t *testing.T) {
 	}
 }
 
+func TestFileIconCachePreservesIconAfterSourceDisappears(t *testing.T) {
+	for _, directory := range []bool{false, true} {
+		name := "file"
+		if directory {
+			name = "directory"
+		}
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			root := t.TempDir()
+			db, err := database.Open(filepath.Join(root, "clipboard.db"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer db.Close()
+			path := filepath.Join(root, "report.pdf")
+			if directory {
+				err = os.Mkdir(path, 0o755)
+			} else {
+				err = os.WriteFile(path, []byte("x"), 0o644)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			store := storage.NewFileIconStore(filepath.Join(root, "resources"))
+			cache := newFileIconCache(db, store)
+			calls := 0
+			load := func(string) []byte {
+				calls++
+				return testPNG(t)
+			}
+			cache.load = load
+			first := cache.Path(ctx, path, directory)
+			if first == "" {
+				t.Fatal("initial file icon was not stored")
+			}
+			if err := os.Remove(path); err != nil {
+				t.Fatal(err)
+			}
+			if got := cache.Path(ctx, path, directory); got != first {
+				t.Errorf("in-memory missing source icon = %q, want %q", got, first)
+			}
+			reopened := newFileIconCache(db, store)
+			reopened.load = load
+			if got := reopened.Path(ctx, path, directory); got != first {
+				t.Errorf("persisted missing source icon = %q, want %q", got, first)
+			}
+			if calls != 1 {
+				t.Errorf("load calls = %d, want 1", calls)
+			}
+		})
+	}
+}
+
+func TestFileIconCacheMissingSourceDoesNotCacheGenericIcon(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+	db, err := database.Open(filepath.Join(root, "clipboard.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	store := storage.NewFileIconStore(filepath.Join(root, "resources"))
+	cache := newFileIconCache(db, store)
+	calls := 0
+	cache.load = func(string) []byte {
+		calls++
+		return testPNG(t)
+	}
+	path := filepath.Join(root, "report.pdf")
+	if got := cache.Path(ctx, path, false); got != "" {
+		t.Errorf("uncached missing source icon = %q", got)
+	}
+	if calls != 0 {
+		t.Fatalf("missing source loaded %d icons", calls)
+	}
+	if err := os.WriteFile(path, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	first := cache.Path(ctx, path, false)
+	if first == "" || calls != 1 {
+		t.Fatalf("restored source icon = %q, load calls = %d", first, calls)
+	}
+	if err := os.Remove(first); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if got := cache.Path(ctx, path, false); got != "" {
+		t.Errorf("missing source and cache icon = %q", got)
+	}
+	if calls != 1 {
+		t.Fatalf("missing source loaded replacement icon; load calls = %d", calls)
+	}
+	if err := os.WriteFile(path, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := cache.Path(ctx, path, false); got == "" || calls != 2 {
+		t.Errorf("restored source and cache icon = %q, load calls = %d", got, calls)
+	}
+}
+
 func TestFileIconCacheKey(t *testing.T) {
 	cases := []struct {
 		path string

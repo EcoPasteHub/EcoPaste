@@ -413,8 +413,20 @@ func (m *historyModel) fillFilesRow(ctx context.Context, row *ui.HistoryItem, it
 	row.Title = ui.FileTitle(files, display.FileMaxCount)
 	entries := describeFileEntries(files, item.FileTypes, display.FileMaxCount)
 	row.FileSummary = fileSummary(entries, len(files))
-	if len(files) == 1 && len(entries) == 1 && !entries[0].Exists {
-		row.Title += i18n.T(i18n.ItemMissing)
+	// Keep the fallback metadata even for image previews: the source can
+	// disappear between this worker and the native row's image load.
+	row.Files = make([]macos.HistoryFile, 0, len(entries))
+	for _, entry := range entries {
+		file := macos.HistoryFile{
+			Name:    entry.Name,
+			IsDir:   entry.IsDir,
+			IsImage: entry.IsImage,
+			Missing: !entry.Exists,
+		}
+		if m.runtime.fileIconCache != nil {
+			file.IconPath = m.runtime.fileIconCache.Path(ctx, entry.Path, entry.IsDir)
+		}
+		row.Files = append(row.Files, file)
 	}
 	// TCC can deny metadata too, so a single image path needs permission recovery
 	// even when Stat failed. Authorization still does not guarantee readability.
@@ -428,20 +440,5 @@ func (m *historyModel) fillFilesRow(ctx context.Context, row *ui.HistoryItem, it
 				return
 			}
 		}
-	}
-	// Every file, single or in a group, lists on its own line with its
-	// Finder icon and name.
-	row.Files = make([]macos.HistoryFile, 0, len(entries))
-	for _, entry := range entries {
-		file := macos.HistoryFile{
-			Name:    entry.Name,
-			IsDir:   entry.IsDir,
-			IsImage: entry.IsImage,
-			Missing: !entry.Exists,
-		}
-		if entry.Exists && m.runtime.fileIconCache != nil {
-			file.IconPath = m.runtime.fileIconCache.Path(ctx, entry.Path, entry.IsDir)
-		}
-		row.Files = append(row.Files, file)
 	}
 }

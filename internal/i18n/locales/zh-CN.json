@@ -272,7 +272,6 @@
   "history": {
     "filesCount": "%d 个文件",
     "imageSize": "图片 %d × %d",
-    "missing": "（已丢失）",
     "saveImagePanel": "存储剪贴板图片"
   },
   "kind": {

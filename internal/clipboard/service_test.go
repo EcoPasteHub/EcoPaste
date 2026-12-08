@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -277,6 +278,76 @@ func TestCaptureFiles(t *testing.T) {
 	}
 	if got := DecodeFiles(item.Content); len(got) != 2 {
 		t.Errorf("paths = %v", got)
+	}
+}
+
+func TestCaptureCachesIconsOnlyForAcceptedFileRepresentation(t *testing.T) {
+	for _, test := range []struct {
+		name    string
+		order   []settings.CaptureKind
+		blocked bool
+		kind    database.Kind
+	}{
+		{name: "files", kind: database.KindFiles},
+		{name: "text preferred", order: []settings.CaptureKind{settings.CaptureText}, kind: database.KindText},
+		{name: "image preferred", order: []settings.CaptureKind{settings.CaptureImage}, kind: database.KindImage},
+		{name: "capture blocked", blocked: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			cfg := settings.Default().Clipboard
+			cfg.Capture.Order = test.order
+			if test.blocked {
+				cfg.SourceApps.Rules = []settings.SourceAppRule{{ID: "com.example.blocked", Mode: settings.SourceAppBlockCapture}}
+			}
+			svc, db, _ := testService(t, cfg)
+			ctx := context.Background()
+			paths := []string{filepath.Join(t.TempDir(), "note.txt")}
+			calls := 0
+			svc.CacheFileIcons = func(gotCtx context.Context, got []string) {
+				calls++
+				if gotCtx != ctx || !slices.Equal(got, paths) {
+					t.Errorf("cache received context=%v, paths=%q", gotCtx, got)
+				}
+				page, err := db.Page(ctx, database.Query{})
+				if err != nil || len(page.Items) != 1 || page.Items[0].Kind != database.KindFiles {
+					t.Errorf("icon cache ran before file history persisted: page=%+v, err=%v", page, err)
+				}
+			}
+			id, captured, err := svc.Capture(ctx, Payload{
+				Files: paths,
+				Text:  "a file and other representations",
+				PNG:   ingestFixturePNG(t),
+			}, SourceApp{ID: "com.example.blocked"})
+			if err != nil || captured != !test.blocked {
+				t.Fatalf("capture accepted=%t, err=%v", captured, err)
+			}
+			wantCalls := 0
+			if test.kind == database.KindFiles {
+				wantCalls = 1
+			}
+			if calls != wantCalls {
+				t.Errorf("cache calls = %d, want %d", calls, wantCalls)
+			}
+			if captured {
+				item, err := db.FindByID(ctx, id)
+				if err != nil || item.Kind != test.kind {
+					t.Errorf("captured item = %+v, err=%v; want kind %s", item, err, test.kind)
+				}
+			}
+		})
+	}
+}
+
+func TestCaptureDoesNotCacheIconsWhenPersistenceFails(t *testing.T) {
+	svc, db, _ := testService(t, settings.Default().Clipboard)
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	svc.CacheFileIcons = func(context.Context, []string) {
+		t.Error("icon cache ran for failed capture")
+	}
+	if _, captured, err := svc.Capture(context.Background(), Payload{Files: []string{"/tmp/note.txt"}}, SourceApp{}); err == nil || captured {
+		t.Errorf("failed persistence accepted=%t, err=%v", captured, err)
 	}
 }
 

@@ -3,6 +3,7 @@
 package macos
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -84,6 +85,9 @@ func registerHistoryRowViewsClass() error {
 	historyRowClass, err = objc.RegisterClass("EcoPasteHistoryRow", class("NSTableCellView"), nil, nil,
 		[]objc.MethodDef{
 			{Cmd: sel("dealloc"), Fn: func(self objc.ID, cmd objc.SEL) {
+				for index := range maxRowFiles {
+					clearFileKindIcon(viewWithTag(self, fileRowIconTag(index)))
+				}
 				rowLayouts.Delete(self)
 				delete(rowHoverStates, self)
 				sendSuper[objc.ID](self, historyRowClass, cmd)
@@ -219,10 +223,16 @@ func fillHistoryRow(cell objc.ID, row HistoryRow, display PanelDisplay, revealOr
 		}
 	}
 	files := row.Files
-	if !noteMode && !showImage && len(files) == 0 && row.Kind == "files" && row.ImagePath != "" {
-		// The file can become unreadable after the row was built. Keep the
-		// card a regular file entry rather than a lone file name.
-		files = []HistoryFile{{Name: filepath.Base(row.ImagePath), IsImage: true}}
+	if !noteMode && !showImage && row.Kind == "files" && row.ImagePath != "" {
+		// A file can disappear between the model's metadata read and image load.
+		// Preserve its saved icon and only strike names confirmed absent.
+		if len(files) == 0 {
+			files = []HistoryFile{{Name: filepath.Base(row.ImagePath), IsImage: true}}
+		}
+		if _, err := os.Stat(row.ImagePath); os.IsNotExist(err) {
+			files = append([]HistoryFile(nil), files...)
+			files[0].Missing = true
+		}
 	}
 	fileCount := 0
 	if !noteMode && !showImage && len(files) > 0 {
@@ -273,7 +283,7 @@ func fillHistoryRow(cell objc.ID, row HistoryRow, display PanelDisplay, revealOr
 	preview.Send(sel("setMaximumNumberOfLines:"), int64(layout.previewMax))
 	preview.Send(sel("setLineBreakMode:"), int64(0))
 
-	fillFileRows(cell, layout.files, selected)
+	fillFileRows(cell, layout.files)
 
 	storeRowLayout(cell, layout)
 	applyHistoryRowText(cell, selected)
@@ -297,62 +307,6 @@ func applySourceIcon(cell objc.ID, row HistoryRow) {
 	}
 	icon.Send(sel("setImage:"), symbolImage(row.Kind))
 	icon.Send(sel("setContentTintColor:"), objc.ID(classNSColor).Send(sel("secondaryLabelColor")))
-}
-
-func fillFileRows(cell objc.ID, files []HistoryFile, selected bool) {
-	for index := 0; index < maxRowFiles; index++ {
-		icon := viewWithTag(cell, fileRowIconTag(index))
-		label := viewWithTag(cell, fileRowLabelTag(index))
-		if index >= len(files) {
-			icon.Send(sel("setHidden:"), true)
-			icon.Send(sel("setImage:"), objc.ID(0))
-			label.Send(sel("setHidden:"), true)
-			continue
-		}
-		entry := files[index]
-		if entry.IconPath != "" {
-			if image := loadImage(entry.IconPath); image != 0 {
-				icon.Send(sel("setImage:"), image)
-				icon.Send(sel("setContentTintColor:"), objc.ID(0))
-			} else {
-				setFileKindIcon(icon, entry)
-			}
-		} else {
-			setFileKindIcon(icon, entry)
-		}
-		name := entry.Name
-		color := objc.ID(classNSColor).Send(sel("labelColor"))
-		if selected {
-			color = objc.ID(classNSColor).Send(sel("alternateSelectedControlTextColor"))
-		} else if entry.Missing {
-			color = objc.ID(classNSColor).Send(sel("secondaryLabelColor"))
-		}
-		if entry.Missing {
-			name = name + " " + i18n.T(i18n.FileMissing)
-		}
-		label.Send(sel("setStringValue:"), nsString(name))
-		label.Send(sel("setTextColor:"), color)
-		icon.Send(sel("setHidden:"), false)
-		label.Send(sel("setHidden:"), false)
-	}
-}
-
-func setFileKindIcon(icon objc.ID, entry HistoryFile) {
-	icon.Send(sel("setImage:"), systemSymbol(fileKindSymbol(entry)))
-	icon.Send(sel("setContentTintColor:"), objc.ID(classNSColor).Send(sel("secondaryLabelColor")))
-}
-
-// fileKindSymbol keeps the fallback icon recognizable when the Finder icon
-// cache has no entry, including image files whose contents cannot be read.
-func fileKindSymbol(entry HistoryFile) string {
-	switch {
-	case entry.IsDir:
-		return "folder"
-	case entry.IsImage:
-		return "photo"
-	default:
-		return "doc"
-	}
 }
 
 func viewWithTag(cell objc.ID, tag int64) objc.ID {
@@ -382,8 +336,7 @@ func applyHistoryRowText(cell objc.ID, selected bool) {
 	setRowLabelText(preview, layout.previewText, layout.tokens, preview.Send(sel("font")), previewColor)
 	setRowLabelText(detail, layout.detailText, layout.tokens, detail.Send(sel("font")), detailColor)
 	for index := 0; index < len(layout.files) && index < maxRowFiles; index++ {
-		color := historyRowFileLabelColor(selected, layout.files[index].Missing)
-		viewWithTag(cell, fileRowLabelTag(index)).Send(sel("setTextColor:"), color)
+		setFileRowLabelText(viewWithTag(cell, fileRowLabelTag(index)), layout.files[index], layout.tokens, selected)
 	}
 }
 
@@ -401,16 +354,6 @@ func historyRowTextColors(selected bool) (title, preview, detail objc.ID) {
 		detail = title.Send(sel("colorWithAlphaComponent:"), 0.82)
 	}
 	return title, preview, detail
-}
-
-func historyRowFileLabelColor(selected, missing bool) objc.ID {
-	if selected {
-		return objc.ID(classNSColor).Send(sel("alternateSelectedControlTextColor"))
-	}
-	if missing {
-		return objc.ID(classNSColor).Send(sel("secondaryLabelColor"))
-	}
-	return objc.ID(classNSColor).Send(sel("labelColor"))
 }
 
 // historyRowText keeps a note as the card's default content while hovering

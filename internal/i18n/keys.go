@@ -195,7 +195,6 @@ const (
 	FilesSeparator  = Key("files.separator")
 	ImageSizeTitle  = Key("history.imageSize")
 	FilesCountTitle = Key("history.filesCount")
-	ItemMissing     = Key("history.missing")
 	SaveImagePanel  = Key("history.saveImagePanel")
 
 	PermissionOpenSettings = Key("permission.openSettings")

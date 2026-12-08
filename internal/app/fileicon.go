@@ -35,17 +35,32 @@ func newFileIconCache(db *database.DB, store *storage.FileIconStore) *fileIconCa
 	}
 }
 
+// Files saves icons at capture time, before their sources can disappear while
+// the history panel remains closed.
+func (c *fileIconCache) Files(ctx context.Context, paths []string) {
+	if c == nil {
+		return
+	}
+	for _, path := range paths {
+		if ctx.Err() != nil {
+			return
+		}
+		info, err := os.Stat(path)
+		if err != nil {
+			continue
+		}
+		c.Path(ctx, path, info.IsDir())
+	}
+}
+
 // Path returns the cached icon for a path, extracting and persisting one
-// on first use. Missing paths get no icon so stale items do not display a
-// misleading generic document.
+// on first use. Cached icons remain useful after their source disappears;
+// only extraction requires a live path to avoid AppKit's generic fallback.
 func (c *fileIconCache) Path(ctx context.Context, path string, isDir bool) string {
 	if c == nil || c.store == nil || c.db == nil || path == "" {
 		return ""
 	}
 	if ctx.Err() != nil {
-		return ""
-	}
-	if _, err := os.Stat(path); err != nil {
 		return ""
 	}
 	key := fileIconCacheKey(path, isDir)
@@ -63,6 +78,9 @@ func (c *fileIconCache) Path(ctx context.Context, path string, isDir bool) strin
 			c.files[key] = name
 			return c.iconPath(name)
 		}
+	}
+	if _, err := os.Stat(path); err != nil {
+		return ""
 	}
 
 	if name := storeIconPNG(c.store, c.load(path), storage.FileIconMaxEdge); name != nil {

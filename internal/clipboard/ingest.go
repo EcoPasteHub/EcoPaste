@@ -16,11 +16,12 @@ const SummaryMaxChars = 256
 
 // Service turns pasteboard snapshots into history rows.
 type Service struct {
-	DB       *database.DB
-	Images   *storage.ImageStore
-	Settings func() settings.Clipboard
-	Guard    *Guard
-	Writer   Writer
+	DB             *database.DB
+	Images         *storage.ImageStore
+	Settings       func() settings.Clipboard
+	Guard          *Guard
+	Writer         Writer
+	CacheFileIcons func(context.Context, []string)
 }
 
 // Capture stores one snapshot, or returns changed=false when the settings
@@ -54,6 +55,9 @@ func (s *Service) CaptureDetailed(ctx context.Context, payload Payload, source S
 	id, deduplicated, err = s.DB.Upsert(ctx, item)
 	if err != nil {
 		return "", false, false, err
+	}
+	if item.Kind == database.KindFiles && s.CacheFileIcons != nil {
+		s.CacheFileIcons(ctx, DecodeFiles(item.Content))
 	}
 	return id, true, deduplicated, nil
 }

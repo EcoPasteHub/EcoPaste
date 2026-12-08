@@ -24,6 +24,7 @@
 | [07-nsgo-upgrade-log.md](./07-nsgo-upgrade-log.md) | NSGo v0.4.0 与依赖升级记录、新特性评估结论 |
 | [08-performance-audit.md](./08-performance-audit.md) | 性能、定时任务与资源生命周期排查、基准及验证边界 |
 | [11-project-optimization.md](./11-project-optimization.md) | 全项目逐模块检查、优化顺序与本轮验证 |
+| [13-missing-file-presentation.md](./13-missing-file-presentation.md) | 文件丢失后的历史图标保留、Kubai 回退与原生删除线 |
 
 ## 证据来源
 

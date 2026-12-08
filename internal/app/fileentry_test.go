@@ -12,6 +12,7 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/settings"
+	"github.com/ayangweb/EcoPaste/internal/storage"
 	"github.com/ayangweb/EcoPaste/internal/ui"
 )
 
@@ -185,7 +186,9 @@ func TestHistoryFileRowPreviewsReadableImage(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	model := &historyModel{runtime: &clipboardRuntime{db: db}}
+	cache := newFileIconCache(db, storage.NewFileIconStore(filepath.Join(root, "resources")))
+	cache.load = func(string) []byte { return testPNG(t) }
+	model := &historyModel{runtime: &clipboardRuntime{db: db, fileIconCache: cache}}
 	row := model.historyItem(context.Background(), database.Item{
 		Kind:    database.KindFiles,
 		Content: imagePath,
@@ -193,8 +196,18 @@ func TestHistoryFileRowPreviewsReadableImage(t *testing.T) {
 	if row.ImagePath != imagePath || row.ImageWidth != 2 || row.ImageHeight != 3 {
 		t.Errorf("row image = %q %dx%d", row.ImagePath, row.ImageWidth, row.ImageHeight)
 	}
-	if len(row.Files) != 0 {
-		t.Errorf("image row also listed files: %+v", row.Files)
+	if len(row.Files) != 1 {
+		t.Fatalf("image row lost fallback metadata: %+v", row.Files)
+	}
+	file := row.Files[0]
+	if file.Name != "photo.png" || !file.IsImage || file.IsDir || file.Missing || file.IconPath == "" {
+		t.Errorf("image fallback metadata = %+v", file)
+	}
+	if err := os.Remove(imagePath); err != nil {
+		t.Fatal(err)
+	}
+	if got := cache.Path(context.Background(), imagePath, false); got != file.IconPath {
+		t.Errorf("image fallback icon after deletion = %q, want %q", got, file.IconPath)
 	}
 }
 
@@ -267,7 +280,7 @@ func TestFileImageFollowsFullDiskAccessChanges(t *testing.T) {
 				t.Errorf("permission recovery flags: row=%t preview=%t, granted=%t", row.NeedsFullDiskAccess, preview.NeedsFullDiskAccess, test.granted)
 			}
 			if test.granted {
-				if row.ImagePath != imagePath || row.ImageWidth != 2 || row.ImageHeight != 3 || len(row.Files) != 0 {
+				if row.ImagePath != imagePath || row.ImageWidth != 2 || row.ImageHeight != 3 || len(row.Files) != 1 {
 					t.Errorf("authorized row = %+v", row)
 				}
 				if preview.ImagePath != imagePath {
@@ -343,7 +356,7 @@ func stubFullDiskAccess(t *testing.T, granted bool) func(bool) {
 	return func(value bool) { granted = value }
 }
 
-func TestHistoryFileRowSummaryAndMissingTitle(t *testing.T) {
+func TestHistoryFileRowKeepsMissingStateOutOfName(t *testing.T) {
 	root := t.TempDir()
 	db, err := database.Open(filepath.Join(root, "clipboard.db"))
 	if err != nil {
@@ -356,7 +369,8 @@ func TestHistoryFileRowSummaryAndMissingTitle(t *testing.T) {
 		Kind:    database.KindFiles,
 		Content: missingPath,
 	}, model.clipboardConfig())
-	if row.Title != "gone.pdf（已丢失）" || row.FileSummary != "已丢失" {
+	if row.Title != "gone.pdf" || row.FileSummary != "已丢失" || len(row.Files) != 1 ||
+		row.Files[0].Name != "gone.pdf" || !row.Files[0].Missing {
 		t.Errorf("row = %+v", row)
 	}
 }

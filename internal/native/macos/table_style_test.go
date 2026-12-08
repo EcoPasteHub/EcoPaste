@@ -117,11 +117,11 @@ func TestFileKindSymbolMatchesFormat(t *testing.T) {
 		want  string
 	}{
 		{name: "folder", entry: HistoryFile{IsDir: true}, want: "folder"},
-		{name: "image", entry: HistoryFile{IsImage: true}, want: "photo"},
-		{name: "document", entry: HistoryFile{}, want: "doc"},
+		{name: "image", entry: HistoryFile{IsImage: true}, want: "image"},
+		{name: "document", entry: HistoryFile{}, want: "file"},
 	}
 	for _, tc := range cases {
-		if got := fileKindSymbol(tc.entry); got != tc.want {
+		if got := fileKindSymbol(tc.entry).Name(); got != tc.want {
 			t.Errorf("%s symbol = %q, want %q", tc.name, got, tc.want)
 		}
 	}
