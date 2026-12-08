@@ -198,7 +198,25 @@ licenses:
 
 另外，v0.3.4 打包会在 `cmd/ecopaste/.nsgo/` 生成 `notices-*.go`（已由 `.gitignore` 忽略）。`gofmt -l .` 会遍历该目录并误报未格式化，因此 `Makefile` 的 `fmt` 目标、CI 的格式检查以及 `AGENTS.md` 的验证命令都改为只检查 Git 索引与未忽略的新增 Go 文件。
 
-## 5. 验证清单
+## 5. 依赖能力审查：BLAKE3 v0.3.0
+
+`go list -m -u all` 显示直接依赖中只有 `github.com/zeebo/blake3` 有可用更新（v0.2.4 → v0.3.0）；NSGo `v0.5.0`、`nsgo-icons-kubai v0.1.0`、`purego v0.11.3`、`renameio/v2 v2.0.2`、`go-i18n v2.7.0` 与 `x/crypto`、`x/image`、`x/text` 均已是当前稳定版。项目没有自研哈希、压缩或图标缩放实现，不存在可由 NSGo 新 API 直接替换的重复代码。
+
+v0.3.0 的导出 API 与 v0.2.4 完全一致（`New`、`NewKeyed`、`DeriveKey`、`Sum256`、`Sum512`、`Hasher`、`Digest`），只新增 NEON/SVE2 加速与内部小输入路径，并移除对 `klauspost/cpuid/v2` 的间接依赖。BLAKE3 是固定规范，升级不会改变摘要；用升级前的 v0.2.4 记录 `text:"hello"`、空内容、64/65 字节边界、含 NUL 与非 UTF-8 字节以及 1 MiB 输入的实际摘要，升级后逐项一致。已在 `hash_test.go` 增加 `TestHashKeepsPublishedDigest` 锁定这组内容指纹，避免未来依赖替换悄悄改变 `content_hash` 契约。
+
+本机 arm64 基准（`-benchtime=200ms -count=3`，同一台机器、同一输入构造）：
+
+| 输入 | v0.2.4 | v0.3.0 | 变化 |
+| --- | --- | --- | --- |
+| 32 B | ≈330 ns/op | ≈346 ns/op | 小输入略慢，绝对差约 16 ns |
+| 1 KiB | ≈1.97 µs/op | ≈1.81 µs/op | 约快 8% |
+| 1 MiB | ≈1.58 ms/op | ≈0.60 ms/op | 约快 2.6 倍 |
+
+剪贴板去重会哈希文本与 PNG 字节，大内容收益明显；小文本的纳秒级差异不影响交互。升级后 `go mod tidy` 移除了 `klauspost/cpuid/v2` 的求和项，依赖图更小。
+
+验证：`gofmt`、`go vet ./...`、`staticcheck ./...`、`go test ./...`、`go mod tidy -diff` 通过；`nsgo build` 使用 v0.3.0 的 NEON 汇编路径成功产出 .app/.dmg。未在 Intel Mac 上验证无 NEON 的回退路径，但该库保留纯 Go 实现且 CI 构建通过。
+
+## 6. 验证清单
 
 | 检查 | 命令 | 结果 |
 | --- | --- | --- |
@@ -208,12 +226,13 @@ licenses:
 | 并发测试 | `go test -race ./...` | 通过 |
 | 模块完整性 | `go mod verify` | 全部 verified |
 | 模块整洁 | `go mod tidy -diff` | 无差异 |
+| 漏洞扫描 | `govulncheck ./...` | 未发现漏洞 |
 | NSGo 检查 | `nsgo check cmd/ecopaste`（v0.3.4 CLI） | 通过（catalogs + vet） |
 | NSGo 无头测试 | `nsgo test cmd/ecopaste`（v0.3.4 CLI） | 通过 |
 | 打包 | `nsgo build -id com.ayangweb.eco-paste.dev -output <tmp> cmd/ecopaste`（v0.3.4 CLI） | 通过（.app + .dmg，含 THIRD_PARTY_NOTICES.txt） |
 
 未自动化覆盖、仍需真机手工验收：面板/托盘/全局快捷键、文本/HTML/RTF/图片/文件复制与粘贴、预览与拖出、失焦隐藏、深浅色与中英文、备份导入导出（见 `AGENTS.md` §6.2）。
 
-## 6. 历史：v0.2.0（2026-11-19）
+## 7. 历史：v0.2.0（2026-11-19）
 
 首个稳定化升级：把 NSGo 从预览伪版本 `v0.0.0-20261112150101-70cef6a4ed17` 固定到 `v0.2.0`，同步升级 `purego` v0.11.2→v0.11.3、`renameio/v2` v2.0.0→v2.0.2、`x/image` v0.45.0→v0.48.0、`libc` v1.80.1→v1.82.2、`memory` v1.12.1→v1.13.0，`go` 指令 1.26.0→1.27.3。当时评估了 `desktop.FrontmostApp`、`SetWindowWorkspaces`、`Window.ShowAt/MoveTo`、`PanelOptions.FitContent/Transparent`、`ImageSource.Pixels` 等，结论均为保留自研桥接或框架已默认满足，未做重构。

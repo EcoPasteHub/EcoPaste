@@ -12,7 +12,7 @@
 | 4 | 存储扫描与清理 | 用量统计与资源遍历未接收调用方取消；现在遍历逐项检查上下文并返回部分统计 | 已验证 |
 | 5 | 数据目录复制 | 每个文件重复分配 IO 缓冲；现在一次迁移共用 32 KiB 缓冲 | 已验证 |
 | 6 | 设置刷新 | `model.Load()` 在图线程执行数据库、应用与文件读取，需保留异步操作的发布顺序 | 已定位，未实施 |
-| 7 | 依赖能力 | 直接/间接依赖版本、官方 API 与漏洞检查；BLAKE3 v0.3.0 的 arm64 实现已做隔离评估 | 已调研，未升级 |
+| 7 | 依赖能力 | 直接/间接依赖版本、官方 API 与漏洞检查；BLAKE3 升级到 v0.3.0 并锁定内容指纹 | 已验证 |
 
 用户结束持续优化后，本轮收尾止于模块 3。模块 4 起沿用同一检查结果继续实施；模块 5～7 保留检查结果与候选范围，未进入实现，不计为已完成优化。
 
@@ -94,3 +94,11 @@ NSGo 的重启辅助进程在 Run 返回前启动，其 [macOS/Unix 实现](http
 现在补齐 `error.dockIcon` 的中英翻译；删除 22 个无用常量及两套目录中的对应节点；`deadcode -test ./...` 报告的唯一不可达函数 `OpenApplicationPanel` 也一并移除。新增 `TestCatalogCoversEveryDeclaredKey`，直接解析 `keys.go` 校验“每个声明都有翻译、每个翻译都有声明”，避免再次出现缺失或孤儿键。
 
 没有改动任何可见文案的触发路径，也没有调整语言回退逻辑。验证：`gofmt`、`go vet ./...`、`staticcheck ./...`、`go test ./...` 通过，`deadcode -test ./...` 无输出。Dock 图标失败提示的真机触发未做人工验收。
+
+## 7. 依赖能力与 BLAKE3 升级
+
+`go list -m -u all` 确认直接依赖只有 BLAKE3 可更新，其余（NSGo、Kubai 图标、purego、renameio、go-i18n、x/*）均为当前稳定版；项目没有可由新依赖 API 替换的自研哈希、压缩或缩放实现，因此不做“为换而换”的重构。
+
+BLAKE3 v0.2.4 → v0.3.0 的导出 API 完全一致，新增 NEON/SVE2 加速并移除 `klauspost/cpuid/v2` 间接依赖。升级前用 v0.2.4 记录小文本、空内容、64/65 字节边界、含 NUL / 非 UTF-8 字节和 1 MiB 输入的真实摘要，升级后逐项一致；新增 `TestHashKeepsPublishedDigest` 把 `content_hash` 契约固定下来。本机 arm64 基准：1 KiB 约快 8%，1 MiB 约快 2.6 倍（1.58 ms → 0.60 ms），小输入多约 16 ns，可忽略。
+
+评估、基准和取舍详见 `07-nsgo-upgrade-log.md` §5。验证：`gofmt`、`go vet ./...`、`staticcheck ./...`、`go test ./...`、`go mod tidy -diff`、`nsgo build` 通过。未在 Intel Mac 上验证纯 Go 回退路径，未做真机剪贴板采集耗时对比。
