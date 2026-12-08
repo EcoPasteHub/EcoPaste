@@ -53,15 +53,13 @@ func TestLoadThumbnailCachesByPath(t *testing.T) {
 		for _, item := range paths {
 			loadThumbnail(item)
 		}
-		thumbnailCache.Lock()
-		defer thumbnailCache.Unlock()
-		if len(thumbnailCache.images) != thumbnailCacheLimit {
-			t.Fatalf("cache size = %d; want %d", len(thumbnailCache.images), thumbnailCacheLimit)
+		if got := thumbnailCache.Len(); got != thumbnailCacheLimit {
+			t.Fatalf("cache size = %d; want %d", got, thumbnailCacheLimit)
 		}
-		if _, ok := thumbnailCache.images[paths[0]]; ok {
+		if _, ok := thumbnailCache.Get(paths[0]); ok {
 			t.Fatal("oldest thumbnail was not evicted")
 		}
-		if _, ok := thumbnailCache.images[paths[len(paths)-1]]; !ok {
+		if _, ok := thumbnailCache.Get(paths[len(paths)-1]); !ok {
 			t.Fatal("newest thumbnail was not cached")
 		}
 	})

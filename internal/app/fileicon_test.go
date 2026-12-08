@@ -5,7 +5,9 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
+	"github.com/ayangweb/EcoPaste/internal/boundedcache"
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/storage"
 )
@@ -221,7 +223,7 @@ func TestFileIconCacheEvictsOldestResult(t *testing.T) {
 	defer db.Close()
 	store := storage.NewFileIconStore(filepath.Join(dir, "resources"))
 	cache := newFileIconCache(db, store)
-	cache.limit = 2
+	cache.files = boundedcache.New[string, string](2, nil)
 	calls := 0
 	cache.load = func(string) []byte {
 		calls++
@@ -234,8 +236,8 @@ func TestFileIconCacheEvictsOldestResult(t *testing.T) {
 		}
 		cache.Path(ctx, path, false)
 	}
-	if len(cache.files) != 2 {
-		t.Fatalf("cache holds %d results, want 2", len(cache.files))
+	if got := cache.files.Len(); got != 2 {
+		t.Fatalf("cache holds %d results, want 2", got)
 	}
 	// Makefile was evicted, so asking for it again must not reuse a stale
 	// in-memory answer.
@@ -243,4 +245,58 @@ func TestFileIconCacheEvictsOldestResult(t *testing.T) {
 	if calls != 4 {
 		t.Errorf("load calls = %d, want 4", calls)
 	}
+}
+
+// A capture and a history page resolve icons from different goroutines. One
+// slow AppKit extraction must not delay an unrelated file type, which is why
+// the cache lock only covers the map and never the load.
+func TestFileIconCacheResolvesOtherKeysWhileLoading(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	db, err := database.Open(filepath.Join(dir, "clipboard.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	store := storage.NewFileIconStore(filepath.Join(dir, "resources"))
+	cache := newFileIconCache(db, store)
+
+	slow := filepath.Join(dir, "slow.pdf")
+	fast := filepath.Join(dir, "fast.md")
+	for _, path := range []string{slow, fast} {
+		if err := os.WriteFile(path, []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	started := make(chan struct{})
+	release := make(chan struct{})
+	cache.load = func(path string) []byte {
+		if path == slow {
+			close(started)
+			<-release
+		}
+		return testPNG(t)
+	}
+
+	slowDone := make(chan struct{})
+	go func() {
+		defer close(slowDone)
+		cache.Path(ctx, slow, false)
+	}()
+	<-started
+
+	fastDone := make(chan struct{})
+	go func() {
+		defer close(fastDone)
+		cache.Path(ctx, fast, false)
+	}()
+	select {
+	case <-fastDone:
+	case <-time.After(5 * time.Second):
+		close(release)
+		<-slowDone
+		t.Fatal("second file type waited for the first file type's icon")
+	}
+	close(release)
+	<-slowDone
 }

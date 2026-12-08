@@ -4,8 +4,8 @@ package macos
 
 import (
 	"os"
-	"sync"
 
+	"github.com/ayangweb/EcoPaste/internal/boundedcache"
 	"github.com/ebitengine/purego/objc"
 )
 
@@ -18,13 +18,8 @@ const (
 	thumbnailCacheMaxBytes = 512 << 10
 )
 
-type thumbnailImageCache struct {
-	sync.Mutex
-	order  []string
-	images map[string]objc.ID
-}
-
-var thumbnailCache = thumbnailImageCache{images: map[string]objc.ID{}}
+// thumbnailCache owns one retain per decoded thumbnail.
+var thumbnailCache = boundedcache.New[string, objc.ID](thumbnailCacheLimit, releaseCachedImage)
 
 // loadThumbnail returns a cached list thumbnail when possible and otherwise
 // loads the file directly. The cache owns one retain per image; callers keep
@@ -35,17 +30,14 @@ func loadThumbnail(path string) objc.ID {
 	if path == "" {
 		return 0
 	}
-	thumbnailCache.Lock()
-	if image, ok := thumbnailCache.images[path]; ok {
+	if image, ok := thumbnailCache.Get(path); ok {
 		if _, err := os.Stat(path); err == nil {
-			thumbnailCache.Unlock()
 			return image
 		}
-		thumbnailCache.remove(path)
-		thumbnailCache.Unlock()
+		// Drop the stale entry before falling back to the missing-file row.
+		thumbnailCache.Remove(path)
 		return loadImage(path)
 	}
-	thumbnailCache.Unlock()
 
 	info, err := os.Stat(path)
 	if err != nil || info.Size() > thumbnailCacheMaxBytes {
@@ -55,44 +47,12 @@ func loadThumbnail(path string) objc.ID {
 	if image == 0 {
 		return 0
 	}
-	thumbnailCache.Lock()
-	defer thumbnailCache.Unlock()
-	if existing, ok := thumbnailCache.images[path]; ok {
-		image.Send(sel("release"))
-		return existing
-	}
-	thumbnailCache.images[path] = image
-	thumbnailCache.order = append(thumbnailCache.order, path)
-	if len(thumbnailCache.order) > thumbnailCacheLimit {
-		thumbnailCache.remove(thumbnailCache.order[0])
-	}
+	thumbnailCache.Put(path, image)
 	return image
-}
-
-// remove drops one entry; the caller holds the cache lock.
-func (c *thumbnailImageCache) remove(path string) {
-	image, ok := c.images[path]
-	if !ok {
-		return
-	}
-	delete(c.images, path)
-	for index, item := range c.order {
-		if item == path {
-			c.order = append(c.order[:index], c.order[index+1:]...)
-			break
-		}
-	}
-	image.Send(sel("release"))
 }
 
 // resetThumbnailCache releases every cached thumbnail. Tests call it between
 // cases so one test cannot observe another test's decoded images.
 func resetThumbnailCache() {
-	thumbnailCache.Lock()
-	defer thumbnailCache.Unlock()
-	for _, image := range thumbnailCache.images {
-		image.Send(sel("release"))
-	}
-	thumbnailCache.images = map[string]objc.ID{}
-	thumbnailCache.order = nil
+	thumbnailCache.Clear()
 }

@@ -171,3 +171,15 @@ token 前缀检查改为单遍扫描首字节，不再对 9 个前缀各做一�
 ### 10.8 本轮验证
 
 `gofmt -l`（全部跟踪与未跟踪 Go 文件）、`go vet ./...`、`go test ./...`、`go test -race ./...`、`staticcheck ./...`、`nsgo check`、`nsgo build -id com.ayangweb.eco-paste.dev -output build/dev cmd/ecopaste` 通过。新增基准均在本机 arm64 上运行，未做 Instruments 采样或滚动帧率对比；深色/浅色、VoiceOver、真实滚动与图片删除后的界面表现未做人工验收。
+
+## 12. 图标缓存统一与锁范围（第二轮）
+
+四个有界缓存此前各自维护 `order []string` + `map` + `limit` 的淘汰逻辑：`app.appIconCache`、`app.fileIconCache`、`macos.iconImageCache`、`macos.thumbnailImageCache`。两份应用侧缓存还在持有自身互斥锁期间执行数据库查询、`os.Stat`、AppKit 图标渲染与 PNG 编码写盘；采集 goroutine 与历史列表 goroutine 会同时访问同一份缓存，一次慢解析会把另一条毫不相关的键一起挡住。
+
+新增 `internal/boundedcache`：泛型 `Cache[K, V]` 用 `container/list` 维护插入顺序，`Get`/`Put`/`Remove`/`Len`/`Clear` 只在锁内做映射与链表操作，淘汰、替换、删除和清空统一走可选 `evict` 回调，由持有资源的调用方释放（原生缓存在此释放 NSImage）。四份实现改为使用该包，`limit <= 0` 表示不淘汰，与过去 `limit > 0 &&` 的判断一致。
+
+`appIconCache.File`/`FileAtPath` 与 `fileIconCache.Path` 现在在锁外完成解析，再把结果写回缓存。图标文件以内容哈希命名且 `StorePNG` 为幂等写入，重复解析只会写同一份文件；`File` 的“缺失图标缓存为 nil”语义保持不变。
+
+回归：新增 `TestFileIconCacheResolvesOtherKeysWhileLoading` 与 `TestAppIconCacheResolvesOtherBundlesWhileLoading`，在一个键的加载被人为阻塞时要求另一个键仍能完成。两个用例在 `5d0823da`（修改前）的独立 worktree 中均以超时失败，工作区实现均通过，证明旧实现的锁确实横跨解析过程。`boundedcache` 另覆盖淘汰顺序、替换不改变位置、`Remove`/`Clear` 回调、无上限和缓存 nil 值。
+
+验证：`gofmt`、`go vet ./...`、`staticcheck ./...`、`go test ./...`、`go test -race ./internal/app ./internal/boundedcache`、`nsgo check`、`nsgo build -id com.ayangweb.eco-paste.dev` 通过。未做滚动帧率或 Instruments 采样，未做真机跨应用粘贴回归。

@@ -5,8 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 
+	"github.com/ayangweb/EcoPaste/internal/boundedcache"
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/native/macos"
 	"github.com/ayangweb/EcoPaste/internal/storage"
@@ -27,11 +27,7 @@ type fileIconCache struct {
 	db    *database.DB
 	store *storage.FileIconStore
 	load  func(string) []byte
-
-	mu    sync.Mutex
-	limit int
-	order []string
-	files map[string]string
+	files *boundedcache.Cache[string, string]
 }
 
 func newFileIconCache(db *database.DB, store *storage.FileIconStore) *fileIconCache {
@@ -39,8 +35,7 @@ func newFileIconCache(db *database.DB, store *storage.FileIconStore) *fileIconCa
 		db:    db,
 		store: store,
 		load:  macos.FileIconPNG,
-		limit: fileIconCacheLimit,
-		files: map[string]string{},
+		files: boundedcache.New[string, string](fileIconCacheLimit, nil),
 	}
 }
 
@@ -65,6 +60,11 @@ func (c *fileIconCache) Files(ctx context.Context, paths []string) {
 // Path returns the cached icon for a path, extracting and persisting one
 // on first use. Cached icons remain useful after their source disappears;
 // only extraction requires a live path to avoid AppKit's generic fallback.
+//
+// The database and file work runs outside the cache lock: capture and the
+// history list resolve icons from different goroutines, and neither should
+// wait for the other's PNG encode or disk write. Both writers store the same
+// content-addressed icon file, so a duplicate resolution is harmless.
 func (c *fileIconCache) Path(ctx context.Context, path string, isDir bool) string {
 	if c == nil || c.store == nil || c.db == nil || path == "" {
 		return ""
@@ -74,17 +74,15 @@ func (c *fileIconCache) Path(ctx context.Context, path string, isDir bool) strin
 	}
 	key := fileIconCacheKey(path, isDir)
 
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if name, ok := c.files[key]; ok {
+	if name, ok := c.files.Get(key); ok {
 		if name == "" || c.store.Exists(name) {
 			return c.iconPath(name)
 		}
-		c.forget(key)
+		c.files.Remove(key)
 	}
 	if name, ok, err := c.db.FileIcon(ctx, key); err == nil && ok {
 		if c.store.Exists(name) {
-			c.remember(key, name)
+			c.files.Put(key, name)
 			return c.iconPath(name)
 		}
 	}
@@ -94,40 +92,12 @@ func (c *fileIconCache) Path(ctx context.Context, path string, isDir bool) strin
 
 	if name := storeIconPNG(c.store, c.load(path), storage.FileIconMaxEdge); name != nil {
 		if err := c.db.UpsertFileIcon(ctx, key, *name); err == nil {
-			c.remember(key, *name)
+			c.files.Put(key, *name)
 			return c.iconPath(*name)
 		}
 	}
-	c.remember(key, "")
+	c.files.Put(key, "")
 	return ""
-}
-
-// remember adds or updates one result and keeps the oldest keys bounded.
-// The caller holds the cache lock.
-func (c *fileIconCache) remember(key, name string) {
-	if _, ok := c.files[key]; !ok {
-		c.order = append(c.order, key)
-	}
-	c.files[key] = name
-	for c.limit > 0 && len(c.order) > c.limit {
-		oldest := c.order[0]
-		c.order = c.order[1:]
-		delete(c.files, oldest)
-	}
-}
-
-// forget drops one key and its queue entry. The caller holds the cache lock.
-func (c *fileIconCache) forget(key string) {
-	if _, ok := c.files[key]; !ok {
-		return
-	}
-	delete(c.files, key)
-	for index, item := range c.order {
-		if item == key {
-			c.order = append(c.order[:index], c.order[index+1:]...)
-			return
-		}
-	}
 }
 
 func (c *fileIconCache) iconPath(name string) string {

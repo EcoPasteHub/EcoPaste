@@ -3,7 +3,9 @@ package app
 import (
 	"path/filepath"
 	"testing"
+	"time"
 
+	"github.com/ayangweb/EcoPaste/internal/boundedcache"
 	"github.com/ayangweb/EcoPaste/internal/storage"
 )
 
@@ -52,7 +54,7 @@ func TestAppIconCacheKeepsMissingIcon(t *testing.T) {
 func TestAppIconCacheEvictsOldestResult(t *testing.T) {
 	store := storage.NewAppIconStore(t.TempDir())
 	cache := newAppIconCache(store)
-	cache.limit = 2
+	cache.files = boundedcache.New[string, *string](2, nil)
 	calls := 0
 	cache.load = func(string) []byte {
 		calls++
@@ -61,15 +63,53 @@ func TestAppIconCacheEvictsOldestResult(t *testing.T) {
 	for _, bundle := range []string{"com.example.a", "com.example.b", "com.example.c"} {
 		cache.File(bundle)
 	}
-	if len(cache.files) != 2 {
-		t.Fatalf("cache holds %d results, want 2", len(cache.files))
+	if got := cache.files.Len(); got != 2 {
+		t.Fatalf("cache holds %d results, want 2", got)
 	}
 	cache.File("com.example.a")
 	if calls != 4 {
 		t.Errorf("load calls = %d, want 4", calls)
 	}
 	cache.Forget("com.example.c")
-	if _, ok := cache.files["com.example.c"]; ok {
+	if _, ok := cache.files.Get("com.example.c"); ok {
 		t.Error("forgotten icon still cached")
 	}
+}
+
+// Resolving one bundle's icon must not hold up another bundle: the settings
+// list and the pasteboard capture resolve icons from different goroutines.
+func TestAppIconCacheResolvesOtherBundlesWhileLoading(t *testing.T) {
+	store := storage.NewAppIconStore(t.TempDir())
+	cache := newAppIconCache(store)
+	started := make(chan struct{})
+	release := make(chan struct{})
+	cache.load = func(bundleID string) []byte {
+		if bundleID == "com.example.slow" {
+			close(started)
+			<-release
+		}
+		return testPNG(t)
+	}
+
+	slowDone := make(chan struct{})
+	go func() {
+		defer close(slowDone)
+		cache.File("com.example.slow")
+	}()
+	<-started
+
+	fastDone := make(chan struct{})
+	go func() {
+		defer close(fastDone)
+		cache.File("com.example.fast")
+	}()
+	select {
+	case <-fastDone:
+	case <-time.After(5 * time.Second):
+		close(release)
+		<-slowDone
+		t.Fatal("second bundle waited for the first bundle's icon")
+	}
+	close(release)
+	<-slowDone
 }
