@@ -1,0 +1,96 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag, for example v2.0.0"
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ github.event.inputs.tag || github.ref_name }}
+
+jobs:
+  macos:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+          fetch-depth: 0
+
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Install NSGo
+        run: CGO_ENABLED=0 go install github.com/nsgo-dev/nsgo/cmd/nsgo@v0.5.0
+
+      - name: Check formatting
+        run: test -z "$(gofmt -l $(git ls-files --cached --others --exclude-standard '*.go'))"
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test
+        run: go test ./...
+
+      - name: NSGo check
+        run: nsgo check cmd/ecopaste
+
+      - name: Check release version
+        run: |
+          version="${TAG#v}"
+          configured=$(awk '/^version:/{print $2}' cmd/ecopaste/nsgo.yaml)
+          test "$version" = "$configured" || {
+            echo "tag $TAG does not match nsgo.yaml version $configured"
+            exit 1
+          }
+
+      - name: Build release
+        env:
+          NSGO_UPDATES_KEY: ${{ secrets.NSGO_UPDATES_KEY }}
+        run: |
+          test -n "$NSGO_UPDATES_KEY" || { echo "NSGO_UPDATES_KEY is not configured"; exit 1; }
+          VERSION="${TAG#v}"
+          test -f "docs/releases/${VERSION}.md" || { echo "missing docs/releases/${VERSION}.md"; exit 1; }
+          nsgo build -release-notes "docs/releases/${VERSION}.md" cmd/ecopaste
+
+      - name: Verify appcast
+        run: |
+          test -f cmd/ecopaste/build/releases/appcast-macos_arm64.xml
+          grep -q "sparkle:edSignature" cmd/ecopaste/build/releases/appcast-macos_arm64.xml
+          ls -lh cmd/ecopaste/build/releases
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          assets=()
+          while IFS= read -r file; do
+            assets+=("$file")
+          done < <(find cmd/ecopaste/build/releases -maxdepth 1 -type f \
+            \( -name '*.dmg' -o -name '*.sha256' -o -name 'appcast-*.xml' \
+               -o -name 'install.sh' -o -name 'install.ps1' \) -print)
+          assets+=("cmd/ecopaste/build/releases/homebrew/ecopaste.rb")
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${assets[@]}" --clobber
+            gh release edit "$TAG" \
+              --title "EcoPaste $TAG" \
+              --notes-file "docs/releases/${TAG#v}.md"
+          else
+            gh release create "$TAG" \
+              --title "EcoPaste $TAG" \
+              --notes-file "docs/releases/${TAG#v}.md" \
+              "${assets[@]}"
+          fi

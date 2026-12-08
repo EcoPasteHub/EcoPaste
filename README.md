@@ -43,6 +43,14 @@ nsgo build -id com.ayangweb.eco-paste.dev -output build/dev cmd/ecopaste
 
 迁移优先级与验收项见 `docs/nsgo-migration/03-migration-plan.md` 与 `04-feature-parity-checklist.md`。
 
+## 发布
+
+正式包通过 `.github/workflows/release.yml` 发布：打 `v<version>` 标签后，工作流会运行检查、构建 arm64 DMG、为安装包做 EdDSA 签名并生成 appcast，然后创建 GitHub Release。
+
+- 版本与构建号在 `cmd/ecopaste/nsgo.yaml`：`version` 与 `build_number` 必须一起递增。
+- Sparkle 私钥只存放在 GitHub Actions secret `NSGO_UPDATES_KEY`，不要写入仓库。
+- 本地生成 appcast：`NSGO_UPDATES_KEY=... nsgo build -release-notes docs/releases/<version>.md cmd/ecopaste`。
+
 ## License
 
 [Apache License 2.0](./LICENSE)

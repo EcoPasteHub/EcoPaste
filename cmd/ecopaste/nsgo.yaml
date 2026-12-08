@@ -1,6 +1,7 @@
 name: EcoPaste
 id: com.ayangweb.eco-paste
 version: 2.0.0
+build_number: 20000
 
 icon:
   png: assets/Icon.png
@@ -11,6 +12,14 @@ dev:
 build:
   output: build
   targets: [macos_arm64]
+
+release:
+  github: ayangweb/EcoPaste
+
+updates:
+  key: "ubRh/ZdLbV8yDhAmBvjrH82ZJRpliuUs3zDQ2TPzQz0="
+  automatic: true
+  automatic_downloads: false
 
 file_types:
   - name: EcoPaste Backup
