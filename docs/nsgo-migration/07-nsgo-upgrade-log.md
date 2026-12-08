@@ -144,7 +144,7 @@ nsgo build -id com.ayangweb.eco-paste.dev -output <tmp> cmd/ecopaste
 
 ### 1.2 工具链
 
-`nsgo` CLI 必须与模块版本一致：`README.md`、`.github/workflows/ci.yml` 已从 `@v0.2.0` 改为 `@v0.3.4`。v0.3.3+ 的 CLI 在 `go.mod` 声明 `tool github.com/nsgo-dev/nsgo/cmd/nsgo` 时会自动委派给模块内版本；本项目未声明 tool（避免把 CLI 全部依赖写进 `go.mod`），因此由文档与 CI 固定安装 v0.3.4。
+`nsgo` CLI 必须与模块版本一致：`README.md`、`.github/workflows/check.yml` 已从 `@v0.2.0` 改为 `@v0.3.4`。v0.3.3+ 的 CLI 在 `go.mod` 声明 `tool github.com/nsgo-dev/nsgo/cmd/nsgo` 时会自动委派给模块内版本；本项目未声明 tool（避免把 CLI 全部依赖写进 `go.mod`），因此由文档与 CI 固定安装 v0.3.4。
 
 ## 2. 兼容性结论
 
