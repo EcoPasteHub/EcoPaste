@@ -35,6 +35,11 @@ var (
 func CheckNow(cx *core.Scope) {
 	parent := cx.Context()
 	invocation := updateCheckSequence.Add(1)
+	if developmentBuild(cx) {
+		showNotice(macos.Notice{ID: checkUpdatesNoticeID, Kind: macos.NoticeInfo,
+			Title: i18n.T(i18n.UpdateDevelopmentTitle), Message: i18n.T(i18n.UpdateDevelopmentBody)})
+		return
+	}
 	var progress noticeHandle
 	if nativeUpdater(cx) {
 		activateApp()
@@ -86,6 +91,13 @@ func CheckNow(cx *core.Scope) {
 func nativeUpdater(cx *core.Scope) bool {
 	state := core.UpdaterStatus(cx)
 	return state.NativePreferences && state.Managed == core.UpdaterSelf
+}
+
+// developmentBuild reports whether NSGo built this copy for development. Such
+// a build carries no updater feed or framework, so a check must say why it
+// cannot run instead of asking the platform for an answer it cannot give.
+func developmentBuild(cx *core.Scope) bool {
+	return core.UpdaterStatus(cx).Managed == core.UpdaterDevelopment
 }
 
 func dismissNotice(handle noticeHandle) {

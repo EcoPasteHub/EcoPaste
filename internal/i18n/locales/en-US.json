@@ -701,6 +701,10 @@
       "body": "Try again later. Development builds do not connect to the release feed.",
       "title": "Could Not Check for Updates"
     },
+    "development": {
+      "body": "Use a released EcoPaste build to check for updates.",
+      "title": "Development Builds Do Not Support Update Checks"
+    },
     "openDownload": "Open Download",
     "upToDate": {
       "body": "You are running version %s.",

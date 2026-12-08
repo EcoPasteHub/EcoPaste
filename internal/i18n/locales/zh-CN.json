@@ -701,6 +701,10 @@
       "body": "请稍后重试。开发版不会连接正式更新源。",
       "title": "无法检查更新"
     },
+    "development": {
+      "body": "请使用正式发布的 EcoPaste 版本检查更新。",
+      "title": "开发版本不支持检查更新"
+    },
     "openDownload": "前往下载",
     "upToDate": {
       "body": "当前版本为 %s。",

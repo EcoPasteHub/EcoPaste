@@ -250,6 +250,27 @@ func TestCheckNowShowsFailureWhenSparkleCannotCheck(t *testing.T) {
 	}
 }
 
+func TestCheckNowExplainsDevelopmentBuildWithoutChecking(t *testing.T) {
+	notices := recordNotices(t)
+	var scope *core.Scope
+	app := nsgotest.StartApp(t, func(cx *core.Scope) { scope = cx },
+		nsgotest.UpdaterState(core.UpdaterState{Managed: core.UpdaterDevelopment}))
+	app.Update = func(bool) core.UpdateCheck {
+		t.Error("development build asked the platform updater")
+		return core.UpdateCheck{}
+	}
+	scope.Post(func() { CheckNow(scope) })
+	app.Settle()
+	if len(*notices) != 1 || (*notices)[0].loading.Kind != macos.NoticeInfo ||
+		(*notices)[0].loading.Title != i18n.T(i18n.UpdateDevelopmentTitle) ||
+		(*notices)[0].loading.Message != i18n.T(i18n.UpdateDevelopmentBody) {
+		t.Fatalf("development build feedback = %+v, want one development notice", *notices)
+	}
+	if len(app.UpdateChecks) != 0 {
+		t.Fatalf("development build made %d update requests", len(app.UpdateChecks))
+	}
+}
+
 func TestCheckNowLetsSparkleOwnNativeFeedback(t *testing.T) {
 	notices := recordNotices(t)
 	activated := 0

@@ -226,6 +226,8 @@ const (
 	SettingsAboutLicense      = Key("settings.about.license")
 	UpdateCheckFailedTitle    = Key("update.checkFailed.title")
 	UpdateCheckFailedBody     = Key("update.checkFailed.body")
+	UpdateDevelopmentTitle    = Key("update.development.title")
+	UpdateDevelopmentBody     = Key("update.development.body")
 	UpdateUpToDateTitle       = Key("update.upToDate.title")
 	UpdateUpToDateBody        = Key("update.upToDate.body")
 	UpdateAvailableTitle      = Key("update.available.title")
