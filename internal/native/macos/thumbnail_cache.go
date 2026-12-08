@@ -18,9 +18,6 @@ const (
 	thumbnailCacheMaxBytes = 512 << 10
 )
 
-// thumbnailCache stores list thumbnails keyed by their content-addressed
-// path. Stored images never change content for a given path, so a cached
-// image stays valid until it is evicted or its data directory is replaced.
 type thumbnailImageCache struct {
 	sync.Mutex
 	order  []string
@@ -72,6 +69,7 @@ func loadThumbnail(path string) objc.ID {
 	return image
 }
 
+// remove drops one entry; the caller holds the cache lock.
 func (c *thumbnailImageCache) remove(path string) {
 	image, ok := c.images[path]
 	if !ok {
