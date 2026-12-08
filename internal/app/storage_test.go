@@ -10,8 +10,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/EcoPasteHub/EcoPaste/internal/database"
-	"github.com/EcoPasteHub/EcoPaste/internal/storage"
+	"github.com/ayangweb/EcoPaste/internal/database"
+	"github.com/ayangweb/EcoPaste/internal/storage"
 )
 
 func testPNGBytes(t *testing.T, width, height int, shade uint8) []byte {

@@ -5,8 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/EcoPasteHub/EcoPaste/internal/database"
-	"github.com/EcoPasteHub/EcoPaste/internal/settings"
+	"github.com/ayangweb/EcoPaste/internal/database"
+	"github.com/ayangweb/EcoPaste/internal/settings"
 )
 
 func TestSettingsModelAppliesPaths(t *testing.T) {

@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/EcoPasteHub/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/i18n"
 )
 
 // settingsCommands are actions settings controls trigger directly rather

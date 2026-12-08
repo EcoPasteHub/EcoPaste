@@ -2,7 +2,7 @@
 
 package macos
 
-import "github.com/EcoPasteHub/EcoPaste/internal/i18n"
+import "github.com/ayangweb/EcoPaste/internal/i18n"
 
 func (v *SettingsView) buildDataPage() {
 	document := v.newPage("data")

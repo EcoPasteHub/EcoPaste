@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/EcoPasteHub/EcoPaste/internal/storage"
+	"github.com/ayangweb/EcoPaste/internal/storage"
 )
 
 // storageUsage reports how much the data root and its main parts take.

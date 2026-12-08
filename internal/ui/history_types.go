@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/EcoPasteHub/EcoPaste/internal/native/macos"
+	"github.com/ayangweb/EcoPaste/internal/native/macos"
 )
 
 // HistoryItem is one row the list can show without knowing how history

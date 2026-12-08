@@ -5,10 +5,10 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/EcoPasteHub/EcoPaste/internal/clipboard"
-	"github.com/EcoPasteHub/EcoPaste/internal/database"
-	"github.com/EcoPasteHub/EcoPaste/internal/keystroke"
-	"github.com/EcoPasteHub/EcoPaste/internal/settings"
+	"github.com/ayangweb/EcoPaste/internal/clipboard"
+	"github.com/ayangweb/EcoPaste/internal/database"
+	"github.com/ayangweb/EcoPaste/internal/keystroke"
+	"github.com/ayangweb/EcoPaste/internal/settings"
 )
 
 func TestPasteActionsRequireAccessibilityButCopyDoesNot(t *testing.T) {

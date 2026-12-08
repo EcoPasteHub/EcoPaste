@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/EcoPasteHub/EcoPaste/internal/i18n"
-	"github.com/EcoPasteHub/EcoPaste/internal/native/macos"
+	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/native/macos"
 )
 
 func assertFullDiskAccessNotice(t *testing.T, notice macos.Notice) {

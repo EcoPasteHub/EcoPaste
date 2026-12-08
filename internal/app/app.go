@@ -5,11 +5,11 @@ import (
 	"log/slog"
 	"os"
 
-	"github.com/EcoPasteHub/EcoPaste/internal/i18n"
-	"github.com/EcoPasteHub/EcoPaste/internal/menu"
-	"github.com/EcoPasteHub/EcoPaste/internal/native/macos"
-	"github.com/EcoPasteHub/EcoPaste/internal/ui"
-	"github.com/EcoPasteHub/EcoPaste/internal/update"
+	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/menu"
+	"github.com/ayangweb/EcoPaste/internal/native/macos"
+	"github.com/ayangweb/EcoPaste/internal/ui"
+	"github.com/ayangweb/EcoPaste/internal/update"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/desktop"
 )

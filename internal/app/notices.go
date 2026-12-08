@@ -1,6 +1,6 @@
 package app
 
-import "github.com/EcoPasteHub/EcoPaste/internal/native/macos"
+import "github.com/ayangweb/EcoPaste/internal/native/macos"
 
 const (
 	clipboardReadNoticeID   = "clipboard-read"

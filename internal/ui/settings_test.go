@@ -3,7 +3,7 @@ package ui
 import (
 	"testing"
 
-	"github.com/EcoPasteHub/EcoPaste/internal/native/macos"
+	"github.com/ayangweb/EcoPaste/internal/native/macos"
 )
 
 func TestSettingsNavigationHasLocalizedNativePages(t *testing.T) {

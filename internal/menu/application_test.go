@@ -3,7 +3,7 @@ package menu
 import (
 	"testing"
 
-	"github.com/EcoPasteHub/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/nsgo-dev/nsgo/desktop"
 )
 

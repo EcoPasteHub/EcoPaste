@@ -5,10 +5,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/EcoPasteHub/EcoPaste/internal/clipboard"
-	"github.com/EcoPasteHub/EcoPaste/internal/database"
-	"github.com/EcoPasteHub/EcoPaste/internal/settings"
-	"github.com/EcoPasteHub/EcoPaste/internal/storage"
+	"github.com/ayangweb/EcoPaste/internal/clipboard"
+	"github.com/ayangweb/EcoPaste/internal/database"
+	"github.com/ayangweb/EcoPaste/internal/settings"
+	"github.com/ayangweb/EcoPaste/internal/storage"
 )
 
 type recordingWriter struct {

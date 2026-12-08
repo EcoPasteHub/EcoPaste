@@ -4,8 +4,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/EcoPasteHub/EcoPaste/internal/settings"
-	"github.com/EcoPasteHub/EcoPaste/internal/ui"
+	"github.com/ayangweb/EcoPaste/internal/settings"
+	"github.com/ayangweb/EcoPaste/internal/ui"
 )
 
 func openBehaviorWith(t *testing.T, window map[string]any) ui.HistoryOpenBehavior {

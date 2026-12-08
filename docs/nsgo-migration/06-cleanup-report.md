@@ -6,7 +6,7 @@
 
 ## 1. 旧实现参考入口
 
-旧 Tauri/Rust/React 工程统一查阅 [pre-refactor-tauri-v2](https://github.com/EcoPasteHub/EcoPaste/tree/pre-refactor-tauri-v2)。
+旧 Tauri/Rust/React 工程统一查阅 [pre-refactor-tauri-v2](https://github.com/ayangweb/EcoPaste/tree/pre-refactor-tauri-v2)。
 
 2026-11-29 通过 `git ls-remote` 确认该分支存在，指向 `5139d30b0f4c1309356a9b308c05092f1038bc9b`。需要复核本次清理依据时可使用该提交；日常查阅使用上述分支入口。
 

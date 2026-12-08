@@ -6,7 +6,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/EcoPasteHub/EcoPaste/internal/database"
+	"github.com/ayangweb/EcoPaste/internal/database"
 )
 
 var (

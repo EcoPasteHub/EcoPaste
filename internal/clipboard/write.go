@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/EcoPasteHub/EcoPaste/internal/database"
+	"github.com/ayangweb/EcoPaste/internal/database"
 )
 
 // WritePayload is the content handed to the platform pasteboard.

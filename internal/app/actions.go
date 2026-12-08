@@ -7,10 +7,10 @@ import (
 
 	"github.com/google/renameio/v2"
 
-	"github.com/EcoPasteHub/EcoPaste/internal/clipboard"
-	"github.com/EcoPasteHub/EcoPaste/internal/database"
-	"github.com/EcoPasteHub/EcoPaste/internal/i18n"
-	"github.com/EcoPasteHub/EcoPaste/internal/native/macos"
+	"github.com/ayangweb/EcoPaste/internal/clipboard"
+	"github.com/ayangweb/EcoPaste/internal/database"
+	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/native/macos"
 )
 
 var (

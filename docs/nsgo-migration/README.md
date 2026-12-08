@@ -8,7 +8,7 @@
 - NSGo 是 Go 原生 UI 引擎，不是 Tauri 的替代前端框架。接入 NSGo 意味着应用运行时从 Rust/Tauri 切换为 Go。
 - 现有 Rust 侧约 22,580 行、前端约 20,687 行。剪贴板、数据库、设置、备份、窗口和系统集成等核心能力都在 Rust，不能直接复用为 NSGo 组件。
 - 推荐路线是 **Go 重写核心 + NSGo 负责应用结构/状态/布局 + AppKit 原生控件负责 macOS UI**，而不是把 Rust 作为 sidecar 或 cgo 静态库长期保留。
-- 迁移必须分阶段进行。旧实现统一查阅 [pre-refactor-tauri-v2](https://github.com/EcoPasteHub/EcoPaste/tree/pre-refactor-tauri-v2)，当前分支不再保留旧栈副本。
+- 迁移必须分阶段进行。旧实现统一查阅 [pre-refactor-tauri-v2](https://github.com/ayangweb/EcoPaste/tree/pre-refactor-tauri-v2)，当前分支不再保留旧栈副本。
 - 当前阶段只保证 macOS。Windows/Linux 旧代码不保留在仓库，需要时从上述历史分支或 git history 查看；新架构不新增跨平台抽象。
 
 ## 文档索引
@@ -27,7 +27,7 @@
 
 ## 证据来源
 
-- 迁移前实现：[pre-refactor-tauri-v2](https://github.com/EcoPasteHub/EcoPaste/tree/pre-refactor-tauri-v2) 中的 `src-tauri/src/`、`src/`、`src-tauri/migrations/`、`src-tauri/tauri.conf.json`。
+- 迁移前实现：[pre-refactor-tauri-v2](https://github.com/ayangweb/EcoPaste/tree/pre-refactor-tauri-v2) 中的 `src-tauri/src/`、`src/`、`src-tauri/migrations/`、`src-tauri/tauri.conf.json`。
 - NSGo 源码：`github.com/nsgo-dev/nsgo`（用户给出的 `oneo-me/nsgo` 为同一仓库入口）。当前固定正式发布版本 **v0.4.0**（2026-11-28）；早期分析的 commit `70cef6a4ed17f7c8428faabc9bb419ff4223745b`（2026-11-12）仅作历史基线。
 - NSGo 关键文档：`CHANGELOG.md`、`ARCHITECTURE.md`、`docs/architecture/application.md`、`docs/architecture/services.md`、`docs/architecture/updates.md`、`docs/architecture/tool.md`。
 

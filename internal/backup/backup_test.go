@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/EcoPasteHub/EcoPaste/internal/database"
-	"github.com/EcoPasteHub/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/database"
+	"github.com/ayangweb/EcoPaste/internal/i18n"
 )
 
 func testSource(t *testing.T) (Source, string) {

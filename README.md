@@ -16,7 +16,7 @@ EcoPaste **2.0.0** 使用 **Go + NSGo + AppKit** 全新开发，旧 Tauri 项目
 | `docs/nsgo-migration/` | 迁移分析、目标架构、阶段计划、功能对照、风险与清理记录 |
 | `AGENTS.md` | 项目长期开发规范 |
 
-旧栈源码统一在 [pre-refactor-tauri-v2](https://github.com/EcoPasteHub/EcoPaste/tree/pre-refactor-tauri-v2) 历史分支查阅，当前分支不再保留副本。清理记录见 `docs/nsgo-migration/06-cleanup-report.md`。
+旧栈源码统一在 [pre-refactor-tauri-v2](https://github.com/ayangweb/EcoPaste/tree/pre-refactor-tauri-v2) 历史分支查阅，当前分支不再保留副本。清理记录见 `docs/nsgo-migration/06-cleanup-report.md`。
 
 ## 目标
 

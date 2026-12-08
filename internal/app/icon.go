@@ -1,7 +1,7 @@
 package app
 
 import (
-	"github.com/EcoPasteHub/EcoPaste/internal/storage"
+	"github.com/ayangweb/EcoPaste/internal/storage"
 )
 
 // iconStore persists one PNG icon and reports the file name it used.

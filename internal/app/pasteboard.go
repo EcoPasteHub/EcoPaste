@@ -1,8 +1,8 @@
 package app
 
 import (
-	"github.com/EcoPasteHub/EcoPaste/internal/clipboard"
-	"github.com/EcoPasteHub/EcoPaste/internal/native/macos"
+	"github.com/ayangweb/EcoPaste/internal/clipboard"
+	"github.com/ayangweb/EcoPaste/internal/native/macos"
 )
 
 // pasteboardSource adapts the AppKit pasteboard to the clipboard

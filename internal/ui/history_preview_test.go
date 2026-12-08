@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/EcoPasteHub/EcoPaste/internal/native/macos"
+	"github.com/ayangweb/EcoPaste/internal/native/macos"
 	"github.com/nsgo-dev/nsgo/core"
 )
 

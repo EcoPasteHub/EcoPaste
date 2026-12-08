@@ -9,7 +9,7 @@
 EcoPaste 2.0.0 是使用 **Go + NSGo + AppKit** 开发的全新 macOS 项目。旧 Tauri/Rust/React 项目仅作功能与实现参考。
 
 - **当前只支持 macOS。** 新架构不新增 Windows/Linux 代码、依赖、构建产物或兼容承诺。
-- 仓库不保留旧栈源码；需要参考旧实现时查阅 [pre-refactor-tauri-v2](https://github.com/EcoPasteHub/EcoPaste/tree/pre-refactor-tauri-v2)。
+- 仓库不保留旧栈源码；需要参考旧实现时查阅 [pre-refactor-tauri-v2](https://github.com/ayangweb/EcoPaste/tree/pre-refactor-tauri-v2)。
 - 不恢复 `legacy/`、`src/`、`src-tauri/` 或 Cargo/Tauri 配置。
 - 旧行为可从上述历史分支、git history 和迁移文档查阅，不能作为兼容要求。
 - 当前工作以模块化实现和持续交付为主；按垂直切片推进，不进行一次性大重写。

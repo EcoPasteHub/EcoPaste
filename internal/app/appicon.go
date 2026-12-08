@@ -3,8 +3,8 @@ package app
 import (
 	"sync"
 
-	"github.com/EcoPasteHub/EcoPaste/internal/native/macos"
-	"github.com/EcoPasteHub/EcoPaste/internal/storage"
+	"github.com/ayangweb/EcoPaste/internal/native/macos"
+	"github.com/ayangweb/EcoPaste/internal/storage"
 )
 
 // appIconCache resolves an application icon once and stores it in the app

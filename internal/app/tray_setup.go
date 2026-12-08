@@ -1,7 +1,7 @@
 package app
 
 import (
-	"github.com/EcoPasteHub/EcoPaste/internal/settings"
+	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/desktop"
 )

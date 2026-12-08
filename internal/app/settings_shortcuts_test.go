@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/EcoPasteHub/EcoPaste/internal/settings"
+	"github.com/ayangweb/EcoPaste/internal/settings"
 )
 
 func TestNormalizeShortcut(t *testing.T) {

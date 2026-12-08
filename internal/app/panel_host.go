@@ -3,10 +3,10 @@ package app
 import (
 	"log/slog"
 
-	"github.com/EcoPasteHub/EcoPaste/internal/native/macos"
-	"github.com/EcoPasteHub/EcoPaste/internal/settings"
-	"github.com/EcoPasteHub/EcoPaste/internal/storage"
-	"github.com/EcoPasteHub/EcoPaste/internal/ui"
+	"github.com/ayangweb/EcoPaste/internal/native/macos"
+	"github.com/ayangweb/EcoPaste/internal/settings"
+	"github.com/ayangweb/EcoPaste/internal/storage"
+	"github.com/ayangweb/EcoPaste/internal/ui"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/desktop"
 )

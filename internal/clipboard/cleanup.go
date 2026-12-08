@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/EcoPasteHub/EcoPaste/internal/database"
-	"github.com/EcoPasteHub/EcoPaste/internal/settings"
+	"github.com/ayangweb/EcoPaste/internal/database"
+	"github.com/ayangweb/EcoPaste/internal/settings"
 )
 
 // Cleanup applies the current retention and item-count limits and removes

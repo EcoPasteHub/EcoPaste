@@ -5,8 +5,8 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/EcoPasteHub/EcoPaste/internal/clipboard"
-	"github.com/EcoPasteHub/EcoPaste/internal/settings"
+	"github.com/ayangweb/EcoPaste/internal/clipboard"
+	"github.com/ayangweb/EcoPaste/internal/settings"
 )
 
 const historyCleanupInterval = 15 * time.Minute

@@ -1,4 +1,4 @@
-module github.com/EcoPasteHub/EcoPaste
+module github.com/ayangweb/EcoPaste
 
 go 1.27.4
 

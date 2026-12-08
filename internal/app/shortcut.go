@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/EcoPasteHub/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/i18n"
 )
 
 var shortcutModifiers = map[string]struct{}{

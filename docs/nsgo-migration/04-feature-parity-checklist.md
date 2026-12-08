@@ -3,7 +3,7 @@
 > 用途：迁移期间逐项勾对，防止“代码搬完了但功能少了一块”。
 > 状态说明：`待迁移`、`迁移中`、`已通过`、`参考`（只保留作为旧实现参考）、`不纳入 macOS 首版`。
 > 优先级：P0 数据/主路径，P1 高频能力，P2 可后补能力。
-> 旧实现路径均相对于 [pre-refactor-tauri-v2](https://github.com/EcoPasteHub/EcoPaste/tree/pre-refactor-tauri-v2) 历史分支；当前工作区不保留旧栈源码。
+> 旧实现路径均相对于 [pre-refactor-tauri-v2](https://github.com/ayangweb/EcoPaste/tree/pre-refactor-tauri-v2) 历史分支；当前工作区不保留旧栈源码。
 
 > 2.0.0 是兼容性基线；旧版仅供功能参考，不作为数据或行为的兼容要求。
 

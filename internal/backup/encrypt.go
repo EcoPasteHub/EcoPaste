@@ -11,7 +11,7 @@ import (
 	"io"
 	"os"
 
-	"github.com/EcoPasteHub/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"golang.org/x/crypto/argon2"
 	"golang.org/x/crypto/chacha20poly1305"
 )

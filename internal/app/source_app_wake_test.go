@@ -3,7 +3,7 @@ package app
 import (
 	"testing"
 
-	"github.com/EcoPasteHub/EcoPaste/internal/settings"
+	"github.com/ayangweb/EcoPaste/internal/settings"
 )
 
 func TestSourceAppWakeBlocking(t *testing.T) {

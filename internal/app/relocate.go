@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/EcoPasteHub/EcoPaste/internal/i18n"
-	"github.com/EcoPasteHub/EcoPaste/internal/storage"
+	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/storage"
 )
 
 const customDataDirName = "EcoPasteData"

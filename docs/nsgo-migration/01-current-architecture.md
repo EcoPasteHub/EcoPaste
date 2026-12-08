@@ -2,7 +2,7 @@
 
 > 快照范围：迁移前 `master` 工作区，`package.json` 1.1.0，Tauri v2，Rust 侧约 22,580 行，前端约 20,687 行。
 > 本文只描述代码中已经存在的行为，不把 README 或设计意图当成已实现能力。
-> 本文描述迁移前架构；旧代码路径均相对于 [pre-refactor-tauri-v2](https://github.com/EcoPasteHub/EcoPaste/tree/pre-refactor-tauri-v2) 历史分支，当前工作区不再保留旧栈源码。
+> 本文描述迁移前架构；旧代码路径均相对于 [pre-refactor-tauri-v2](https://github.com/ayangweb/EcoPaste/tree/pre-refactor-tauri-v2) 历史分支，当前工作区不再保留旧栈源码。
 > 历史快照中的数据格式和验收要求仅供参考；2.0.0 不兼容这些格式，当前规则见 [AGENTS.md](../../AGENTS.md#51-版本兼容策略)。
 
 ## 1. 总体结构

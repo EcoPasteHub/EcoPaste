@@ -9,10 +9,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/EcoPasteHub/EcoPaste/internal/database"
-	"github.com/EcoPasteHub/EcoPaste/internal/i18n"
-	"github.com/EcoPasteHub/EcoPaste/internal/settings"
-	"github.com/EcoPasteHub/EcoPaste/internal/ui"
+	"github.com/ayangweb/EcoPaste/internal/database"
+	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/settings"
+	"github.com/ayangweb/EcoPaste/internal/ui"
 )
 
 func TestDescribeFileEntries(t *testing.T) {

@@ -72,7 +72,7 @@ Go 1.27.4 与 CI 的 `actions/checkout@v7.0.1`、`actions/setup-go@v7.1.0` 也�
 
 四项升级后的最终模块组合再次在本地通过完整矩阵：gofmt、diff check、vet、全量普通/race 测试、build、staticcheck、模块 verify/tidy、NSGo check/test 与独立开发包构建。NSGo CLI 仍为 v0.5.0，`nsgo test` 仍为 0 个独立场景。`govulncheck v1.10.0 ./...` 当前返回 **No vulnerabilities found**，结论仅限当前目标与可达代码，不等于清除了默认分支的历史 Dependabot 告警。未验证真实网络卷、系统权限、物理键盘、VoiceOver、跨应用粘贴和发布签名。
 
-远端 CI 不能记为全通过：v0.5.0 提交 [4d67cbc4 的运行](https://github.com/EcoPasteHub/EcoPaste/actions/runs/47766021728) 暴露了依赖宿主动态效果、键盘导航和滚动条偏好的测试前提，以及既有 `TestPreviewKeepsReopenedContentAfterAnimatedClose` 竞态。复核升级前的 [521fc86c](https://github.com/EcoPasteHub/EcoPaste/actions/runs/47755746948)、[076c7ba9](https://github.com/EcoPasteHub/EcoPaste/actions/runs/47761457193) 与 [e8fe4334](https://github.com/EcoPasteHub/EcoPaste/actions/runs/47764965318) 均已出现相同的预览失败，因此不能归为 NSGo v0.5.0 新回归。预览问题按仓库“无关 bug 不顺手修”规则登记，不修改生产逻辑、不跳过测试；定位与后续范围见风险登记。
+远端 CI 不能记为全通过：v0.5.0 提交 [4d67cbc4 的运行](https://github.com/ayangweb/EcoPaste/actions/runs/47766021728) 暴露了依赖宿主动态效果、键盘导航和滚动条偏好的测试前提，以及既有 `TestPreviewKeepsReopenedContentAfterAnimatedClose` 竞态。复核升级前的 [521fc86c](https://github.com/ayangweb/EcoPaste/actions/runs/47755746948)、[076c7ba9](https://github.com/ayangweb/EcoPaste/actions/runs/47761457193) 与 [e8fe4334](https://github.com/ayangweb/EcoPaste/actions/runs/47764965318) 均已出现相同的预览失败，因此不能归为 NSGo v0.5.0 新回归。预览问题按仓库“无关 bug 不顺手修”规则登记，不修改生产逻辑、不跳过测试；定位与后续范围见风险登记。
 
 ## 0. 本次升级（v0.3.4 → v0.4.0）
 

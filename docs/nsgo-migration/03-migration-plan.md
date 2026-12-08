@@ -2,7 +2,7 @@
 
 > 目标：以 Go + NSGo + AppKit 实现 EcoPaste 2.0.0。旧工程仅供参考；2.0.0 是兼容性基线。
 > 当前范围：macOS。Windows/Linux 不进入新架构的实现与验收。
-> 下文旧代码路径均相对于 [pre-refactor-tauri-v2](https://github.com/EcoPasteHub/EcoPaste/tree/pre-refactor-tauri-v2) 历史分支；当前工作区不再保留旧栈源码。
+> 下文旧代码路径均相对于 [pre-refactor-tauri-v2](https://github.com/ayangweb/EcoPaste/tree/pre-refactor-tauri-v2) 历史分支；当前工作区不再保留旧栈源码。
 
 ## 1. 执行原则
 

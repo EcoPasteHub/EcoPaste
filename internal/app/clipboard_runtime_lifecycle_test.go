@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/EcoPasteHub/EcoPaste/internal/database"
+	"github.com/ayangweb/EcoPaste/internal/database"
 )
 
 func TestRuntimeOperationsCancelWithTheirOwner(t *testing.T) {

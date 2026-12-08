@@ -2,7 +2,7 @@
 
 ## 范围与原则
 
-排查当前 Go / NSGo v0.2.0 / AppKit 应用的定时器、goroutine、窗口通知、鼠标监听、历史查询、图像处理及原生对象所有权。旧栈 JavaScript 定时器不在本次运行排查范围内（旧源码现统一从 [pre-refactor-tauri-v2](https://github.com/EcoPasteHub/EcoPaste/tree/pre-refactor-tauri-v2) 查阅）；当前运行代码没有 `setInterval` / `setTimeout`。
+排查当前 Go / NSGo v0.2.0 / AppKit 应用的定时器、goroutine、窗口通知、鼠标监听、历史查询、图像处理及原生对象所有权。旧栈 JavaScript 定时器不在本次运行排查范围内（旧源码现统一从 [pre-refactor-tauri-v2](https://github.com/ayangweb/EcoPaste/tree/pre-refactor-tauri-v2) 查阅）；当前运行代码没有 `setInterval` / `setTimeout`。
 
 只处理代码路径或回归测试能确认的重复工作和资源滞留。不引入额外调度框架，不升级依赖，不改变数据格式。收益应按具体路径理解，不能把局部基准等同于整个应用的速度提升。
 

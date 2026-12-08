@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/EcoPasteHub/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ebitengine/purego/objc"
 )
 
