@@ -462,22 +462,35 @@ var (
 	labeledSecret     = regexp.MustCompile(`(?i)\b((?:api[_-]?key|secret(?:[_-]?key)?|client[_-]?secret|access[_-]?token|refresh[_-]?token|auth[_-]?token|token|authorization|password|passwd|bearer)\b['"]?\s*[:=]\s*['"]?)([^\s,'";}]+)`)
 	urlCredentials    = regexp.MustCompile(`(?i)\b(https?://[^:/\s@]+:)[^@\s/]+@`)
 	tokenValue        = regexp.MustCompile(`\b(?:gh[pousr]_[A-Za-z0-9_]{36,}|github_pat_[A-Za-z0-9_]{40,}|sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,})\b`)
+	tokenPrefixes     = []string{"ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_", "sk-", "AKIA", "eyJ"}
 )
 
 // Redact masks credentials that should never reach a log file. Callers must
 // still avoid recording clipboard content and other sensitive user data.
 func Redact(text string) string {
-	if privateKeyPattern.MatchString(text) {
+	// Each replacement returns the input untouched when the pattern is
+	// absent, so cheap literal checks can skip the expensive regex scan on
+	// ordinary log records without changing what gets redacted.
+	if strings.Contains(text, "-----BEGIN ") && strings.Contains(text, "PRIVATE KEY-----") {
 		text = privateKeyPattern.ReplaceAllString(text, "[private key]")
 	}
-	if labeledSecret.MatchString(text) {
+	if strings.ContainsAny(text, ":=") {
 		text = labeledSecret.ReplaceAllString(text, `${1}***`)
 	}
-	if urlCredentials.MatchString(text) {
+	if strings.Contains(text, "://") && strings.Contains(text, "@") {
 		text = urlCredentials.ReplaceAllString(text, `${1}***@`)
 	}
-	if tokenValue.MatchString(text) {
+	if containsTokenPrefix(text) {
 		text = tokenValue.ReplaceAllString(text, "***")
 	}
 	return text
+}
+
+func containsTokenPrefix(text string) bool {
+	for _, prefix := range tokenPrefixes {
+		if strings.Contains(text, prefix) {
+			return true
+		}
+	}
+	return false
 }
