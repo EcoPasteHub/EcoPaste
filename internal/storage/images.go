@@ -210,14 +210,12 @@ func thumbnailPNG(data []byte) ([]byte, error) {
 }
 
 // PNGDimensions reads a PNG's width and height without decoding pixels.
-func PNGDimensions(data []byte) (width, height uint32) {
-	const signature = "\x89PNG\r\n\x1a\n"
-	if len(data) < 24 || string(data[:8]) != signature || string(data[12:16]) != "IHDR" {
+func PNGDimensions(data []byte) (width, height int) {
+	config, err := png.DecodeConfig(bytes.NewReader(data))
+	if err != nil {
 		return 0, 0
 	}
-	width = uint32(data[16])<<24 | uint32(data[17])<<16 | uint32(data[18])<<8 | uint32(data[19])
-	height = uint32(data[20])<<24 | uint32(data[21])<<16 | uint32(data[22])<<8 | uint32(data[23])
-	return width, height
+	return config.Width, config.Height
 }
 
 func imageDigest(data []byte) string {

@@ -113,7 +113,7 @@ func IsCanonicalIconPNG(data []byte, maxEdge int) bool {
 		truecolorAlpha  = 6
 	)
 	width, height := PNGDimensions(data)
-	if width == 0 || height == 0 || width > uint32(maxEdge) || height > uint32(maxEdge) {
+	if width == 0 || height == 0 || width > maxEdge || height > maxEdge {
 		return false
 	}
 	return len(data) > colorTypeOffset &&
