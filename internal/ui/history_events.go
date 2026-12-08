@@ -44,27 +44,17 @@ func toggleRowPinned(p *historyPanel, data any) {
 
 func deleteRow(p *historyPanel, data any) {
 	id := p.actionID(data)
-	if id == "" || p.model == nil {
+	if id == "" {
 		return
 	}
-	ctx := p.ctx
-	go func() {
-		err := p.model.Delete(ctx, id)
-		p.cx.Post(func() {
-			if ctx.Err() != nil {
-				return
-			}
-			if err != nil {
-				logHistoryFailure("delete history item", err)
-				p.notices.failure(i18n.NoticeOperationFailed, err)
-				return
-			}
-			if p.selectedID == id {
-				p.selectedID = ""
-			}
-			p.reload()
-		})
-	}()
+	p.runTask("delete history item", func(ctx context.Context) error {
+		return p.model.Delete(ctx, id)
+	}, func() {
+		if p.selectedID == id {
+			p.selectedID = ""
+		}
+		p.reload()
+	})
 }
 
 func previewRow(p *historyPanel, data any) {
@@ -105,25 +95,15 @@ func saveRowImage(p *historyPanel, data any) {
 
 func saveRowNote(p *historyPanel, data any) {
 	payload, ok := data.(macos.NoteSave)
-	if !ok || payload.ID == "" || p.model == nil {
+	if !ok || payload.ID == "" {
 		return
 	}
-	ctx := p.ctx
-	go func() {
-		err := p.model.SaveNote(ctx, payload.ID, payload.Text)
-		p.cx.Post(func() {
-			if ctx.Err() != nil {
-				return
-			}
-			if err != nil {
-				logHistoryFailure("save history note", err)
-				p.notices.failure(i18n.NoticeOperationFailed, err)
-				return
-			}
-			p.reload()
-			p.notices.success(i18n.NoticeNoteSaved)
-		})
-	}()
+	p.runTask("save history note", func(ctx context.Context) error {
+		return p.model.SaveNote(ctx, payload.ID, payload.Text)
+	}, func() {
+		p.reload()
+		p.notices.success(i18n.NoticeNoteSaved)
+	})
 }
 
 func moveRowGroup(p *historyPanel, data any) {
@@ -135,99 +115,92 @@ func moveRowGroup(p *historyPanel, data any) {
 
 func createGroup(p *historyPanel, data any) {
 	name, _ := data.(string)
-	if p.model == nil || name == "" {
+	if name == "" {
 		return
 	}
-	ctx := p.ctx
-	go func() {
-		created, err := p.model.CreateGroup(ctx, name)
-		p.cx.Post(func() {
-			if ctx.Err() != nil {
-				return
-			}
-			if err != nil {
-				logHistoryFailure("create group", err)
-				p.notices.failure(i18n.NoticeOperationFailed, err)
-				return
-			}
-			if created != nil {
-				// Creating a group refreshes the group list without leaving
-				// the group the user is currently viewing.
-				p.loadGroups("", false)
-				p.notices.success(i18n.NoticeGroupCreated)
-			}
-		})
-	}()
+	created := false
+	p.runTask("create group", func(ctx context.Context) error {
+		group, err := p.model.CreateGroup(ctx, name)
+		created = group != nil
+		return err
+	}, func() {
+		if !created {
+			return
+		}
+		// Creating a group refreshes the group list without leaving the
+		// group the user is currently viewing.
+		p.loadGroups("", false)
+		p.notices.success(i18n.NoticeGroupCreated)
+	})
 }
 
 func renameGroup(p *historyPanel, _ any) {
-	if p.model == nil || p.groupID == "" {
+	id := p.groupID
+	if id == "" {
 		return
 	}
-	ctx := p.ctx
-	go func(id string) {
-		renamed, err := p.model.RenameGroup(ctx, id)
-		p.cx.Post(func() {
-			if ctx.Err() != nil {
-				return
-			}
-			if err != nil {
-				logHistoryFailure("rename group", err)
-				p.notices.failure(i18n.NoticeOperationFailed, err)
-				return
-			}
-			if renamed {
-				p.loadGroups(id, false)
-				p.notices.success(i18n.NoticeGroupRenamed)
-			}
-		})
-	}(p.groupID)
+	renamed := false
+	p.runTask("rename group", func(ctx context.Context) error {
+		result, err := p.model.RenameGroup(ctx, id)
+		renamed = result
+		return err
+	}, func() {
+		if renamed {
+			p.loadGroups(id, false)
+			p.notices.success(i18n.NoticeGroupRenamed)
+		}
+	})
 }
 
 func deleteGroup(p *historyPanel, _ any) {
-	if p.model == nil || p.groupID == "" {
+	id := p.groupID
+	if id == "" {
 		return
 	}
-	ctx := p.ctx
-	go func(id string) {
-		deleted, err := p.model.DeleteGroup(ctx, id)
-		p.cx.Post(func() {
-			if ctx.Err() != nil {
-				return
-			}
-			if err != nil {
-				logHistoryFailure("delete group", err)
-				p.notices.failure(i18n.NoticeOperationFailed, err)
-				return
-			}
-			if deleted {
-				p.groupID = ""
-				p.group.Set("")
-				p.loadGroups("", true)
-				p.notices.success(i18n.NoticeGroupDeleted)
-			}
-		})
-	}(p.groupID)
+	deleted := false
+	p.runTask("delete group", func(ctx context.Context) error {
+		result, err := p.model.DeleteGroup(ctx, id)
+		deleted = result
+		return err
+	}, func() {
+		if deleted {
+			p.groupID = ""
+			p.group.Set("")
+			p.loadGroups("", true)
+			p.notices.success(i18n.NoticeGroupDeleted)
+		}
+	})
 }
 
 func clearHistory(p *historyPanel, _ any) {
+	p.runTask("clear history", func(ctx context.Context) error {
+		return p.model.ClearHistory(ctx)
+	}, func() {
+		p.selectedID = ""
+		p.reload()
+	})
+}
+
+// runTask performs one history mutation off the main thread and applies its
+// success callback on the graph goroutine. Cancellation is dropped without
+// feedback, and failures share the same logging and notice path.
+func (p *historyPanel) runTask(action string, run func(context.Context) error, done func()) {
 	if p.model == nil {
 		return
 	}
 	ctx := p.ctx
 	go func() {
-		err := p.model.ClearHistory(ctx)
+		err := run(ctx)
 		p.cx.Post(func() {
 			if ctx.Err() != nil {
 				return
 			}
 			if err != nil {
-				logHistoryFailure("clear history", err)
+				logHistoryFailure(action, err)
 				p.notices.failure(i18n.NoticeOperationFailed, err)
 				return
 			}
-			p.selectedID = ""
-			p.reload()
+			done()
 		})
 	}()
 }
