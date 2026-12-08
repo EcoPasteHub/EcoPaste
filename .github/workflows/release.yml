@@ -66,6 +66,12 @@ jobs:
           test -f "docs/releases/${VERSION}.md" || { echo "missing docs/releases/${VERSION}.md"; exit 1; }
           nsgo build -release-notes "docs/releases/${VERSION}.md" cmd/ecopaste
 
+      - name: Verify app localization
+        run: |
+          app="$(find cmd/ecopaste/build -maxdepth 2 -name 'EcoPaste.app' -print -quit)"
+          test -n "$app" || { echo "EcoPaste.app was not built"; exit 1; }
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleAllowMixedLocalizations' "$app/Contents/Info.plist")" = true
+
       - name: Verify appcast
         run: |
           test -f cmd/ecopaste/build/releases/appcast-macos_arm64.xml

@@ -21,6 +21,12 @@ updates:
   automatic: true
   automatic_downloads: false
 
+apple:
+  info:
+    # Sparkle.framework carries its own zh_CN.lproj; without this key macOS
+    # pins the embedded framework to the app's development language.
+    CFBundleAllowMixedLocalizations: true
+
 file_types:
   - name: EcoPaste Backup
     extensions: [ecopastebak]
