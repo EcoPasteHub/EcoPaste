@@ -2,6 +2,8 @@ package storage
 
 import (
 	"bytes"
+	"context"
+	"errors"
 	"image"
 	"image/color"
 	"image/png"
@@ -161,6 +163,22 @@ func TestImageStoreRecreatesMissingThumbnail(t *testing.T) {
 	}
 }
 
+func TestRemoveUnreferencedImagesStopsWhenContextCancels(t *testing.T) {
+	store := NewImageStore(t.TempDir())
+	stored, err := store.StorePNG(testPNG(t, 16, 16))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, _, err := store.RemoveUnreferenced(ctx, map[string]struct{}{}); !errors.Is(err, context.Canceled) {
+		t.Fatalf("RemoveUnreferenced error = %v, want context.Canceled", err)
+	}
+	if _, err := os.Stat(store.OriginPath(stored.FileName)); err != nil {
+		t.Fatalf("image removed despite canceled context: %v", err)
+	}
+}
+
 func TestRemoveUnreferencedImages(t *testing.T) {
 	root := t.TempDir()
 	store := NewImageStore(root)
@@ -172,7 +190,7 @@ func TestRemoveUnreferencedImages(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	files, removedBytes, err := store.RemoveUnreferenced(map[string]struct{}{kept.FileName: {}})
+	files, removedBytes, err := store.RemoveUnreferenced(context.Background(), map[string]struct{}{kept.FileName: {}})
 	if err != nil {
 		t.Fatal(err)
 	}

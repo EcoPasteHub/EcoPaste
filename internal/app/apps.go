@@ -189,6 +189,6 @@ func (r *appRegistry) pruneIcons(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	_, _, err = r.iconStore.RemoveUnreferenced(referenced)
+	_, _, err = r.iconStore.RemoveUnreferenced(ctx, referenced)
 	return err
 }

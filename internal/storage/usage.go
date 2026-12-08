@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"context"
 	"io/fs"
 	"path/filepath"
 	"strings"
@@ -15,12 +16,17 @@ type Usage struct {
 }
 
 // MeasureUsage sums the database, resources, config and complete data root.
-func MeasureUsage(paths *Paths) (Usage, error) {
+// The walk stops at the first entry after ctx is canceled, so a quitting app
+// does not keep scanning a large data root.
+func MeasureUsage(ctx context.Context, paths *Paths) (Usage, error) {
 	var usage Usage
 	databasePrefix := usagePathPrefix(paths.DB)
 	resourcePrefix := usagePathPrefix(paths.Resources)
 	configPrefix := usagePathPrefix(paths.Config)
 	err := filepath.WalkDir(paths.Root, func(path string, entry fs.DirEntry, err error) error {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return ctxErr
+		}
 		if err != nil {
 			if path == paths.Root {
 				return nil

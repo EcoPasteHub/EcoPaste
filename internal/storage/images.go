@@ -2,6 +2,7 @@ package storage
 
 import (
 	"bytes"
+	"context"
 	"encoding/hex"
 	"fmt"
 	"image"
@@ -91,13 +92,16 @@ func (s *ImageStore) Remove(fileName string) error {
 
 // RemoveUnreferenced deletes originals and thumbnails whose file names
 // no history row references. It returns the removed file count and
-// bytes.
-func (s *ImageStore) RemoveUnreferenced(referenced map[string]struct{}) (int, int64, error) {
+// bytes removed before ctx was canceled.
+func (s *ImageStore) RemoveUnreferenced(ctx context.Context, referenced map[string]struct{}) (int, int64, error) {
 	var (
 		files int
 		bytes int64
 	)
 	for _, dir := range []string{"origin", "thumbnails"} {
+		if err := ctx.Err(); err != nil {
+			return files, bytes, err
+		}
 		root := filepath.Join(s.root, dir)
 		entries, err := os.ReadDir(root)
 		if err != nil {
@@ -110,6 +114,9 @@ func (s *ImageStore) RemoveUnreferenced(referenced map[string]struct{}) (int, in
 			if !shard.IsDir() {
 				continue
 			}
+			if err := ctx.Err(); err != nil {
+				return files, bytes, err
+			}
 			shardPath := filepath.Join(root, shard.Name())
 			names, err := os.ReadDir(shardPath)
 			if err != nil {
@@ -117,6 +124,9 @@ func (s *ImageStore) RemoveUnreferenced(referenced map[string]struct{}) (int, in
 			}
 			empty := true
 			for _, entry := range names {
+				if err := ctx.Err(); err != nil {
+					return files, bytes, err
+				}
 				if _, keep := referenced[entry.Name()]; keep || entry.IsDir() {
 					empty = false
 					continue

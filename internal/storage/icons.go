@@ -2,6 +2,7 @@ package storage
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"image"
 	"image/png"
@@ -57,8 +58,12 @@ func (s *pngIconStore) Exists(name string) bool {
 }
 
 // RemoveUnreferenced deletes PNG icons not present in the referenced set.
-// Missing directories are treated as already clean.
-func (s *pngIconStore) RemoveUnreferenced(referenced map[string]struct{}) (int, int64, error) {
+// Missing directories are treated as already clean. It returns the files
+// removed before ctx was canceled.
+func (s *pngIconStore) RemoveUnreferenced(ctx context.Context, referenced map[string]struct{}) (int, int64, error) {
+	if err := ctx.Err(); err != nil {
+		return 0, 0, err
+	}
 	entries, err := os.ReadDir(s.root)
 	if os.IsNotExist(err) {
 		return 0, 0, nil
@@ -71,6 +76,9 @@ func (s *pngIconStore) RemoveUnreferenced(referenced map[string]struct{}) (int, 
 		bytes   int64
 	)
 	for _, entry := range entries {
+		if err := ctx.Err(); err != nil {
+			return removed, bytes, err
+		}
 		name := entry.Name()
 		if entry.IsDir() || !strings.HasSuffix(name, ".png") {
 			continue

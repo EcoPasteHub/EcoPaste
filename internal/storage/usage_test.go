@@ -1,6 +1,8 @@
 package storage
 
 import (
+	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -26,7 +28,7 @@ func TestMeasureUsageSumsParts(t *testing.T) {
 	writeSized(filepath.Join(paths.Config, "settings.json"), 10)
 	writeSized(filepath.Join(paths.Root, "database-backup", "other.db"), 20)
 
-	usage, err := MeasureUsage(paths)
+	usage, err := MeasureUsage(context.Background(), paths)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,12 +43,24 @@ func TestMeasureUsageSkipsMissingDirs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	usage, err := MeasureUsage(paths)
+	usage, err := MeasureUsage(context.Background(), paths)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if usage.Database != 0 || usage.Resource != 0 || usage.Config != 0 {
 		t.Fatalf("usage = %+v", usage)
+	}
+}
+
+func TestMeasureUsageStopsWhenContextCancels(t *testing.T) {
+	paths, err := Resolve(t.TempDir(), Dev)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := MeasureUsage(ctx, paths); !errors.Is(err, context.Canceled) {
+		t.Fatalf("MeasureUsage error = %v, want context.Canceled", err)
 	}
 }
 
@@ -67,7 +81,7 @@ func BenchmarkMeasureUsage(b *testing.B) {
 	}
 	b.ResetTimer()
 	for range b.N {
-		if _, err := MeasureUsage(paths); err != nil {
+		if _, err := MeasureUsage(context.Background(), paths); err != nil {
 			b.Fatal(err)
 		}
 	}

@@ -2,6 +2,8 @@ package storage
 
 import (
 	"bytes"
+	"context"
+	"errors"
 	"image"
 	"image/color"
 	"image/png"
@@ -76,7 +78,7 @@ func TestAppIconStoreRemovesUnreferenced(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	removed, bytes, err := store.RemoveUnreferenced(map[string]struct{}{keep: {}})
+	removed, bytes, err := store.RemoveUnreferenced(context.Background(), map[string]struct{}{keep: {}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,6 +93,22 @@ func TestAppIconStoreRemovesUnreferenced(t *testing.T) {
 	}
 	if store.Exists(remove) {
 		t.Error("unreferenced icon still exists")
+	}
+}
+
+func TestAppIconStoreStopsWhenContextCancels(t *testing.T) {
+	store := NewAppIconStore(t.TempDir())
+	name, err := store.StorePNG([]byte("keep"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, _, err := store.RemoveUnreferenced(ctx, map[string]struct{}{}); !errors.Is(err, context.Canceled) {
+		t.Fatalf("RemoveUnreferenced error = %v, want context.Canceled", err)
+	}
+	if !store.Exists(name) {
+		t.Error("icon removed despite canceled context")
 	}
 }
 

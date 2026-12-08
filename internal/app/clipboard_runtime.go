@@ -93,9 +93,9 @@ func startClipboard(app *core.Scope, paths *storage.Paths, store *settings.Store
 	}
 	images := storage.NewImageStore(paths.Resources)
 	appIcons := storage.NewAppIconStore(paths.Resources)
-	pruneIcons("app icons", db.AppIconFiles, appIcons.RemoveUnreferenced)
+	pruneIcons(context.Background(), "app icons", db.AppIconFiles, appIcons.RemoveUnreferenced)
 	fileIcons := storage.NewFileIconStore(paths.Resources)
-	pruneIcons("file icons", db.FileIconFiles, fileIcons.RemoveUnreferenced)
+	pruneIcons(context.Background(), "file icons", db.FileIconFiles, fileIcons.RemoveUnreferenced)
 	iconCache := newAppIconCache(appIcons)
 	registry := newAppRegistry(db, appIcons, iconCache)
 	fileIconCache := newFileIconCache(db, fileIcons)
@@ -157,13 +157,13 @@ func startClipboard(app *core.Scope, paths *storage.Paths, store *settings.Store
 }
 
 // pruneIcons removes cached icons no history item references anymore.
-func pruneIcons(label string, referenced func(context.Context) (map[string]struct{}, error), purge func(map[string]struct{}) (int, int64, error)) {
-	keep, err := referenced(context.Background())
+func pruneIcons(ctx context.Context, label string, referenced func(context.Context) (map[string]struct{}, error), purge func(context.Context, map[string]struct{}) (int, int64, error)) {
+	keep, err := referenced(ctx)
 	if err != nil {
 		slog.Error("list cached icon references", "module", "app.storage", "kind", label, "error", err)
 		return
 	}
-	if _, _, err := purge(keep); err != nil {
+	if _, _, err := purge(ctx, keep); err != nil {
 		slog.Error("clean unreferenced icons", "module", "app.storage", "kind", label, "error", err)
 	}
 }

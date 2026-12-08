@@ -162,7 +162,7 @@ func (t trayMenu) showStorageUsage() {
 	parent := t.runtime.ctx
 	progress := showNotice(macos.Notice{ID: storageUsageNoticeID, Kind: macos.NoticeLoading, Title: i18n.T(i18n.NoticeStorageMeasuring)})
 	go func() {
-		usage, err := t.runtime.storageUsage()
+		usage, err := t.runtime.storageUsage(parent)
 		t.app.Post(func() {
 			if parent.Err() != nil || errors.Is(err, context.Canceled) {
 				progress.Dismiss()
