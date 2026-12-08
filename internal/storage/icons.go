@@ -99,6 +99,27 @@ func (s *pngIconStore) RemoveUnreferenced(ctx context.Context, referenced map[st
 	return removed, bytes, nil
 }
 
+// IsCanonicalIconPNG reports whether data is already what DownscalePNG would
+// produce: an 8-bit RGBA PNG no larger than maxEdge. Icons rendered natively
+// at the icon edge satisfy this, so storing them can skip a decode and
+// re-encode that would keep the same pixels.
+func IsCanonicalIconPNG(data []byte, maxEdge int) bool {
+	if maxEdge <= 0 {
+		return false
+	}
+	const (
+		bitDepthOffset  = 24
+		colorTypeOffset = 25
+		truecolorAlpha  = 6
+	)
+	width, height := PNGDimensions(data)
+	if width == 0 || height == 0 || width > uint32(maxEdge) || height > uint32(maxEdge) {
+		return false
+	}
+	return len(data) > colorTypeOffset &&
+		data[bitDepthOffset] == 8 && data[colorTypeOffset] == truecolorAlpha
+}
+
 // DownscalePNG fits an image inside maxEdge and encodes it as an 8-bit PNG.
 // Images already within the bound still pass through png.Encode so 16-bit
 // source icons do not remain oversized.

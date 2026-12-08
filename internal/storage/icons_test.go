@@ -86,6 +86,34 @@ func TestDownscalePNGRejectsInvalidInput(t *testing.T) {
 	}
 }
 
+func TestIsCanonicalIconPNG(t *testing.T) {
+	rgba := encodeIconImage(t, image.NewRGBA(image.Rect(0, 0, AppIconMaxEdge, AppIconMaxEdge)))
+	gray := encodeIconImage(t, image.NewGray(image.Rect(0, 0, AppIconMaxEdge, AppIconMaxEdge)))
+	sixteen := encodeIconImage(t, image.NewRGBA64(image.Rect(0, 0, AppIconMaxEdge, AppIconMaxEdge)))
+	tooWide := encodeIconImage(t, image.NewRGBA(image.Rect(0, 0, AppIconMaxEdge+1, 64)))
+	for _, test := range []struct {
+		name    string
+		data    []byte
+		maxEdge int
+		want    bool
+	}{
+		{"8-bit RGBA at the edge", rgba, AppIconMaxEdge, true},
+		{"8-bit RGBA above the edge", tooWide, AppIconMaxEdge, false},
+		{"gray is not the stored shape", gray, AppIconMaxEdge, false},
+		{"16-bit is not normalized yet", sixteen, AppIconMaxEdge, false},
+		{"thumbnail edge accepted", rgba, ThumbnailMaxEdge, true},
+		{"zero edge", rgba, 0, false},
+		{"truncated header", rgba[:25], AppIconMaxEdge, false},
+		{"empty", nil, AppIconMaxEdge, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			if got := IsCanonicalIconPNG(test.data, test.maxEdge); got != test.want {
+				t.Errorf("IsCanonicalIconPNG() = %v, want %v", got, test.want)
+			}
+		})
+	}
+}
+
 func fillIconImage(target draw.Image) {
 	alpha := [...]uint16{0, 1, 0x0101, 0x7fff, 0x8080, 0xfffe, 0xffff}
 	var state uint32 = 314159
