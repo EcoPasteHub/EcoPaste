@@ -142,7 +142,11 @@ func Watch(cx *core.Scope) Language {
 // T returns the text for key in the active language. Missing translations fall
 // back to Simplified Chinese, then to the key itself.
 func T(key Key) string {
-	localizer := localizerFor(Current())
+	cacheKey := translationCacheKey{language: Current(), key: key}
+	if cached, ok := translations.Load(cacheKey); ok {
+		return cached.(string)
+	}
+	localizer := localizerFor(cacheKey.language)
 	text, _ := localizer.Localize(&goi18n.LocalizeConfig{
 		MessageID: string(key),
 		DefaultMessage: &goi18n.Message{
@@ -151,10 +155,18 @@ func T(key Key) string {
 		},
 	})
 	if text == "" {
-		return string(key)
+		text = string(key)
 	}
+	translations.Store(cacheKey, text)
 	return text
 }
+
+type translationCacheKey struct {
+	language Language
+	key      Key
+}
+
+var translations sync.Map
 
 // Error returns an error whose message is the text for key, for user-facing
 // failures that carry no technical detail.
