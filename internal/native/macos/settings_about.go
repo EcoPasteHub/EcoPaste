@@ -62,7 +62,7 @@ func (v *SettingsView) addAboutHero(document objc.ID, top float64) float64 {
 	document.Send(sel("addSubview:"), name)
 	top += nameFrame.Size.Height + 8
 
-	versionText := AppVersion()
+	versionText := core.App().Version
 	if versionText == "" {
 		versionText = i18n.T(i18n.SettingsDevBuild)
 	}
@@ -96,7 +96,7 @@ func (v *SettingsView) addAboutHero(document objc.ID, top float64) float64 {
 	}
 	version.Send(sel("setFrame:"), versionFrame)
 	document.Send(sel("addSubview:"), version)
-	if AppVersion() == "" {
+	if core.App().Version == "" {
 		v.bindString(version, i18n.SettingsDevBuild)
 	}
 	return top + aboutPillHeight

@@ -84,7 +84,7 @@ func runBackupExport(app *core.Scope, runtime *clipboardRuntime, path string, mo
 				Resources:  runtime.paths.Resources,
 				Settings:   filepath.Join(runtime.paths.Config, settings.FileName),
 				AppName:    "EcoPaste",
-				AppVersion: macos.AppVersion(),
+				AppVersion: core.App().Version,
 			}, path, backup.ExportOptions{Mode: mode, Password: password})
 			if err == nil {
 				slog.Info("exported backup", "module", "app.backup", "items", result.Items, "bytes", result.TotalBytes)

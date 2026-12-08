@@ -73,7 +73,7 @@ func (t trayMenu) items() []desktop.MenuItem {
 			}
 		}},
 		{Label: i18n.T(i18n.TrayCheckUpdates), OnSelect: func() { update.CheckNow(t.app) }},
-		{Label: i18n.Tf(i18n.TrayVersion, macos.AppVersion()), Disabled: true},
+		{Label: i18n.Tf(i18n.TrayVersion, core.App().Version), Disabled: true},
 		{Label: i18n.T(i18n.TrayRestart), OnSelect: func() { desktop.Restart(t.app) }},
 		{Separator: true},
 		{Label: i18n.T(i18n.TrayQuit), Shortcut: "mod+q", OnSelect: t.app.Quit},

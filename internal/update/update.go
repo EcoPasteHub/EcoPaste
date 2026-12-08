@@ -57,7 +57,7 @@ func CheckNow(cx *core.Scope) {
 		if result.Err != nil {
 			slog.Error("check for updates", "module", "update", "error", result.Err)
 		}
-		title, message := Describe(result, macos.AppVersion())
+		title, message := Describe(result, core.App().Version)
 		if result.Err == nil && result.Version != "" && result.URL != "" {
 			dismissNotice(progress)
 			confirmed := confirmUpdate(title, message, i18n.T(i18n.UpdateOpenDownload))

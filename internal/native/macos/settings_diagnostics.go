@@ -23,7 +23,7 @@ func (v *SettingsView) copyDiagnostics() {
 }
 
 func diagnosticVersion() string {
-	version := AppVersion()
+	version := core.App().Version
 	if version == "" {
 		return i18n.T(i18n.SettingsDevBuild)
 	}
