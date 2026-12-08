@@ -18,14 +18,15 @@ use std::sync::{Arc, RwLock};
 
 use anyhow::Context;
 use blake3::Hasher;
-use clipboard_rs::common::{RustImage, RustImageData};
 use tauri::AppHandle;
 
 use super::payload::ImagePayload;
 use crate::core::{AppError, Result};
 
-/// 缩略图最长边像素。仅用于列表预览，够清晰即可。
-const THUMBNAIL_MAX: u32 = 300;
+/// 缩略图最大宽高像素。全宽内联预览与纵向长截图顶部裁切都按宽度优先缩放，
+/// 超高截图保留顶部 `THUMBNAIL_MAX_HEIGHT` 像素，避免超长图被压窄发糊。
+pub const THUMBNAIL_MAX_WIDTH: u32 = 960;
+pub const THUMBNAIL_MAX_HEIGHT: u32 = 1920;
 
 /// 剪贴板图片目录名，挂在 `core::paths::resources_dir` 下（与 `app-icons` 并列）。
 const IMAGES_DIR: &str = "clipboard-images";
@@ -98,13 +99,51 @@ impl ImageStore {
         })
     }
 
-    /// 确保缩略图存在并返回其绝对路径：已存在直接返回；否则读原图 → 解码 → 缩放 → 编码 PNG → 落盘。
+    /// 判断图片尺寸是否超过列表直出阈值、需要生成缩放/顶部裁切后的缩略图。
+    pub fn needs_thumbnail_generation(&self, width: Option<i64>, height: Option<i64>) -> bool {
+        match (width, height) {
+            (Some(w), Some(h)) if w > 0 && h > 0 => {
+                w > i64::from(THUMBNAIL_MAX_WIDTH) || h > i64::from(THUMBNAIL_MAX_HEIGHT)
+            }
+            _ => true,
+        }
+    }
+
+    /// 检查已缓存缩略图是否满足当前清晰度要求（仅读 PNG 头，不解码像素）。
+    /// 旧版 300px 缩略图若窄于 `min(origin_width, THUMBNAIL_MAX_WIDTH)` 则视为过期需重建。
+    pub fn is_thumbnail_fresh(&self, file_name: &str, known_origin_width: Option<i64>) -> bool {
+        let thumb_path = self.thumbnail_path(file_name);
+        if !thumb_path.exists() {
+            return false;
+        }
+
+        let Some((thumb_w, _)) = read_dimensions_from_path(&thumb_path) else {
+            return false;
+        };
+
+        let origin_w = known_origin_width
+            .and_then(|w| u32::try_from(w).ok())
+            .filter(|w| *w > 0)
+            .or_else(|| {
+                let origin_path = self.origin_path(file_name);
+                read_dimensions_from_path(&origin_path).map(|(w, _)| w)
+            });
+
+        let Some(origin_w) = origin_w else {
+            return true;
+        };
+
+        thumb_w >= origin_w.min(THUMBNAIL_MAX_WIDTH)
+    }
+
+    /// 确保缩略图存在且清晰度未过期，返回其绝对路径：已存在且清晰度达标直接返回；
+    /// 否则读原图 → 按宽度优先缩放/顶部裁切 → 编码 PNG → 原子替换落盘。
     ///
     /// 供 `get_clipboard_image_path(thumbnail=true)` 调用。把生成放在「读」而非「写」侧，
     /// 既将解码/编码移出复制热路径，又因「返回前文件已确保存在」天然避免前端加载到半成品文件。
     pub fn ensure_thumbnail(&self, file_name: &str) -> Result<PathBuf> {
         let thumb_path = self.thumbnail_path(file_name);
-        if thumb_path.exists() {
+        if self.is_thumbnail_fresh(file_name, None) {
             return Ok(thumb_path);
         }
 
@@ -112,7 +151,7 @@ impl ImageStore {
         let origin_bytes = std::fs::read(&origin_path)
             .with_context(|| format!("failed to read origin image {origin_path:?}"))?;
         let thumb_bytes = encode_thumbnail(&origin_bytes)?;
-        write_if_absent(&thumb_path, &thumb_bytes)?;
+        write_atomic_bytes(&thumb_path, &thumb_bytes)?;
         Ok(thumb_path)
     }
 
@@ -179,6 +218,49 @@ fn blake3_hex(bytes: &[u8]) -> String {
     hasher.finalize().to_hex().to_string()
 }
 
+/// 原子写入或覆盖目标文件：先写同目录唯一临时文件再 rename，避免并发读到半成品。
+fn write_atomic_bytes(path: &Path, bytes: &[u8]) -> Result<()> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)
+            .with_context(|| format!("failed to create image dir {parent:?}"))?;
+    }
+
+    let tmp_name = format!(
+        ".{}.{}.tmp",
+        path.file_name().and_then(|n| n.to_str()).unwrap_or("thumb"),
+        uuid::Uuid::new_v4()
+    );
+    let tmp = path.with_file_name(tmp_name);
+    std::fs::write(&tmp, bytes).with_context(|| format!("failed to write tmp image {tmp:?}"))?;
+    if let Err(err) = std::fs::rename(&tmp, path) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(anyhow::Error::new(err)
+            .context(format!("failed to promote tmp image to {path:?}"))
+            .into());
+    }
+
+    Ok(())
+}
+
+/// 仅读文件头获取图片尺寸，不解码完整像素缓冲。
+fn read_dimensions_from_path(path: &Path) -> Option<(u32, u32)> {
+    image::ImageReader::open(path)
+        .ok()?
+        .with_guessed_format()
+        .ok()?
+        .into_dimensions()
+        .ok()
+}
+
+/// 仅读字节头获取图片尺寸，避免未超限图片做无谓解码。
+fn read_dimensions_from_bytes(bytes: &[u8]) -> Result<(u32, u32)> {
+    image::ImageReader::new(std::io::Cursor::new(bytes))
+        .with_guessed_format()
+        .map_err(clip_err)?
+        .into_dimensions()
+        .map_err(clip_err)
+}
+
 /// 写文件（自动建分片目录）；目标已存在则跳过，保证幂等且不重复 IO。
 fn write_if_absent(path: &Path, bytes: &[u8]) -> Result<()> {
     if path.exists() {
@@ -211,13 +293,49 @@ fn remove_dir_if_empty(dir: Option<&Path>) {
     }
 }
 
-/// 把原图 PNG 字节解码 → 生成缩略图（最长边 <= [`THUMBNAIL_MAX`]，保持比例）→ 重新编码 PNG。
+/// 把原图 PNG 字节按宽度优先缩放并顶部裁切生成缩略图：
+/// - 宽高都在阈值内：仅读头确认尺寸后直接复用原字节，不解码、不放大；
+/// - 常规图：按 `THUMBNAIL_MAX_WIDTH` 等比缩小；
+/// - 超长纵向截图：先按对应源高度裁切顶部再缩至 `THUMBNAIL_MAX_WIDTH × THUMBNAIL_MAX_HEIGHT`，
+///   保证顶部文字宽度始终清晰，且避免浪费 CPU 缩放被裁掉的下半部分。
 fn encode_thumbnail(png_bytes: &[u8]) -> Result<Vec<u8>> {
-    let image = RustImageData::from_bytes(png_bytes).map_err(clip_err)?;
-    let thumb = image
-        .thumbnail(THUMBNAIL_MAX, THUMBNAIL_MAX)
+    let (w, h) = read_dimensions_from_bytes(png_bytes)?;
+    if w == 0 || h == 0 {
+        return Err(AppError::Clipboard("image dimensions are empty".to_owned()));
+    }
+    if w <= THUMBNAIL_MAX_WIDTH && h <= THUMBNAIL_MAX_HEIGHT {
+        return Ok(png_bytes.to_vec());
+    }
+
+    let img = image::load_from_memory(png_bytes).map_err(clip_err)?;
+    let target_w = w.min(THUMBNAIL_MAX_WIDTH);
+    let scaled_h = ((f64::from(h) * f64::from(target_w)) / f64::from(w))
+        .round()
+        .max(1.0) as u32;
+
+    let thumb = if scaled_h > THUMBNAIL_MAX_HEIGHT {
+        let src_crop_h = ((u64::from(THUMBNAIL_MAX_HEIGHT) * u64::from(w))
+            .div_ceil(u64::from(target_w)) as u32)
+            .min(h);
+        let cropped = img.crop_imm(0, 0, w, src_crop_h);
+        if target_w < w {
+            cropped.resize_exact(
+                target_w,
+                THUMBNAIL_MAX_HEIGHT,
+                image::imageops::FilterType::Triangle,
+            )
+        } else {
+            cropped
+        }
+    } else {
+        img.resize_exact(target_w, scaled_h, image::imageops::FilterType::Triangle)
+    };
+
+    let mut out = std::io::Cursor::new(Vec::new());
+    thumb
+        .write_to(&mut out, image::ImageFormat::Png)
         .map_err(clip_err)?;
-    Ok(thumb.to_png().map_err(clip_err)?.get_bytes().to_vec())
+    Ok(out.into_inner())
 }
 
 fn clip_err<E: std::fmt::Display>(err: E) -> AppError {
@@ -395,6 +513,57 @@ mod tests {
         assert!(!store.thumbnail_path(&stored.file_name).exists());
         store.remove(&stored.file_name).unwrap();
         assert!(!store.origin_path(&stored.file_name).exists());
+    }
+
+    #[test]
+    fn encode_thumbnail_preserves_crisp_width_for_tall_and_wide_screenshots() {
+        // 小于阈值的图直接复用原字节，不放大。
+        let small = sample_png(800, 600);
+        assert_eq!(encode_thumbnail(&small).unwrap(), small);
+
+        // 宽度不超限的纵向长图只顶部裁切高度，不缩放宽度。
+        let tall_narrow = sample_png(800, 4000);
+        let tall_narrow_thumb = encode_thumbnail(&tall_narrow).unwrap();
+        let tall_narrow_img = image::load_from_memory(&tall_narrow_thumb).unwrap();
+        assert_eq!(tall_narrow_img.width(), 800);
+        assert_eq!(tall_narrow_img.height(), THUMBNAIL_MAX_HEIGHT);
+
+        // 超宽且超高的滚动长截图按宽度缩到 960 并顶部裁切到 1920，不压窄成模糊细条。
+        let ultra_tall = sample_png(1080, 8000);
+        let ultra_tall_thumb = encode_thumbnail(&ultra_tall).unwrap();
+        let ultra_tall_img = image::load_from_memory(&ultra_tall_thumb).unwrap();
+        assert_eq!(ultra_tall_img.width(), THUMBNAIL_MAX_WIDTH);
+        assert_eq!(ultra_tall_img.height(), THUMBNAIL_MAX_HEIGHT);
+
+        // 常规宽屏截图等比缩放到 960x540。
+        let wide = sample_png(1920, 1080);
+        let wide_thumb = encode_thumbnail(&wide).unwrap();
+        let wide_img = image::load_from_memory(&wide_thumb).unwrap();
+        assert_eq!(wide_img.width(), THUMBNAIL_MAX_WIDTH);
+        assert_eq!(wide_img.height(), 540);
+    }
+
+    #[test]
+    fn ensure_thumbnail_rebuilds_stale_legacy_narrow_thumbnail() {
+        let (_dir, store) = temp_store();
+        let payload = ImagePayload {
+            bytes: sample_png(1920, 1080),
+            width: 1920,
+            height: 1080,
+        };
+        let stored = store.store(&payload).unwrap();
+
+        // 模拟旧版本遗留的 300px 宽缩略图。
+        let thumb_path = store.thumbnail_path(&stored.file_name);
+        write_atomic_bytes(&thumb_path, &sample_png(300, 169)).unwrap();
+        assert!(!store.is_thumbnail_fresh(&stored.file_name, Some(1920)));
+
+        let rebuilt = store.ensure_thumbnail(&stored.file_name).unwrap();
+        assert_eq!(rebuilt, thumb_path);
+        assert!(store.is_thumbnail_fresh(&stored.file_name, Some(1920)));
+
+        let dims = read_dimensions_from_path(&rebuilt).unwrap();
+        assert_eq!(dims, (THUMBNAIL_MAX_WIDTH, 540));
     }
 
     #[test]

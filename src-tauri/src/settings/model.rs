@@ -405,13 +405,33 @@ impl Default for Content {
     }
 }
 
+/// 列表卡片内图片预览尺寸预设。
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum ImagePreviewSize {
+    Small,
+    #[default]
+    Medium,
+    Large,
+    Custom,
+}
+
+/// 与前端 `src/constants/imagePreview.ts` 保持严格同步的预设与自定义高度区间（px）。
+pub const IMAGE_PREVIEW_HEIGHT_SMALL: u16 = 120;
+pub const IMAGE_PREVIEW_HEIGHT_MEDIUM: u16 = 180;
+pub const IMAGE_PREVIEW_HEIGHT_LARGE: u16 = 280;
+pub const IMAGE_PREVIEW_HEIGHT_MIN: u16 = 80;
+pub const IMAGE_PREVIEW_HEIGHT_MAX: u16 = 480;
+
 /// 历史列表里不同内容类型的展示上限。
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Display {
     /// 文本摘要最多显示行数。
     pub text_max_lines: u8,
-    /// 图片缩略图显示高度，单位 px。
+    /// 图片列表预览尺寸预设。
+    pub image_preview_size: ImagePreviewSize,
+    /// 自定义图片预览最大高度，单位 px（仅 `image_preview_size == Custom` 时生效）。
     pub image_max_height: u16,
     /// 文件列表最多返回并显示的条目数。
     pub file_max_count: u8,
@@ -421,7 +441,8 @@ impl Default for Display {
     fn default() -> Self {
         Self {
             text_max_lines: 3,
-            image_max_height: 64,
+            image_preview_size: ImagePreviewSize::Medium,
+            image_max_height: IMAGE_PREVIEW_HEIGHT_MEDIUM,
             file_max_count: 3,
         }
     }
@@ -431,6 +452,18 @@ impl Display {
     /// 返回主列表文件条目上限，并夹在 UI 支持的范围内控制 IPC 与 icon 抽取成本。
     pub fn file_entry_limit(self) -> usize {
         usize::from(self.file_max_count.clamp(1, 5))
+    }
+
+    /// 返回当前生效的列表卡片图片预览最大高度（px）。
+    pub fn image_preview_height(self) -> u16 {
+        match self.image_preview_size {
+            ImagePreviewSize::Small => IMAGE_PREVIEW_HEIGHT_SMALL,
+            ImagePreviewSize::Medium => IMAGE_PREVIEW_HEIGHT_MEDIUM,
+            ImagePreviewSize::Large => IMAGE_PREVIEW_HEIGHT_LARGE,
+            ImagePreviewSize::Custom => self
+                .image_max_height
+                .clamp(IMAGE_PREVIEW_HEIGHT_MIN, IMAGE_PREVIEW_HEIGHT_MAX),
+        }
     }
 }
 

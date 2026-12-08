@@ -91,6 +91,9 @@ unsafe extern "system" fn hook_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -
         if !menu_handled
             && window::should_auto_hide_clipboard_window()
             && cursor_outside_clipboard_window(app, cursor)
+            && !window::preview::interactive_preview_contains_physical_point(
+                app, cursor.x, cursor.y,
+            )
         {
             schedule_hide(app);
         }

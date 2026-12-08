@@ -68,7 +68,12 @@ export const useKeyboardEvent = (
   });
 };
 
-function findEditableElement(target: EventTarget | null): HTMLElement | null {
+/**
+ * 向上查找命中的可编辑 DOM 元素（input / textarea / contentEditable）。
+ */
+export function findEditableElement(
+  target: EventTarget | null,
+): HTMLElement | null {
   if (!(target instanceof Element)) return null;
 
   let element: Element | null = target;

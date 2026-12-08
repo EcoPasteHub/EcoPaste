@@ -593,10 +593,16 @@ async fn attach_image_thumbnail_path(store: &ImageStore, item: &mut ClipboardIte
     }
 
     let file_name = item.content.clone();
-    let thumb_path = store.thumbnail_path(&file_name);
-    let thumb_exists = thumb_path.exists();
+    if !store.needs_thumbnail_generation(item.width, item.height) {
+        let origin_path = store.origin_path(&file_name);
+        item.image_thumbnail_path = origin_path.to_str().map(str::to_owned);
+        return Ok(());
+    }
 
-    let immediate_path = if thumb_exists {
+    let thumb_path = store.thumbnail_path(&file_name);
+    let thumb_fresh = store.is_thumbnail_fresh(&file_name, item.width);
+
+    let immediate_path = if thumb_fresh {
         thumb_path
     } else {
         store.origin_path(&file_name)
@@ -604,8 +610,8 @@ async fn attach_image_thumbnail_path(store: &ImageStore, item: &mut ClipboardIte
 
     item.image_thumbnail_path = immediate_path.to_str().map(str::to_owned);
 
-    // 缩略图不存在时后台异步预热，避免把大图缩放阻塞在列表/单条查询的返回路径上。
-    if !thumb_exists {
+    // 缩略图缺失或为旧版低清缩略图时后台异步重建，避免把大图缩放阻塞在列表查询返回路径上。
+    if !thumb_fresh {
         let store = store.clone();
         tauri::async_runtime::spawn_blocking(move || {
             if let Err(err) = store.ensure_thumbnail(&file_name) {
@@ -817,6 +823,7 @@ async fn attach_file_entries(
         return Ok(());
     }
 
+    let total_paths = count_file_paths(&item.content);
     let paths: Vec<&str> = item
         .content
         .split('\n')
@@ -856,14 +863,23 @@ async fn attach_file_entries(
         });
     }
 
+    item.files_preview_kind = Some(resolve_files_preview_kind(&entries, total_paths));
     item.file_entries = Some(entries);
-    item.files_preview_kind = Some(match item.file_entries.as_deref() {
-        Some([only]) if only.is_image && only.exists => {
+    Ok(())
+}
+
+/// 判定文件卡片预览形态：仅当未截断总路径数恰为 1 且该文件为存在图片时才走单图预览，
+/// 避免 `file_max_count = 1` 时把多文件条目误判为单图。
+fn resolve_files_preview_kind(
+    entries: &[FileEntry],
+    total_paths: usize,
+) -> crate::db::models::FilesPreviewKind {
+    match entries {
+        [only] if total_paths == 1 && only.is_image && only.exists => {
             crate::db::models::FilesPreviewKind::ImagePreview
         }
         _ => crate::db::models::FilesPreviewKind::List,
-    });
-    Ok(())
+    }
 }
 
 /// 将完整 `ClipboardItem` 转为预览窗口的轻量数据模型。
@@ -893,6 +909,14 @@ async fn build_clipboard_preview_payload(
         ClipboardKind::Files => {
             total_files = count_file_paths(&item.content);
             files = build_preview_file_entries(pool, file_icon_store, &item).await?;
+            if total_files == 1 {
+                if let Some(only) = files.first() {
+                    if only.is_image && only.exists {
+                        image_exists = true;
+                        image_path = Some(only.path.clone());
+                    }
+                }
+            }
         }
     }
     let preview_sub_kind = preview_sub_kind(&item, redact_sensitive);
@@ -1805,5 +1829,26 @@ mod tests {
                 "should reject: {bad:?}"
             );
         }
+    }
+
+    #[test]
+    fn resolve_files_preview_kind_requires_single_untruncated_image() {
+        let single_image = vec![FileEntry {
+            path: "/tmp/shot.png".to_owned(),
+            name: "shot.png".to_owned(),
+            is_dir: false,
+            is_image: true,
+            exists: true,
+            icon_path: None,
+        }];
+
+        assert_eq!(
+            resolve_files_preview_kind(&single_image, 1),
+            crate::db::models::FilesPreviewKind::ImagePreview
+        );
+        assert_eq!(
+            resolve_files_preview_kind(&single_image, 3),
+            crate::db::models::FilesPreviewKind::List
+        );
     }
 }

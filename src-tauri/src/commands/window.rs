@@ -5,7 +5,7 @@ use crate::settings::WindowPosition;
 use crate::window;
 
 pub use window::lifecycle::LifecycleSnapshot;
-pub use window::preview::{ClipboardPreviewState, PreviewAnchorRect};
+pub use window::preview::{ClipboardPreviewState, PreviewAnchorRect, PreviewMode};
 
 #[tauri::command]
 pub async fn show_window(app: AppHandle, label: String) -> Result<()> {
@@ -119,8 +119,9 @@ pub async fn show_clipboard_preview(
     app: AppHandle,
     item_id: String,
     anchor: PreviewAnchorRect,
+    mode: Option<PreviewMode>,
 ) -> Result<Option<ClipboardPreviewState>> {
-    window::preview::show_clipboard_preview(&app, item_id, anchor)
+    window::preview::show_clipboard_preview(&app, item_id, anchor, mode.unwrap_or_default())
 }
 
 #[tauri::command]

@@ -2,8 +2,13 @@ import { useEventListener } from "ahooks";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { useEffect, useRef, useState } from "react";
 import { useSnapshot } from "valtio";
-import { showClipboardPreview } from "@/commands";
+import {
+  type ClipboardPreviewMode,
+  type ClipboardPreviewState,
+  showClipboardPreview,
+} from "@/commands";
 import { TAURI_EVENT } from "@/constants/events";
+import { isImagePreviewItem } from "@/constants/imagePreview";
 import { WINDOW_LABEL } from "@/constants/windows";
 import { useKeyboardEvent } from "@/hooks/useKeyboardEvent";
 import { useTauriListen } from "@/hooks/useTauriListen";
@@ -15,9 +20,11 @@ import {
   closeClipboardPreviewSilently,
   HOVER_DELAY_MS,
   HOVER_HIDE_BUFFER_MS,
+  isEditableEventTarget,
   isSpaceKey,
   type PreviewSession,
   type PreviewTrigger,
+  SPACE_HOLD_THRESHOLD_MS,
   type UseClipboardPreviewControllerOptions,
   type WindowVisibilityPayload,
 } from "./previewController";
@@ -66,6 +73,8 @@ export function useClipboardPreviewController(
     item: ClipboardItem;
     pointerY: number;
   } | null>(null);
+  const spaceDownAtRef = useRef<number | null>(null);
+  const spaceConsumedByToggleOffRef = useRef(false);
   const settingsSnapshot = useSnapshot(settingsState);
   const previewSettings = settingsSnapshot.clipboard.preview;
 
@@ -126,6 +135,40 @@ export function useClipboardPreviewController(
 
   useTauriListen(TAURI_EVENT.WINDOW_VISIBILITY, handleWindowVisibility);
 
+  /**
+   * 同步来自 Rust 的预览状态广播（按请求顺序到达）：
+   * - `null` 表示预览已关闭，递增 requestId 屏蔽在途旧响应并清理本地会话；
+   * - 非空 Quick-Look 状态在关闭事件与新打开并发交错时恢复本地会话，保证 Esc 等快捷键始终一致。
+   */
+  const handlePreviewUpdated = (event: {
+    payload: ClipboardPreviewState | null;
+  }) => {
+    const state = event.payload;
+
+    if (state === null) {
+      previewOpenRequestIdRef.current += 1;
+
+      if (!previewSessionRef.current) return;
+
+      cancelHoverPreview();
+      cancelHoverHide();
+      cancelPreviewMoveFrame();
+      cancelKeyboardPreviewFrame();
+      spaceDownAtRef.current = null;
+      commitPreviewSession(null);
+      return;
+    }
+
+    if (state.mode === "quickLook" && !previewSessionRef.current) {
+      commitPreviewSession({ itemId: state.itemId, trigger: "quickLook" });
+    }
+  };
+
+  useTauriListen<ClipboardPreviewState | null>(
+    TAURI_EVENT.PREVIEW_UPDATED,
+    handlePreviewUpdated,
+  );
+
   const handleWindowBlur = () => {
     if (!previewSessionRef.current) return;
 
@@ -149,17 +192,20 @@ export function useClipboardPreviewController(
     cancelHoverHide();
     cancelPreviewMoveFrame();
     cancelKeyboardPreviewFrame();
+    spaceDownAtRef.current = null;
     commitPreviewSession(null);
     closeClipboardPreviewSilently(reason);
   };
 
   /**
-   * 卡片指针进入：keyboard 预览直接复用键盘重定向；hover 预览按延迟打开或重定向。
+   * 卡片指针进入：Quick-Look 激活时不抢占焦点/选中；keyboard 预览重定向；hover 预览按延迟打开。
    */
   const handleItemPointerEnter = (
     item: ClipboardItem,
     event: ReactPointerEvent<HTMLDivElement>,
   ) => {
+    if (previewSessionRef.current?.trigger === "quickLook") return;
+
     const pointerY = event.clientY;
 
     onHoverSelect(item.id);
@@ -280,43 +326,118 @@ export function useClipboardPreviewController(
   });
 
   /**
-   * Space 按下打开当前 active item；忽略重复 keydown，避免重复 IPC。
+   * Space 按下：图片条目切换全尺寸 Quick-Look（短按保持、长按松开关闭）；
+   * 文本与多文件条目沿用按住预览。输入控件内保持原生空格输入。
    */
   const handlePreviewSpaceDown = (event: KeyboardEvent) => {
+    if (isEditableEventTarget(event)) return;
+
     event.preventDefault();
 
-    if (!previewSettings.spaceEnabled) return;
-    if (event.repeat && previewSession?.trigger === "keyboard") return;
-
-    cancelHoverPreview();
-    cancelHoverHide();
+    if (event.repeat) return;
 
     const activeItem = getActiveItem();
 
     if (!activeItem) return;
 
+    if (
+      previewSessionRef.current?.trigger === "quickLook" &&
+      (!isImagePreviewItem(activeItem) ||
+        previewSessionRef.current.itemId === activeItem.id)
+    ) {
+      spaceConsumedByToggleOffRef.current = true;
+      closePreview("spaceToggleOff");
+      return;
+    }
+
+    if (!previewSettings.spaceEnabled) return;
+
+    if (isImagePreviewItem(activeItem)) {
+      spaceConsumedByToggleOffRef.current = false;
+      spaceDownAtRef.current = Date.now();
+      cancelHoverPreview();
+      cancelHoverHide();
+      void openPreviewForItem(activeItem, "quickLook");
+      return;
+    }
+
+    spaceConsumedByToggleOffRef.current = false;
+    spaceDownAtRef.current = null;
+    cancelHoverPreview();
+    cancelHoverHide();
     void openPreviewForItem(activeItem, "keyboard");
   };
 
   /**
-   * Space 松开关闭 keyboard preview。
+   * Space 松开：普通按住预览直接关闭；图片 Quick-Look 仅在长按时松开关闭，短按保持打开。
    */
   const handlePreviewSpaceUp = (event: KeyboardEvent) => {
     if (!isSpaceKey(event)) return;
+    if (isEditableEventTarget(event)) return;
+
+    if (spaceConsumedByToggleOffRef.current) {
+      spaceConsumedByToggleOffRef.current = false;
+      event.preventDefault();
+      return;
+    }
+
+    if (previewSessionRef.current?.trigger === "quickLook") {
+      event.preventDefault();
+      const spaceDownAt = spaceDownAtRef.current;
+      spaceDownAtRef.current = null;
+
+      if (
+        spaceDownAt !== null &&
+        Date.now() - spaceDownAt >= SPACE_HOLD_THRESHOLD_MS
+      ) {
+        closePreview("spaceRelease");
+      }
+      return;
+    }
+
+    if (previewSessionRef.current?.trigger !== "keyboard") return;
 
     event.preventDefault();
-
-    if (previewSession?.trigger !== "keyboard") return;
-
     closePreview("spaceUp");
   };
 
   useKeyboardEvent("keyup", handlePreviewSpaceUp);
 
   /**
-   * 方向键移动到新 active item 时同步 keyboard preview。
+   * 点击图片卡片预览图标时开关全尺寸 Quick-Look（不依赖 `spaceEnabled`）。
+   */
+  const handleToggleImageQuickLook = (item: ClipboardItem) => {
+    if (!isImagePreviewItem(item)) return;
+
+    if (
+      previewSessionRef.current?.trigger === "quickLook" &&
+      previewSessionRef.current.itemId === item.id
+    ) {
+      closePreview("quickLookButtonToggleOff");
+      return;
+    }
+
+    cancelHoverPreview();
+    cancelHoverHide();
+    spaceDownAtRef.current = null;
+    spaceConsumedByToggleOffRef.current = false;
+    void openPreviewForItem(item, "quickLook");
+  };
+
+  /**
+   * 方向键移动到新 active item 时同步预览：Quick-Look 在图片间即时切换，切到非图片项时收起。
    */
   const handleKeyboardPreviewMove = (item: ClipboardItem) => {
+    if (previewSessionRef.current?.trigger === "quickLook") {
+      if (isImagePreviewItem(item)) {
+        void openPreviewForItem(item, "quickLook");
+        return;
+      }
+
+      closePreview("navigateNonImage");
+      return;
+    }
+
     if (previewSessionRef.current?.trigger !== "keyboard") return;
 
     scheduleKeyboardPreviewMove(item);
@@ -354,9 +475,28 @@ export function useClipboardPreviewController(
 
     const element = itemElementMapRef.current.get(item.id);
     const rect = element?.getBoundingClientRect();
+    const anchor =
+      rect && rect.width > 0 && rect.height > 0
+        ? {
+            height: rect.height,
+            left: rect.left,
+            pointerY,
+            top: rect.top,
+            width: rect.width,
+          }
+        : trigger === "quickLook"
+          ? {
+              height: 1,
+              left: 0,
+              top: 0,
+              width: 1,
+            }
+          : null;
 
-    if (!rect || rect.width <= 0 || rect.height <= 0) return;
+    if (!anchor) return;
 
+    const mode: ClipboardPreviewMode =
+      trigger === "quickLook" ? "quickLook" : "popover";
     const requestId = previewOpenRequestIdRef.current + 1;
     previewOpenRequestIdRef.current = requestId;
     commitPreviewSession({ itemId: item.id, trigger });
@@ -364,13 +504,7 @@ export function useClipboardPreviewController(
     try {
       if (!clipboardWindowVisibleRef.current) return;
 
-      const state = await showClipboardPreview(item.id, {
-        height: rect.height,
-        left: rect.left,
-        pointerY,
-        top: rect.top,
-        width: rect.width,
-      });
+      const state = await showClipboardPreview(item.id, anchor, mode);
 
       if (requestId !== previewOpenRequestIdRef.current) return;
       if (!state || !clipboardWindowVisibleRef.current) {
@@ -559,6 +693,7 @@ export function useClipboardPreviewController(
     handleKeyboardPreviewMove,
     handlePreviewAreaPointerLeave,
     handlePreviewSpaceDown,
+    handleToggleImageQuickLook,
     previewSession,
   };
 }

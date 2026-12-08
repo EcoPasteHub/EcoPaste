@@ -80,6 +80,10 @@
     "star": "Favorite",
     "starActive": "Unfavorite"
   },
+  "quickLook": {
+    "open": "Quick Look image",
+    "openHint": "Quick Look (Space)"
+  },
   "shortcuts": {
     "closePreviewFilterWindow": "Close preview / filters / window",
     "copySelected": "Copy selected item",
@@ -96,7 +100,7 @@
     "pasteSelectedPlain": "Paste selected item as plain text",
     "pinSelected": "Pin / unpin selected item",
     "pinWindow": "Pin / unpin window",
-    "previewSelected": "Hold to preview selected item",
+    "previewSelected": "Quick-look image / hold to preview item",
     "showShortcuts": "Show shortcuts",
     "switchCategory": "Switch category",
     "switchCustomGroup": "Switch custom group",
