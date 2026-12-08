@@ -462,7 +462,6 @@ var (
 	labeledSecret     = regexp.MustCompile(`(?i)\b((?:api[_-]?key|secret(?:[_-]?key)?|client[_-]?secret|access[_-]?token|refresh[_-]?token|auth[_-]?token|token|authorization|password|passwd|bearer)\b['"]?\s*[:=]\s*['"]?)([^\s,'";}]+)`)
 	urlCredentials    = regexp.MustCompile(`(?i)\b(https?://[^:/\s@]+:)[^@\s/]+@`)
 	tokenValue        = regexp.MustCompile(`\b(?:gh[pousr]_[A-Za-z0-9_]{36,}|github_pat_[A-Za-z0-9_]{40,}|sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,})\b`)
-	tokenPrefixes     = []string{"ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_", "sk-", "AKIA", "eyJ"}
 )
 
 // Redact masks credentials that should never reach a log file. Callers must
@@ -487,9 +486,27 @@ func Redact(text string) string {
 }
 
 func containsTokenPrefix(text string) bool {
-	for _, prefix := range tokenPrefixes {
-		if strings.Contains(text, prefix) {
-			return true
+	for index := 0; index < len(text); index++ {
+		switch text[index] {
+		case 'g':
+			rest := text[index:]
+			if strings.HasPrefix(rest, "ghp_") || strings.HasPrefix(rest, "gho_") ||
+				strings.HasPrefix(rest, "ghu_") || strings.HasPrefix(rest, "ghs_") ||
+				strings.HasPrefix(rest, "ghr_") || strings.HasPrefix(rest, "github_pat_") {
+				return true
+			}
+		case 's':
+			if strings.HasPrefix(text[index:], "sk-") {
+				return true
+			}
+		case 'A':
+			if strings.HasPrefix(text[index:], "AKIA") {
+				return true
+			}
+		case 'e':
+			if strings.HasPrefix(text[index:], "eyJ") {
+				return true
+			}
 		}
 	}
 	return false
