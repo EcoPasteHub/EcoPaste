@@ -244,3 +244,13 @@ token 前缀检查改为单遍扫描首字节，不再对 9 个前缀各做一�
 - i18n、日志、SQLite、键击注入：分别依赖编译期 Key 目录、slog + lumberjack、纯 Go 驱动与 CGEvent，nsgo 无对应能力或替换会改变既有行为。
 
 结论：本轮无升级、无替换；后续只有在 nsgo 提供单键注册/注销语义、同步权限查询或前台应用图标能力时再评估。
+
+## 16. 文案格式串一致性校验
+
+文案目录同时承担两种职责：界面文本（`Tf` 走 `fmt.Sprintf`）和错误前缀（`fmt.Errorf(i18n.T(...), err)` 把整条翻译当作格式串）。只要某个语种的译文漏掉、增加或改动动词，就会在运行时输出 `%!d(MISSING)` 一类残片，而 `go vet` 看不到变量格式串。
+
+新增 `TestCatalogFormatVerbsMatchAcrossLocales`：逐键解析两个语种的转换动词（支持参数索引、标志、宽度、精度与 `%%`），要求顺序完全一致，并拒绝动词之外的裸 `%`。`TestScanFormatClassifiesVerbsAndStrays` 用真实文案形态（`已复制 %d 项`、`版本 %s（%d）`、`完成 100%%`、裸 `%`）固定扫描器的判定。`Tf` 的注释同时写明目录值即格式串，指向这两个用例。
+
+当前 539 个键全部通过，无需改动任何译文；校验只拦截后续误改。
+
+验证：`gofmt -l`（全部跟踪与未跟踪 Go 文件）、`go vet ./...`、`staticcheck ./...`、`go test ./...` 通过；本次未改 NSGo 视图，未重跑 `nsgo check`/`nsgo build`。

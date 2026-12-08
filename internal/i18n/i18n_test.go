@@ -5,6 +5,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -217,6 +218,99 @@ func TestTfFormatsArguments(t *testing.T) {
 	if got := Tf(TrayVersion, "1.2.3"); got != "Version 1.2.3" {
 		t.Fatalf("version label = %q", got)
 	}
+}
+
+// Catalog values reach fmt.Sprintf through Tf and fmt.Errorf through the
+// translated error keys, so both locales of one key must read as the same
+// format string: the same verbs in the same order, and no literal percent
+// that fmt would reject at runtime.
+func TestCatalogFormatVerbsMatchAcrossLocales(t *testing.T) {
+	zh := readCatalog(t, LanguageZhCN)
+	en := readCatalog(t, LanguageEnUS)
+	for key, text := range zh {
+		verbs, stray := scanFormat(text)
+		if stray {
+			t.Errorf("zh-CN %s has a literal percent outside a verb: %q", key, text)
+		}
+		enText, ok := en[key]
+		if !ok {
+			continue
+		}
+		enVerbs, enStray := scanFormat(enText)
+		if enStray {
+			t.Errorf("en-US %s has a literal percent outside a verb: %q", key, enText)
+		}
+		if !slices.Equal(verbs, enVerbs) {
+			t.Errorf("%s format verbs differ: zh-CN %q uses %v, en-US %q uses %v", key, text, verbs, enText, enVerbs)
+		}
+	}
+}
+
+// TestScanFormatClassifiesVerbsAndStrays pins the scanner the catalog guard
+// relies on, including the shapes real copy uses.
+func TestScanFormatClassifiesVerbsAndStrays(t *testing.T) {
+	for _, test := range []struct {
+		text  string
+		verbs []string
+		stray bool
+	}{
+		{text: "已复制 %d 项", verbs: []string{"%d"}},
+		{text: "版本 %s（%d）", verbs: []string{"%s", "%d"}},
+		{text: "%.1f MB", verbs: []string{"%.1f"}},
+		{text: "%w", verbs: []string{"%w"}},
+		{text: "完成 100%%", verbs: nil},
+		{text: "完成 100%", stray: true},
+		{text: "[%s] %[2]d", verbs: []string{"%s", "%[2]d"}},
+	} {
+		verbs, stray := scanFormat(test.text)
+		if stray != test.stray {
+			t.Errorf("%q stray = %v, want %v", test.text, stray, test.stray)
+		}
+		if !slices.Equal(verbs, test.verbs) {
+			t.Errorf("%q verbs = %v, want %v", test.text, verbs, test.verbs)
+		}
+	}
+}
+
+// scanFormat lists the conversion specifications in text and reports a
+// percent sign that starts neither one of them nor an escaped percent.
+func scanFormat(text string) (verbs []string, stray bool) {
+	for index := 0; index < len(text); index++ {
+		if text[index] != '%' {
+			continue
+		}
+		if index+1 < len(text) && text[index+1] == '%' {
+			index++
+			continue
+		}
+		start := index
+		index++
+		if index < len(text) && text[index] == '[' {
+			for index < len(text) && text[index] != ']' {
+				index++
+			}
+			index++
+		}
+		for index < len(text) && strings.ContainsRune("+#- 0", rune(text[index])) {
+			index++
+		}
+		for index < len(text) && text[index] >= '0' && text[index] <= '9' {
+			index++
+		}
+		if index < len(text) && text[index] == '.' {
+			index++
+			for index < len(text) && text[index] >= '0' && text[index] <= '9' {
+				index++
+			}
+		}
+		if index < len(text) && strings.ContainsRune("bcdoOqxXUeEfFgGstvwT", rune(text[index])) {
+			verbs = append(verbs, text[start:index+1])
+			continue
+		}
+		stray = true
+		index--
+	}
+	return verbs, stray
 }
 
 func readCatalog(t *testing.T, lang Language) map[string]string {

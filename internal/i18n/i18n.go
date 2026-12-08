@@ -174,7 +174,9 @@ func Error(key Key) error {
 	return errors.New(T(key))
 }
 
-// Tf is T with fmt.Sprintf arguments.
+// Tf is T with fmt.Sprintf arguments. Catalog values are format strings used
+// by both Tf and the translated error keys, so every locale of a key must
+// carry the same verbs; TestCatalogFormatVerbsMatchAcrossLocales guards that.
 func Tf(key Key, args ...any) string {
 	return fmt.Sprintf(T(key), args...)
 }
