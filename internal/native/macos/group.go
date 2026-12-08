@@ -39,7 +39,7 @@ func EditGroupName(current string) (string, bool) {
 		field.Send(sel("setAccessibilityLabel:"), nsString(i18n.T(i18n.GroupNameLabel)))
 		alert.Send(sel("setAccessoryView:"), field)
 
-		window := objc.Send[objc.ID](alert, sel("window"))
+		window := send[objc.ID](alert, sel("window"))
 		window.Send(sel("setLevel:"), int64(1000))
 		placeDialogOverPanel(window)
 		elevateDialogAfterModalStarts(window)
@@ -71,7 +71,7 @@ func ConfirmDeleteGroup(name string) bool {
 		alert.Send(sel("setInformativeText:"), nsString(i18n.T(i18n.GroupDeleteBody)))
 		alert.Send(sel("addButtonWithTitle:"), nsString(i18n.T(i18n.CommonDelete)))
 		alert.Send(sel("addButtonWithTitle:"), nsString(i18n.T(i18n.CommonCancel)))
-		window := objc.Send[objc.ID](alert, sel("window"))
+		window := send[objc.ID](alert, sel("window"))
 		window.Send(sel("setLevel:"), int64(1000))
 		placeDialogOverPanel(window)
 		elevateDialogAfterModalStarts(window)
@@ -86,7 +86,7 @@ func placeDialogOverPanel(window objc.ID) {
 	if !ok {
 		return
 	}
-	frame := sendRect(window, sel("frame"))
+	frame := send[CGRect](window, sel("frame"))
 	frame.Origin = centerDialogOrigin(frame.Size, panel, screensBounds())
 	window.Send(sel("setFrameOrigin:"), frame.Origin)
 }

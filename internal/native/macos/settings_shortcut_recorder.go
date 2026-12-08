@@ -203,7 +203,7 @@ func (r *shortcutRecorder) acceptRecording(value string) {
 	r.removeBlurMonitor()
 	r.refresh()
 	r.setFocusTarget(0)
-	if window := objc.Send[objc.ID](r.control, sel("window")); window != 0 {
+	if window := send[objc.ID](r.control, sel("window")); window != 0 {
 		window.Send(sel("makeFirstResponder:"), objc.ID(0))
 	}
 }
@@ -229,12 +229,12 @@ func (r *shortcutRecorder) capture(event objc.ID) {
 	if !r.recording {
 		return
 	}
-	keyCode := objc.Send[uint16](event, sel("keyCode"))
-	flags := uint64(objc.Send[uint](event, sel("modifierFlags")))
+	keyCode := send[uint16](event, sel("keyCode"))
+	flags := uint64(send[uint](event, sel("modifierFlags")))
 	r.draft.updateModifiers(shortcutModifiersFromFlags(flags))
 	if keyCode == keyEscape {
 		r.cancelRecording()
-		if window := objc.Send[objc.ID](r.control, sel("window")); window != 0 {
+		if window := send[objc.ID](r.control, sel("window")); window != 0 {
 			window.Send(sel("makeFirstResponder:"), objc.ID(0))
 		}
 		return
@@ -245,7 +245,7 @@ func (r *shortcutRecorder) capture(event objc.ID) {
 	}
 	name := shortcutKeyName(keyCode)
 	if name == "" {
-		name = shortcutCharacter(goString(objc.Send[objc.ID](event, sel("charactersIgnoringModifiers"))))
+		name = shortcutCharacter(goString(send[objc.ID](event, sel("charactersIgnoringModifiers"))))
 	}
 	if name == "" {
 		return
@@ -265,7 +265,7 @@ func (r *shortcutRecorder) installBlurMonitor() {
 		if !r.recording || r.pointInside(event) {
 			return event
 		}
-		if window := objc.Send[objc.ID](r.control, sel("window")); window != 0 {
+		if window := send[objc.ID](r.control, sel("window")); window != 0 {
 			window.Send(sel("makeFirstResponder:"), objc.ID(0))
 		}
 		return event
@@ -277,13 +277,13 @@ func (r *shortcutRecorder) installBlurMonitor() {
 }
 
 func (r *shortcutRecorder) pointInside(event objc.ID) bool {
-	window := objc.Send[objc.ID](r.control, sel("window"))
-	eventWindow := objc.Send[objc.ID](event, sel("window"))
+	window := send[objc.ID](r.control, sel("window"))
+	eventWindow := send[objc.ID](event, sel("window"))
 	if window == 0 || eventWindow != window {
 		return false
 	}
-	point := objc.Send[CGPoint](event, sel("locationInWindow"))
-	local := objc.Send[CGPoint](r.control, sel("convertPoint:fromView:"), point, objc.ID(0))
+	point := send[CGPoint](event, sel("locationInWindow"))
+	local := send[CGPoint](r.control, sel("convertPoint:fromView:"), point, objc.ID(0))
 	rect := bounds(r.control)
 	return local.X >= 0 && local.Y >= 0 && local.X <= rect.Size.Width && local.Y <= rect.Size.Height
 }
@@ -391,7 +391,7 @@ func registerShortcutRecorderTargets() {
 				return true
 			}},
 			{Cmd: sel("mouseDown:"), Fn: func(self objc.ID, _ objc.SEL, _ objc.ID) {
-				if window := objc.Send[objc.ID](self, sel("window")); window != 0 {
+				if window := send[objc.ID](self, sel("window")); window != 0 {
 					window.Send(sel("makeFirstResponder:"), self)
 				}
 			}},
@@ -405,10 +405,10 @@ func registerShortcutRecorderTargets() {
 				if recorder == nil || !recorder.recording {
 					return
 				}
-				keyCode := objc.Send[uint16](event, sel("keyCode"))
+				keyCode := send[uint16](event, sel("keyCode"))
 				name := shortcutKeyName(keyCode)
 				if name == "" {
-					name = shortcutCharacter(goString(objc.Send[objc.ID](event, sel("charactersIgnoringModifiers"))))
+					name = shortcutCharacter(goString(send[objc.ID](event, sel("charactersIgnoringModifiers"))))
 				}
 				if recorder.draft.holdsKey(name) {
 					if value := recorder.draft.complete(); value != "" {
@@ -416,7 +416,7 @@ func registerShortcutRecorderTargets() {
 					}
 				}
 				recorder.draft.release(name)
-				flags := uint64(objc.Send[uint](event, sel("modifierFlags")))
+				flags := uint64(send[uint](event, sel("modifierFlags")))
 				recorder.draft.updateModifiers(shortcutModifiersFromFlags(flags))
 				recorder.refresh()
 			}},
@@ -425,7 +425,7 @@ func registerShortcutRecorderTargets() {
 				if recorder == nil || !recorder.recording {
 					return
 				}
-				flags := uint64(objc.Send[uint](event, sel("modifierFlags")))
+				flags := uint64(send[uint](event, sel("modifierFlags")))
 				next := shortcutModifiersFromFlags(flags)
 				if shortcutModifiersReduced(recorder.draft.modifiers, next) {
 					if value := recorder.draft.complete(); value != "" {
@@ -451,7 +451,7 @@ func registerShortcutRecorderTargets() {
 					return
 				}
 				recorder.cancelRecording()
-				if window := objc.Send[objc.ID](self, sel("window")); window != 0 {
+				if window := send[objc.ID](self, sel("window")); window != 0 {
 					window.Send(sel("makeFirstResponder:"), objc.ID(0))
 				}
 			}},
@@ -495,8 +495,8 @@ func drawShortcutRecorder(self objc.ID, _ objc.SEL, _ CGRect) {
 	}
 	left := shortcutRecorderInset
 	right := rect.Size.Width - shortcutRecorderInset
-	if !objc.Send[bool](recorder.delete, sel("isHidden")) {
-		frame := sendRect(recorder.delete, sel("frame"))
+	if !send[bool](recorder.delete, sel("isHidden")) {
+		frame := send[CGRect](recorder.delete, sel("frame"))
 		right = frame.Origin.X - 4
 	}
 	available := right - left
@@ -507,7 +507,7 @@ func drawShortcutRecorder(self objc.ID, _ objc.SEL, _ CGRect) {
 	attributes := objc.ID(class("NSMutableDictionary")).Send(sel("dictionary"))
 	attributes.Send(sel("setObject:forKey:"), font, nsString("NSFont"))
 	attributes.Send(sel("setObject:forKey:"), color, nsString("NSColor"))
-	measured := sendSize(nsString(text), sel("sizeWithAttributes:"), attributes)
+	measured := send[CGSize](nsString(text), sel("sizeWithAttributes:"), attributes)
 	point := CGPoint{
 		X: left + (available-measured.Width)/2,
 		Y: (rect.Size.Height - measured.Height) / 2,

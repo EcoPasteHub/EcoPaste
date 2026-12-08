@@ -17,8 +17,8 @@ func PreferredLanguage() string {
 		global := defaults.Send(sel("persistentDomainForName:"), nsString("NSGlobalDomain"))
 		if global != 0 {
 			languages := global.Send(sel("objectForKey:"), nsString("AppleLanguages"))
-			if languages != 0 && objc.Send[uint](languages, sel("count")) > 0 {
-				language = goString(objc.Send[objc.ID](languages, sel("objectAtIndex:"), uint(0)))
+			if languages != 0 && send[uint](languages, sel("count")) > 0 {
+				language = goString(send[objc.ID](languages, sel("objectAtIndex:"), uint(0)))
 				return
 			}
 		}

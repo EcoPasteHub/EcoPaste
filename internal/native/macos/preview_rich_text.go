@@ -47,7 +47,7 @@ func htmlPreview(text string) objc.ID {
 	if result == 0 {
 		return 0
 	}
-	full := NSRange{Length: uint64(objc.Send[uint](result, sel("length")))}
+	full := NSRange{Length: uint64(send[uint](result, sel("length")))}
 	if full.Length > 0 {
 		flattenPreviewLists(result, full)
 		applyPreviewDefaultColor(result, full)
@@ -121,9 +121,9 @@ func previewColorNeedsLabel(color objc.ID, dark bool) bool {
 		return false
 	}
 	return previewInkNeedsLabel(
-		objc.Send[float64](rgb, sel("redComponent")),
-		objc.Send[float64](rgb, sel("greenComponent")),
-		objc.Send[float64](rgb, sel("blueComponent")),
+		send[float64](rgb, sel("redComponent")),
+		send[float64](rgb, sel("greenComponent")),
+		send[float64](rgb, sel("blueComponent")),
 		dark,
 	)
 }

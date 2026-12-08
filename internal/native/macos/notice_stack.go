@@ -110,8 +110,8 @@ func (h *noticeHost) hoverStack(hovered bool, now time.Time) {
 func (h *noticeHost) pointerExited(event objc.ID) {
 	inside := false
 	if event != 0 && h.visible() {
-		point := objc.Send[CGPoint](h.window(), sel("mouseLocationOutsideOfEventStream"))
-		point = objc.Send[CGPoint](h.stack, sel("convertPoint:fromView:"), point, objc.ID(0))
+		point := send[CGPoint](h.window(), sel("mouseLocationOutsideOfEventStream"))
+		point = send[CGPoint](h.stack, sel("convertPoint:fromView:"), point, objc.ID(0))
 		inside = pointInRect(point, h.stackBounds)
 	}
 	h.hoverStack(inside, time.Now())

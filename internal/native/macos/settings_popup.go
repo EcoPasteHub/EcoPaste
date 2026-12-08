@@ -84,7 +84,7 @@ func drawSettingsPopup(self objc.ID, _ objc.SEL, _ CGRect) {
 	text := nsString(settingsPopupTitle(self))
 	attributes := objc.ID(class("NSMutableDictionary")).Send(sel("dictionary"))
 	attributes.Send(sel("setObject:forKey:"), systemFont(settingsPopupTextSize), nsString("NSFont"))
-	textSize := sendSize(text, sel("sizeWithAttributes:"), attributes)
+	textSize := send[CGSize](text, sel("sizeWithAttributes:"), attributes)
 	rect := bounds(self)
 	width := settingsPopupWidthForText(textSize.Width + 0.5)
 	if delta := rect.Size.Width - width; delta < -0.5 || delta > 0.5 {
@@ -204,7 +204,7 @@ func settingsPopupTitle(view objc.ID) string {
 }
 
 func fitSettingsPopupWidth(view objc.ID, width float64) {
-	frame := sendRect(view, sel("frame"))
+	frame := send[CGRect](view, sel("frame"))
 	frame.Origin.X += frame.Size.Width - width
 	frame.Size.Width = width
 	view.Send(sel("setFrame:"), frame)

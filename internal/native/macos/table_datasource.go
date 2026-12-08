@@ -55,7 +55,7 @@ func historyTargetViewForRow(_ objc.ID, _ objc.SEL, table, _ objc.ID, row int64)
 		cell = newHistoryRow()
 	}
 	fillHistoryRow(cell, p.rows[row], p.display, p.originalRow == int(row),
-		objc.Send[int64](table, sel("selectedRow")) == row, p.query, int(row)-firstVisibleRow(table), p.commandHeld,
+		send[int64](table, sel("selectedRow")) == row, p.query, int(row)-firstVisibleRow(table), p.commandHeld,
 		p.rowMetricsAt(int(row)))
 	return cell
 }
@@ -78,12 +78,12 @@ func historyTargetRowView(_ objc.ID, _ objc.SEL, _ objc.ID, _ int64) objc.ID {
 }
 
 func historyTargetSelectionDidChange(_ objc.ID, _ objc.SEL, note objc.ID) {
-	table := objc.Send[objc.ID](note, sel("object"))
+	table := send[objc.ID](note, sel("object"))
 	p := panelsByTable[table]
 	if p == nil {
 		return
 	}
-	row := objc.Send[int64](table, sel("selectedRow"))
+	row := send[int64](table, sel("selectedRow"))
 	if row >= 0 && int(row) < len(p.rows) {
 		changed := p.selection != p.rows[row].ID
 		p.selection = p.rows[row].ID
@@ -120,11 +120,11 @@ func historyTargetSelectionDidChange(_ objc.ID, _ objc.SEL, note objc.ID) {
 // one extra row is added on each side so a partially clipped card at either
 // edge is still refreshed.
 func visibleRowRange(table objc.ID) (int, int) {
-	visible := sendRect(table, sel("visibleRect"))
+	visible := send[CGRect](table, sel("visibleRect"))
 	if visible.Size.Height <= 0 {
 		return 0, 0
 	}
-	rows := objc.Send[NSRange](table, sel("rowsInRect:"), visible)
+	rows := send[NSRange](table, sel("rowsInRect:"), visible)
 	if rows.Length == 0 {
 		return 0, 0
 	}
@@ -165,7 +165,7 @@ func historyTargetCheckDragFinished(self objc.ID, _ objc.SEL, table objc.ID) {
 	if p == nil || !p.dragging {
 		return
 	}
-	pressed := objc.Send[uint64](objc.ID(class("NSEvent")), sel("pressedMouseButtons"))
+	pressed := send[uint64](objc.ID(class("NSEvent")), sel("pressedMouseButtons"))
 	if pressed != 0 {
 		self.Send(sel("performSelector:withObject:afterDelay:"),
 			sel("checkDragFinished:"), table, 0.1)
@@ -190,7 +190,7 @@ func historyTargetMoveGroup(_ objc.ID, _ objc.SEL, sender objc.ID) {
 	if p == nil {
 		return
 	}
-	tag := int(objc.Send[int64](sender, sel("tag")))
+	tag := int(send[int64](sender, sel("tag")))
 	if tag == 0 {
 		p.cx.Emit("moveGroup", "")
 		return

@@ -112,7 +112,7 @@ func (t *textInput) setCancelHandler(fn func()) { t.onCancel = fn }
 
 // focus moves key focus to the input and marks its border focused.
 func (t *textInput) focus() {
-	window := objc.Send[objc.ID](t.control, sel("window"))
+	window := send[objc.ID](t.control, sel("window"))
 	if window == 0 {
 		return
 	}
@@ -129,16 +129,16 @@ func (t *textInput) focus() {
 // appear. It reports false while the window is not key so the caller retries on
 // the next key transition instead of guessing a delay.
 func (t *textInput) focusOnShow() bool {
-	window := objc.Send[objc.ID](t.control, sel("window"))
+	window := send[objc.ID](t.control, sel("window"))
 	if window == 0 {
 		return false
 	}
 	window.Send(sel("makeKeyWindow"))
-	if !objc.Send[bool](window, sel("isKeyWindow")) {
+	if !send[bool](window, sel("isKeyWindow")) {
 		return false
 	}
-	first := objc.Send[objc.ID](window, sel("firstResponder"))
-	if first == t.field || objc.Send[objc.ID](t.field, sel("currentEditor")) != 0 {
+	first := send[objc.ID](window, sel("firstResponder"))
+	if first == t.field || send[objc.ID](t.field, sel("currentEditor")) != 0 {
 		window.Send(sel("makeFirstResponder:"), objc.ID(0))
 	}
 	window.Send(sel("makeFirstResponder:"), t.field)
@@ -345,7 +345,7 @@ func (a *textArea) setAccessibilityLabel(label string) {
 func (a *textArea) setCancelHandler(fn func()) { a.onCancel = fn }
 
 func (a *textArea) focus() {
-	window := objc.Send[objc.ID](a.control, sel("window"))
+	window := send[objc.ID](a.control, sel("window"))
 	if window == 0 {
 		return
 	}
@@ -359,15 +359,15 @@ func (a *textArea) focus() {
 // reports false while the window is not key so the caller can retry on the key
 // transition rather than with a timer.
 func (a *textArea) focusOnShow() bool {
-	window := objc.Send[objc.ID](a.control, sel("window"))
+	window := send[objc.ID](a.control, sel("window"))
 	if window == 0 {
 		return false
 	}
 	window.Send(sel("makeKeyWindow"))
-	if !objc.Send[bool](window, sel("isKeyWindow")) {
+	if !send[bool](window, sel("isKeyWindow")) {
 		return false
 	}
-	if objc.Send[objc.ID](window, sel("firstResponder")) == a.text {
+	if send[objc.ID](window, sel("firstResponder")) == a.text {
 		window.Send(sel("makeFirstResponder:"), objc.ID(0))
 	}
 	window.Send(sel("makeFirstResponder:"), a.text)

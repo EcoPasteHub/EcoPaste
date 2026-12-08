@@ -31,8 +31,8 @@ func (p *Panel) refreshHoverFromMouse() {
 	if window == 0 {
 		return
 	}
-	location := objc.Send[CGPoint](objc.ID(class("NSEvent")), sel("mouseLocation"))
-	windowPoint := objc.Send[CGPoint](window, sel("convertPointFromScreen:"), location)
+	location := send[CGPoint](objc.ID(class("NSEvent")), sel("mouseLocation"))
+	windowPoint := send[CGPoint](window, sel("convertPointFromScreen:"), location)
 	row, ok := p.hoverRowAtWindowPoint(windowPoint)
 	if !ok {
 		p.hideHover()
@@ -45,16 +45,16 @@ func (p *Panel) refreshHoverFromMouse() {
 // the point is outside the list or the panel is not showing.
 func (p *Panel) hoverRowAtWindowPoint(windowPoint CGPoint) (int, bool) {
 	window := p.view.Send(sel("window"))
-	if window == 0 || !objc.Send[bool](window, sel("isVisible")) || p.previewing {
+	if window == 0 || !send[bool](window, sel("isVisible")) || p.previewing {
 		return 0, false
 	}
-	point := objc.Send[CGPoint](p.view, sel("convertPoint:fromView:"), windowPoint, objc.ID(0))
-	frame := sendRect(p.scroll, sel("frame"))
+	point := send[CGPoint](p.view, sel("convertPoint:fromView:"), windowPoint, objc.ID(0))
+	frame := send[CGRect](p.scroll, sel("frame"))
 	if !pointInRect(point, frame) {
 		return 0, false
 	}
-	local := objc.Send[CGPoint](p.table, sel("convertPoint:fromView:"), windowPoint, objc.ID(0))
-	return int(objc.Send[int64](p.table, sel("rowAtPoint:"), local)), true
+	local := send[CGPoint](p.table, sel("convertPoint:fromView:"), windowPoint, objc.ID(0))
+	return int(send[int64](p.table, sel("rowAtPoint:"), local)), true
 }
 
 func (p *Panel) updateHover(row int) {

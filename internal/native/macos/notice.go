@@ -221,7 +221,7 @@ func noticePriority(n Notice) toast.Priority {
 func currentNoticeHost() *noticeHost {
 	app := objc.ID(class("NSApplication")).Send(sel("sharedApplication"))
 	for _, name := range []string{"keyWindow", "mainWindow"} {
-		if name == "mainWindow" && !objc.Send[bool](app, sel("isActive")) {
+		if name == "mainWindow" && !send[bool](app, sel("isActive")) {
 			continue
 		}
 		window := app.Send(sel(name))
@@ -231,7 +231,7 @@ func currentNoticeHost() *noticeHost {
 			}
 		}
 	}
-	if !objc.Send[bool](app, sel("isActive")) {
+	if !send[bool](app, sel("isActive")) {
 		return fallbackNoticeHost()
 	}
 	var latest *noticeHost

@@ -203,7 +203,7 @@ func (n *numberInput) displayText() string {
 }
 
 func (n *numberInput) fieldText() string {
-	return goString(objc.Send[objc.ID](n.field, sel("stringValue")))
+	return goString(send[objc.ID](n.field, sel("stringValue")))
 }
 
 func (n *numberInput) refresh() {
@@ -320,7 +320,7 @@ func (n *numberInput) installBlurMonitor() {
 	}
 	block := apple.NewBlock(func(_ objc.Block, event objc.ID) objc.ID {
 		if n.editing && !n.pointInside(event) {
-			if window := objc.Send[objc.ID](n.control, sel("window")); window != 0 {
+			if window := send[objc.ID](n.control, sel("window")); window != 0 {
 				window.Send(sel("makeFirstResponder:"), objc.ID(0))
 			} else {
 				n.endEditing()
@@ -335,12 +335,12 @@ func (n *numberInput) installBlurMonitor() {
 }
 
 func (n *numberInput) pointInside(event objc.ID) bool {
-	window := objc.Send[objc.ID](n.control, sel("window"))
-	if window == 0 || objc.Send[objc.ID](event, sel("window")) != window {
+	window := send[objc.ID](n.control, sel("window"))
+	if window == 0 || send[objc.ID](event, sel("window")) != window {
 		return false
 	}
-	point := objc.Send[CGPoint](event, sel("locationInWindow"))
-	local := objc.Send[CGPoint](n.control, sel("convertPoint:fromView:"), point, objc.ID(0))
+	point := send[CGPoint](event, sel("locationInWindow"))
+	local := send[CGPoint](n.control, sel("convertPoint:fromView:"), point, objc.ID(0))
 	rect := bounds(n.control)
 	return local.X >= 0 && local.Y >= 0 && local.X <= rect.Size.Width && local.Y <= rect.Size.Height
 }
@@ -355,11 +355,11 @@ func (n *numberInput) removeBlurMonitor() {
 
 func (n *numberInput) sanitizeText() {
 	text := n.fieldText()
-	editor := objc.Send[objc.ID](n.field, sel("currentEditor"))
+	editor := send[objc.ID](n.field, sel("currentEditor"))
 	selection := NSRange{}
 	if editor != 0 {
-		selection = objc.Send[NSRange](editor, sel("selectedRange"))
-		text = goString(objc.Send[objc.ID](editor, sel("string")))
+		selection = send[NSRange](editor, sel("selectedRange"))
+		text = goString(send[objc.ID](editor, sel("string")))
 	}
 	clean, caret := numberInputDigits(text, selection.Location)
 	if clean != text {
@@ -434,8 +434,8 @@ func drawNumberInput(self objc.ID, _ objc.SEL, _ CGRect) {
 }
 
 func drawNumberStepButton(self objc.ID, _ objc.SEL, _ CGRect) {
-	enabled := objc.Send[bool](self, sel("isEnabled"))
-	pressed := objc.Send[bool](self, sel("isHighlighted"))
+	enabled := send[bool](self, sel("isEnabled"))
+	pressed := send[bool](self, sel("isHighlighted"))
 	hover := 0.0
 	if state := numberStepHovers[self]; state != nil {
 		hover = state.value

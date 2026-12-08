@@ -68,7 +68,7 @@ func discardIconButton(button objc.ID) {
 }
 
 func drawIconButton(self objc.ID, _ objc.SEL, _ CGRect) {
-	pressed := objc.Send[bool](self, sel("isHighlighted"))
+	pressed := send[bool](self, sel("isHighlighted"))
 	hover := 0.0
 	if state := iconButtonHovers[self]; state != nil {
 		hover = state.value

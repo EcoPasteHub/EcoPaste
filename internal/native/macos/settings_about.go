@@ -53,7 +53,7 @@ func (v *SettingsView) addAboutHero(document objc.ID, top float64) float64 {
 	name.Send(sel("setFont:"), objc.ID(classNSFont).Send(
 		sel("systemFontOfSize:weight:"), 24.0, 0.3))
 	name.Send(sel("sizeToFit"))
-	nameFrame := sendRect(name, sel("frame"))
+	nameFrame := send[CGRect](name, sel("frame"))
 	nameFrame.Origin = CGPoint{
 		X: settingsContentX + (settingsContentWidth-nameFrame.Size.Width)/2,
 		Y: top,
@@ -71,7 +71,7 @@ func (v *SettingsView) addAboutHero(document objc.ID, top float64) float64 {
 		sel("systemFontOfSize:weight:"), 12.0, 0.2))
 	version.Send(sel("setTextColor:"), objc.ID(classNSColor).Send(sel("secondaryLabelColor")))
 	version.Send(sel("sizeToFit"))
-	versionFrame := sendRect(version, sel("frame"))
+	versionFrame := send[CGRect](version, sel("frame"))
 	pillWidth := versionFrame.Size.Width + 24
 	if pillWidth < 44 {
 		pillWidth = 44
@@ -147,7 +147,7 @@ func (v *SettingsView) addAboutValueRow(document objc.ID, rowTop float64, symbol
 	valueLabel.Send(sel("setFont:"), systemFont(13))
 	valueLabel.Send(sel("setTextColor:"), objc.ID(classNSColor).Send(sel("secondaryLabelColor")))
 	valueLabel.Send(sel("sizeToFit"))
-	valueFrame := sendRect(valueLabel, sel("frame"))
+	valueFrame := send[CGRect](valueLabel, sel("frame"))
 	valueFrame.Origin = aboutRowValueOrigin(valueFrame.Size, rowTop)
 	valueLabel.Send(sel("setFrame:"), valueFrame)
 	document.Send(sel("addSubview:"), valueLabel)
@@ -170,7 +170,7 @@ func (v *SettingsView) addAboutLinkRow(document objc.ID, rowTop float64, symbol 
 	button.Send(sel("setFont:"), systemFont(13))
 	button.Send(sel("setContentTintColor:"), objc.ID(classNSColor).Send(sel("controlAccentColor")))
 	button.Send(sel("sizeToFit"))
-	buttonFrame := sendRect(button, sel("frame"))
+	buttonFrame := send[CGRect](button, sel("frame"))
 	buttonFrame.Origin = aboutRowValueOrigin(buttonFrame.Size, rowTop)
 	button.Send(sel("setFrame:"), buttonFrame)
 	button.Send(sel("setAccessibilityLabel:"), nsString(i18n.T(title)))

@@ -305,7 +305,7 @@ func (v *SettingsView) applyTab(name string) {
 	v.currentTab = name
 	v.resizeWindow(true)
 	window := v.view.Send(sel("window"))
-	if window != 0 && objc.Send[bool](window, sel("isVisible")) {
+	if window != 0 && send[bool](window, sel("isVisible")) {
 		animateIn(v.pageViews[name], settingsPageTransitionDuration)
 	}
 	// The global permission observer keeps these cached grants up to date.
@@ -379,7 +379,7 @@ func (v *SettingsView) apply(values SettingsValues) {
 		v.dataDir.Send(sel("setStringValue:"), nsString(values.DataDir))
 		v.dataDir.Send(sel("setToolTip:"), nsString(values.DataDir))
 	}
-	if v.restore != 0 && objc.Send[bool](v.restore, sel("isEnabled")) != values.CanRestoreDataDir {
+	if v.restore != 0 && send[bool](v.restore, sel("isEnabled")) != values.CanRestoreDataDir {
 		v.restore.Send(sel("setEnabled:"), values.CanRestoreDataDir)
 	}
 	v.applyApps(values)
@@ -394,7 +394,7 @@ func (v *SettingsView) apply(values SettingsValues) {
 		case "bool":
 			on, _ := field.get(values).(bool)
 			state := boolInt(on)
-			if objc.Send[int64](field.control, sel("state")) != state {
+			if send[int64](field.control, sel("state")) != state {
 				field.control.Send(sel("setState:"), state)
 			}
 		case "popup":
@@ -437,7 +437,7 @@ func selectPopup(field *settingsField, value string) bool {
 		field.options = append(field.options, value)
 		field.control.Send(sel("addItemWithTitle:"), nsString(value))
 	}
-	if objc.Send[int64](field.control, sel("indexOfSelectedItem")) == int64(index) {
+	if send[int64](field.control, sel("indexOfSelectedItem")) == int64(index) {
 		return false
 	}
 	field.control.Send(sel("selectItemAtIndex:"), int64(index))

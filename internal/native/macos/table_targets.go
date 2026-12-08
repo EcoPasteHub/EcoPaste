@@ -7,9 +7,9 @@ import (
 )
 
 func historyRowAtEvent(table, event objc.ID) int {
-	location := objc.Send[CGPoint](event, sel("locationInWindow"))
-	local := objc.Send[CGPoint](table, sel("convertPoint:fromView:"), location, objc.ID(0))
-	return int(objc.Send[int64](table, sel("rowAtPoint:"), local))
+	location := send[CGPoint](event, sel("locationInWindow"))
+	local := send[CGPoint](table, sel("convertPoint:fromView:"), location, objc.ID(0))
+	return int(send[int64](table, sel("rowAtPoint:"), local))
 }
 
 func registerHistoryTargets() {

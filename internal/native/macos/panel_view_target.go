@@ -56,7 +56,7 @@ func installPanelHoverTracking(p *Panel) {
 
 func panelViewMouseEntered(self objc.ID, _ objc.SEL, event objc.ID) {
 	if p := panelsByView[self]; p != nil {
-		p.updateHoverAtWindowPoint(objc.Send[CGPoint](event, sel("locationInWindow")))
+		p.updateHoverAtWindowPoint(send[CGPoint](event, sel("locationInWindow")))
 	}
 }
 
@@ -75,7 +75,7 @@ func panelViewSetFrameSize(self objc.ID, _ objc.SEL, size CGSize) {
 
 func panelViewMouseDown(self objc.ID, _ objc.SEL, event objc.ID) {
 	p := panelsByView[self]
-	if p == nil || objc.Send[int64](event, sel("buttonNumber")) != 0 {
+	if p == nil || send[int64](event, sel("buttonNumber")) != 0 {
 		sendSuper[objc.ID](self, panelViewClass, sel("mouseDown:"), event)
 		return
 	}
@@ -88,7 +88,7 @@ func panelViewAcceptsFirstMouse(_ objc.ID, _ objc.SEL, _ objc.ID) bool {
 
 func panelViewKeyDown(self objc.ID, _ objc.SEL, event objc.ID) {
 	p := panelsByView[self]
-	if p != nil && p.previewing && objc.Send[uint16](event, sel("keyCode")) == 53 {
+	if p != nil && p.previewing && send[uint16](event, sel("keyCode")) == 53 {
 		p.cx.Emit("hidePreview", nil)
 		return
 	}

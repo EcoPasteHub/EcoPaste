@@ -57,7 +57,7 @@ func wrappedLines(text string, style rowTextStyle, width float64, maxLines int) 
 		// change a height that is already capped at a single line.
 		return 1
 	}
-	rect := sendRect(nsString(text), sel("boundingRectWithSize:options:attributes:"),
+	rect := send[CGRect](nsString(text), sel("boundingRectWithSize:options:attributes:"),
 		CGSize{Width: width, Height: 1e7}, uint64(1|2), style.attributes)
 	lineHeight := style.lineHeight
 	if lineHeight <= 0 {
@@ -74,14 +74,14 @@ func wrappedLines(text string, style rowTextStyle, width float64, maxLines int) 
 }
 
 func fontLineHeight(font objc.ID) float64 {
-	ascender := objc.Send[float64](font, sel("ascender"))
-	descender := objc.Send[float64](font, sel("descender"))
-	leading := objc.Send[float64](font, sel("leading"))
+	ascender := send[float64](font, sel("ascender"))
+	descender := send[float64](font, sel("descender"))
+	leading := send[float64](font, sel("leading"))
 	return ascender - descender + leading
 }
 
 func layoutHistoryRow(cell objc.ID, size CGSize) {
-	if visible := sendRect(cell, sel("visibleRect")); visible.Size.Width > 0 {
+	if visible := send[CGRect](cell, sel("visibleRect")); visible.Size.Width > 0 {
 		if available := visible.Origin.X + visible.Size.Width; available < size.Width {
 			size.Width = available
 		}

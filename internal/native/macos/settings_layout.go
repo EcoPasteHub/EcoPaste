@@ -125,12 +125,12 @@ func settingsRootSetFrameSize(self objc.ID, _ objc.SEL, size CGSize) {
 }
 
 func settingsMeasuredPageHeight(document objc.ID) float64 {
-	views := objc.Send[objc.ID](document, sel("subviews"))
-	count := int(objc.Send[uint](views, sel("count")))
+	views := send[objc.ID](document, sel("subviews"))
+	count := int(send[uint](views, sel("count")))
 	contentBottom := 0.0
 	for index := range count {
-		view := objc.Send[objc.ID](views, sel("objectAtIndex:"), uint(index))
-		frame := sendRect(view, sel("frame"))
+		view := send[objc.ID](views, sel("objectAtIndex:"), uint(index))
+		frame := send[CGRect](view, sel("frame"))
 		contentBottom = max(contentBottom, frame.Origin.Y+frame.Size.Height)
 	}
 	return max(settingsMinimumPageHeight, contentBottom+settingsPageBottomInset)

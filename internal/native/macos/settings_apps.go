@@ -141,9 +141,9 @@ func (v *SettingsView) rebuildSourceApps(apps []SettingsApp) {
 			delete(settingsAppControls, control)
 		}
 	}
-	subviews := objc.Send[objc.ID](v.appsHost, sel("subviews"))
-	for i := int(objc.Send[uint](subviews, sel("count"))) - 1; i >= 0; i-- {
-		view := objc.Send[objc.ID](subviews, sel("objectAtIndex:"), uint(i))
+	subviews := send[objc.ID](v.appsHost, sel("subviews"))
+	for i := int(send[uint](subviews, sel("count"))) - 1; i >= 0; i-- {
+		view := send[objc.ID](subviews, sel("objectAtIndex:"), uint(i))
 		view.Send(sel("removeFromSuperview"))
 	}
 	v.appsRowViews = v.appsRowViews[:0]
@@ -298,7 +298,7 @@ func registerSettingsAppsTargets() {
 			if row < 0 || row >= len(v.apps) {
 				return
 			}
-			index := int(objc.Send[int64](sender, sel("indexOfSelectedItem")))
+			index := int(send[int64](sender, sel("indexOfSelectedItem")))
 			options := settingsAppModeOptions()
 			if index < 0 || index >= len(options) {
 				return

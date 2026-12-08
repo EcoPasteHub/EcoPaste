@@ -176,11 +176,11 @@ func (p *Panel) selectedIndex() int {
 }
 
 func (p *Panel) pageSize() int {
-	visible := sendRect(p.table, sel("visibleRect")).Size.Height
+	visible := send[CGRect](p.table, sel("visibleRect")).Size.Height
 	if visible <= 0 || len(p.rowHeights) == 0 {
 		return 1
 	}
-	spacing := sendSize(p.table, sel("intercellSpacing")).Height
+	spacing := send[CGSize](p.table, sel("intercellSpacing")).Height
 	total := 0.0
 	size := 0
 	for _, height := range p.rowHeights {

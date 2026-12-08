@@ -67,8 +67,8 @@ func (h *noticeHost) window() objc.ID {
 
 func (h *noticeHost) visible() bool {
 	window := h.window()
-	return window != 0 && objc.Send[bool](window, sel("isVisible")) &&
-		!objc.Send[bool](window, sel("isMiniaturized"))
+	return window != 0 && send[bool](window, sel("isVisible")) &&
+		!send[bool](window, sel("isMiniaturized"))
 }
 
 func (h *noticeHost) show(n Notice, now time.Time) *NoticeHandle {
@@ -244,7 +244,7 @@ func (h *noticeHost) paused() bool {
 }
 
 func (h *noticeHost) controlFocused() bool {
-	if !h.visible() || !objc.Send[bool](h.window(), sel("isKeyWindow")) {
+	if !h.visible() || !send[bool](h.window(), sel("isKeyWindow")) {
 		return false
 	}
 	responder := h.window().Send(sel("firstResponder"))
@@ -331,7 +331,7 @@ func (h *noticeHost) sync(now time.Time) {
 	// NSGo panels keep a manual key loop. Integrate dynamic controls after their
 	// final layout without changing the window's navigation policy or focus.
 	if window := h.window(); h != noticeHUDHost && window != 0 &&
-		!objc.Send[bool](window, sel("autorecalculatesKeyViewLoop")) {
+		!send[bool](window, sel("autorecalculatesKeyViewLoop")) {
 		window.Send(sel("recalculateKeyViewLoop"))
 	}
 	h.wasVisible = h.visible()

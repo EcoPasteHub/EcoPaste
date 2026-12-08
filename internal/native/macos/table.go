@@ -119,10 +119,10 @@ func finishDrag(p *Panel, accepted bool) {
 	if window == 0 {
 		return
 	}
-	visible := objc.Send[bool](window, sel("isVisible"))
-	key := objc.Send[bool](window, sel("isKeyWindow"))
+	visible := send[bool](window, sel("isVisible"))
+	key := send[bool](window, sel("isKeyWindow"))
 	app := objc.ID(class("NSApplication")).Send(sel("sharedApplication"))
-	active := objc.Send[bool](app, sel("isActive"))
+	active := send[bool](app, sel("isActive"))
 	if shouldHideAfterDrag(visible, accepted, key, active, p.pinned, suppressPanelBlur.Load()) {
 		p.cx.Emit("blurHide", nil)
 	}
@@ -193,7 +193,7 @@ func (p *Panel) syncTableFrame() {
 	if len(p.rowHeights) != len(p.rows) || p.rowHeightsWidth != p.rowWidth() {
 		p.recomputeRowHeights()
 	}
-	spacing := sendSize(p.table, sel("intercellSpacing")).Height
+	spacing := send[CGSize](p.table, sel("intercellSpacing")).Height
 	height := historyTableContentHeight(p.rowHeights, spacing)
 	if height < viewport.Size.Height {
 		height = viewport.Size.Height
@@ -300,7 +300,7 @@ func cancelPendingClick(table objc.ID) {
 }
 
 func doubleClickDelay() float64 {
-	delay := objc.Send[float64](objc.ID(class("NSEvent")), sel("doubleClickInterval"))
+	delay := send[float64](objc.ID(class("NSEvent")), sel("doubleClickInterval"))
 	if delay < 0.2 {
 		delay = 0.2
 	}
@@ -324,7 +324,7 @@ func (p *Panel) handleCommandKey(key uint16, flags uint64) bool {
 		return false
 	}
 	window := p.view.Send(sel("window"))
-	if window == 0 || !objc.Send[bool](window, sel("isKeyWindow")) {
+	if window == 0 || !send[bool](window, sel("isKeyWindow")) {
 		return false
 	}
 	if key == keyK {

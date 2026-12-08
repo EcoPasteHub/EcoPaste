@@ -24,18 +24,18 @@ func RunningApps() []RunningApp {
 	var apps []RunningApp
 	onMain(func() {
 		workspace := objc.ID(class("NSWorkspace")).Send(sel("sharedWorkspace"))
-		running := objc.Send[objc.ID](workspace, sel("runningApplications"))
+		running := send[objc.ID](workspace, sel("runningApplications"))
 		if running == 0 {
 			return
 		}
-		count := objc.Send[uint](running, sel("count"))
+		count := send[uint](running, sel("count"))
 		seen := make(map[string]struct{}, count)
 		for i := uint(0); i < count; i++ {
-			app := objc.Send[objc.ID](running, sel("objectAtIndex:"), i)
-			if app == 0 || objc.Send[int64](app, sel("activationPolicy")) != activationPolicyRegular {
+			app := send[objc.ID](running, sel("objectAtIndex:"), i)
+			if app == 0 || send[int64](app, sel("activationPolicy")) != activationPolicyRegular {
 				continue
 			}
-			bundleID := goString(objc.Send[objc.ID](app, sel("bundleIdentifier")))
+			bundleID := goString(send[objc.ID](app, sel("bundleIdentifier")))
 			if bundleID == "" {
 				continue
 			}
@@ -43,13 +43,13 @@ func RunningApps() []RunningApp {
 				continue
 			}
 			seen[bundleID] = struct{}{}
-			name := goString(objc.Send[objc.ID](app, sel("localizedName")))
+			name := goString(send[objc.ID](app, sel("localizedName")))
 			if name == "" {
 				name = bundleID
 			}
 			path := ""
-			if url := objc.Send[objc.ID](app, sel("bundleURL")); url != 0 {
-				path = goString(objc.Send[objc.ID](url, sel("path")))
+			if url := send[objc.ID](app, sel("bundleURL")); url != 0 {
+				path = goString(send[objc.ID](url, sel("path")))
 			}
 			apps = append(apps, RunningApp{BundleID: bundleID, Name: name, Path: path})
 		}
@@ -89,7 +89,7 @@ func ResolveApp(path string) (RunningApp, error) {
 
 	result := RunningApp{Path: path}
 	onMain(func() {
-		bundle := objc.Send[objc.ID](objc.ID(class("NSBundle")), sel("bundleWithPath:"), nsString(path))
+		bundle := send[objc.ID](objc.ID(class("NSBundle")), sel("bundleWithPath:"), nsString(path))
 		if bundle == 0 {
 			return
 		}
@@ -134,9 +134,9 @@ func bundleDisplayName(bundle objc.ID) string {
 }
 
 func bundleString(bundle objc.ID, dictionary objc.SEL, key string) string {
-	info := objc.Send[objc.ID](bundle, dictionary)
+	info := send[objc.ID](bundle, dictionary)
 	if info == 0 {
 		return ""
 	}
-	return goString(objc.Send[objc.ID](info, sel("objectForKey:"), nsString(key)))
+	return goString(send[objc.ID](info, sel("objectForKey:"), nsString(key)))
 }

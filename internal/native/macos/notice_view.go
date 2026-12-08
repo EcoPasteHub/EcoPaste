@@ -196,7 +196,7 @@ func (c *noticeCard) measure(width float64) float64 {
 }
 
 func noticeLabelHeight(label objc.ID, width, minimum, maximum float64) float64 {
-	size := sendSize(label.Send(sel("cell")), sel("cellSizeForBounds:"),
+	size := send[CGSize](label.Send(sel("cell")), sel("cellSizeForBounds:"),
 		CGRect{Size: CGSize{Width: max(width, 1), Height: 1000}})
 	return min(maximum, max(minimum, math.Ceil(size.Height)))
 }
@@ -235,7 +235,7 @@ func (c *noticeCard) paintPosition() {
 }
 
 func (c *noticeCard) currentFrame() CGRect {
-	frame := sendRect(c.view, sel("frame"))
+	frame := send[CGRect](c.view, sel("frame"))
 	if !reduceMotionEnabled() {
 		frame.Origin.Y += 6 * (1 - c.appearance.value)
 	}
@@ -308,7 +308,7 @@ func (c *noticeCard) syncVisibility(status toast.Status) {
 
 func (c *noticeCard) refreshAppearance() {
 	workspace := objc.ID(class("NSWorkspace")).Send(sel("sharedWorkspace"))
-	opaque := objc.Send[bool](workspace, sel("accessibilityDisplayShouldReduceTransparency"))
+	opaque := send[bool](workspace, sel("accessibilityDisplayShouldReduceTransparency"))
 	c.material.Send(sel("setHidden:"), opaque)
 	background := objc.ID(classNSColor).Send(sel("clearColor"))
 	if opaque {
@@ -364,9 +364,9 @@ func noticeIconColor(kind NoticeKind) core.Color {
 	}
 	color := objc.ID(classNSColor).Send(sel(name)).Send(sel("colorUsingColorSpace:"),
 		objc.ID(class("NSColorSpace")).Send(sel("sRGBColorSpace")))
-	r := uint32(objc.Send[float64](color, sel("redComponent")) * 255)
-	g := uint32(objc.Send[float64](color, sel("greenComponent")) * 255)
-	b := uint32(objc.Send[float64](color, sel("blueComponent")) * 255)
+	r := uint32(send[float64](color, sel("redComponent")) * 255)
+	g := uint32(send[float64](color, sel("greenComponent")) * 255)
+	b := uint32(send[float64](color, sel("blueComponent")) * 255)
 	return core.RGB(r<<16 | g<<8 | b)
 }
 

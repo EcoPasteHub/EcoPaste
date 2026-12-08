@@ -62,7 +62,7 @@ func autostartStatus() (int64, error) {
 	}
 	var status int64
 	onMain(func() {
-		status = objc.Send[int64](service, sel("status"))
+		status = send[int64](service, sel("status"))
 	})
 	return status, nil
 }
@@ -80,7 +80,7 @@ func setAutostart(enabled bool) error {
 		action = sel("unregisterAndReturnError:")
 	}
 	onMain(func() {
-		ok = objc.Send[bool](service, action, objc.ID(0))
+		ok = send[bool](service, action, objc.ID(0))
 	})
 	if ok {
 		return nil

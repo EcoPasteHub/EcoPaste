@@ -51,11 +51,11 @@ func setFileRowLabelText(label objc.ID, entry HistoryFile, tokens []string, sele
 	if attr == 0 {
 		attr = objc.ID(class("NSMutableAttributedString")).Send(sel("alloc")).
 			Send(sel("initWithString:"), nsString(entry.Name)).Send(sel("autorelease"))
-		full := NSRange{Length: uint64(objc.Send[uint](attr, sel("length")))}
+		full := NSRange{Length: uint64(send[uint](attr, sel("length")))}
 		attr.Send(sel("addAttribute:value:range:"), nsString("NSFont"), font, full)
 		attr.Send(sel("addAttribute:value:range:"), nsString("NSColor"), color, full)
 	}
-	full := NSRange{Length: uint64(objc.Send[uint](attr, sel("length")))}
+	full := NSRange{Length: uint64(send[uint](attr, sel("length")))}
 	// Attributed text uses its paragraph's truncation instead of the cell's setting.
 	paragraph := objc.ID(class("NSMutableParagraphStyle")).Send(sel("new"))
 	paragraph.Send(sel("setLineBreakMode:"), int64(4))

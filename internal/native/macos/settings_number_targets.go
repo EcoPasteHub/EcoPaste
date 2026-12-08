@@ -13,7 +13,7 @@ func registerNumberInputTargets() {
 			{Cmd: sel("mouseDown:"), Fn: func(self objc.ID, _ objc.SEL, _ objc.ID) {
 				if n := numberInputs[self]; n != nil {
 					n.beginEditing()
-					if window := objc.Send[objc.ID](self, sel("window")); window != 0 {
+					if window := send[objc.ID](self, sel("window")); window != 0 {
 						window.Send(sel("makeFirstResponder:"), n.field)
 					}
 				}
@@ -68,17 +68,17 @@ func registerNumberInputTargets() {
 	numberTextFieldDelegateClass, err = objc.RegisterClass("EcoPasteNumberTextFieldDelegate", class("NSObject"), nil, nil,
 		[]objc.MethodDef{
 			{Cmd: sel("controlTextDidBeginEditing:"), Fn: func(_ objc.ID, _ objc.SEL, notification objc.ID) {
-				if n := numberTextFields[objc.Send[objc.ID](notification, sel("object"))]; n != nil {
+				if n := numberTextFields[send[objc.ID](notification, sel("object"))]; n != nil {
 					n.beginEditing()
 				}
 			}},
 			{Cmd: sel("controlTextDidChange:"), Fn: func(_ objc.ID, _ objc.SEL, notification objc.ID) {
-				if n := numberTextFields[objc.Send[objc.ID](notification, sel("object"))]; n != nil && n.editing {
+				if n := numberTextFields[send[objc.ID](notification, sel("object"))]; n != nil && n.editing {
 					n.sanitizeText()
 				}
 			}},
 			{Cmd: sel("controlTextDidEndEditing:"), Fn: func(_ objc.ID, _ objc.SEL, notification objc.ID) {
-				if n := numberTextFields[objc.Send[objc.ID](notification, sel("object"))]; n != nil {
+				if n := numberTextFields[send[objc.ID](notification, sel("object"))]; n != nil {
 					n.endEditing()
 				}
 			}},
@@ -91,21 +91,21 @@ func registerNumberInputTargets() {
 	numberTextObserverClass, err = objc.RegisterClass("EcoPasteNumberTextObserver", class("NSObject"), nil, nil,
 		[]objc.MethodDef{
 			{Cmd: sel("textDidBeginEditing:"), Fn: func(_ objc.ID, _ objc.SEL, notification objc.ID) {
-				editor := objc.Send[objc.ID](notification, sel("object"))
+				editor := send[objc.ID](notification, sel("object"))
 				if n := numberInputForEditor(editor); n != nil {
 					numberEditors[editor] = n
 					n.beginEditing()
 				}
 			}},
 			{Cmd: sel("textDidEndEditing:"), Fn: func(_ objc.ID, _ objc.SEL, notification objc.ID) {
-				editor := objc.Send[objc.ID](notification, sel("object"))
+				editor := send[objc.ID](notification, sel("object"))
 				if n := numberEditors[editor]; n != nil {
 					delete(numberEditors, editor)
 					n.endEditing()
 				}
 			}},
 			{Cmd: sel("textViewSelectionDidChange:"), Fn: func(_ objc.ID, _ objc.SEL, notification objc.ID) {
-				editor := objc.Send[objc.ID](notification, sel("object"))
+				editor := send[objc.ID](notification, sel("object"))
 				if n := numberInputForEditor(editor); n != nil {
 					numberEditors[editor] = n
 					n.beginEditing()
@@ -154,7 +154,7 @@ func registerNumberInputTargets() {
 
 func numberInputForEditor(editor objc.ID) *numberInput {
 	for _, n := range numberInputs {
-		if objc.Send[objc.ID](n.field, sel("currentEditor")) == editor {
+		if send[objc.ID](n.field, sel("currentEditor")) == editor {
 			return n
 		}
 	}

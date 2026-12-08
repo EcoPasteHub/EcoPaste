@@ -68,7 +68,7 @@ func (v *SettingsView) selectedCaptureKey() string {
 	if v.captureTable == 0 {
 		return ""
 	}
-	row := int(objc.Send[int64](v.captureTable, sel("selectedRow")))
+	row := int(send[int64](v.captureTable, sel("selectedRow")))
 	if row < 0 || row >= len(v.captureOrder) {
 		return ""
 	}

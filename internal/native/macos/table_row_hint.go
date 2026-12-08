@@ -23,11 +23,11 @@ func firstVisibleRow(table objc.ID) int {
 	if table == 0 {
 		return 0
 	}
-	visible := sendRect(table, sel("visibleRect"))
+	visible := send[CGRect](table, sel("visibleRect"))
 	if visible.Size.Height <= 0 {
 		return 0
 	}
-	rows := objc.Send[NSRange](table, sel("rowsInRect:"), visible)
+	rows := send[NSRange](table, sel("rowsInRect:"), visible)
 	if rows.Length == 0 {
 		return 0
 	}
@@ -60,14 +60,14 @@ func applyRowIconHint(cell objc.ID, active bool) {
 	}
 	show := active && goString(badge.Send(sel("identifier"))) != ""
 	hidden := !show
-	if objc.Send[bool](badge, sel("isHidden")) != hidden {
+	if send[bool](badge, sel("isHidden")) != hidden {
 		badge.Send(sel("setHidden:"), hidden)
 	}
 	alpha := 1.0
 	if show {
 		alpha = 0
 	}
-	if objc.Send[float64](icon, sel("alphaValue")) != alpha {
+	if send[float64](icon, sel("alphaValue")) != alpha {
 		icon.Send(sel("setAlphaValue:"), alpha)
 	}
 }

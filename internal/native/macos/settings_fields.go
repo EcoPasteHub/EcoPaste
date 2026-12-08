@@ -158,7 +158,7 @@ func (v *SettingsView) layoutPopup(field *settingsField) {
 		return
 	}
 	width := settingsPopupWidth(settingsPopupTitle(field.control))
-	frame := sendRect(field.control, sel("frame"))
+	frame := send[CGRect](field.control, sel("frame"))
 	frame.Origin.X = settingsContentX + settingsContentWidth - settingsRowInset - width
 	frame.Size.Width = width
 	field.control.Send(sel("setFrame:"), frame)
@@ -171,7 +171,7 @@ func (v *SettingsView) rebuildPopup(field *settingsField) {
 		return
 	}
 	selected := ""
-	if index := int(objc.Send[int64](field.control, sel("indexOfSelectedItem"))); index >= 0 && index < len(field.options) {
+	if index := int(send[int64](field.control, sel("indexOfSelectedItem"))); index >= 0 && index < len(field.options) {
 		selected = field.options[index]
 	}
 	field.control.Send(sel("removeAllItems"))
@@ -220,7 +220,7 @@ func (v *SettingsView) addField(content, control objc.ID, field *settingsField) 
 }
 
 func (v *SettingsView) fieldFor(sender objc.ID) *settingsField {
-	tag := int(objc.Send[int64](sender, sel("tag")))
+	tag := int(send[int64](sender, sel("tag")))
 	if tag < 1 || tag > len(v.fields) {
 		return nil
 	}

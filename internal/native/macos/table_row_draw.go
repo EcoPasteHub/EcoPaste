@@ -37,7 +37,7 @@ func setHistoryRowSelected(cell objc.ID, selected bool) {
 
 func historyRowSelected(cell objc.ID) bool {
 	value := objc.ID(objcGetAssociatedObject(uintptr(cell), uintptr(unsafe.Pointer(&associatedRowSelectedKey))))
-	return value != 0 && objc.Send[bool](value, sel("boolValue"))
+	return value != 0 && send[bool](value, sel("boolValue"))
 }
 
 func historyRowHoveredVal(cell objc.ID) float64 {
@@ -88,7 +88,7 @@ func historyRowSelectionRect(rect CGRect) CGRect {
 // width would leave no right margin beside the scroll edge.
 func visibleRowWidth(view objc.ID) CGRect {
 	rect := bounds(view)
-	visible := sendRect(view, sel("visibleRect"))
+	visible := send[CGRect](view, sel("visibleRect"))
 	if visible.Size.Width <= 0 {
 		return rect
 	}

@@ -74,14 +74,14 @@ func (p *Panel) searchFieldFocused() bool {
 		return false
 	}
 	window := p.view.Send(sel("window"))
-	if window == 0 || !objc.Send[bool](window, sel("isKeyWindow")) {
+	if window == 0 || !send[bool](window, sel("isKeyWindow")) {
 		return false
 	}
-	responder := objc.Send[objc.ID](window, sel("firstResponder"))
+	responder := send[objc.ID](window, sel("firstResponder"))
 	if responder == p.search {
 		return true
 	}
-	editor := objc.Send[objc.ID](p.search, sel("currentEditor"))
+	editor := send[objc.ID](p.search, sel("currentEditor"))
 	return editor != 0 && responder == editor
 }
 
@@ -89,11 +89,11 @@ func (p *Panel) searchFieldFocused() bool {
 // the search field. Claiming keys during composition would break candidate
 // selection and IME confirmation, so the list handlers yield to the editor.
 func (p *Panel) searchHasMarkedText() bool {
-	editor := objc.Send[objc.ID](p.search, sel("currentEditor"))
+	editor := send[objc.ID](p.search, sel("currentEditor"))
 	if editor == 0 {
 		return false
 	}
-	return objc.Send[bool](editor, sel("hasMarkedText"))
+	return send[bool](editor, sel("hasMarkedText"))
 }
 
 func (p *Panel) searchText() string {

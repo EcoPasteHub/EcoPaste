@@ -32,16 +32,16 @@ func panelDragWindow(p *Panel, window objc.ID, click func()) objc.ID {
 	}
 	window.Send(sel("makeKeyWindow"))
 	start := mouseLocation()
-	origin := sendRect(window, sel("frame")).Origin
+	origin := send[CGRect](window, sel("frame")).Origin
 	moved := false
 	block := apple.NewBlock(func(_ objc.Block, event objc.ID) objc.ID {
-		switch objc.Send[int64](event, sel("type")) {
+		switch send[int64](event, sel("type")) {
 		case eventLeftMouseDown:
 			// A press without its mouse-up leaves a stale monitor behind;
 			// the next press ends it instead of dragging the panel.
 			endPanelDrag(p)
 		case eventLeftMouseDragged:
-			if !objc.Send[bool](window, sel("isVisible")) {
+			if !send[bool](window, sel("isVisible")) {
 				endPanelDrag(p)
 				return event
 			}

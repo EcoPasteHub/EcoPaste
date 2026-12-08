@@ -14,7 +14,7 @@ func FileIconPNG(path string) []byte {
 	var out []byte
 	onMain(func() {
 		workspace := objc.ID(class("NSWorkspace")).Send(sel("sharedWorkspace"))
-		image := objc.Send[objc.ID](workspace, sel("iconForFile:"), nsString(path))
+		image := send[objc.ID](workspace, sel("iconForFile:"), nsString(path))
 		if image == 0 {
 			return
 		}

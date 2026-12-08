@@ -70,7 +70,7 @@ func PanelFrameOf() (PanelFrame, bool) {
 			if window == 0 {
 				continue
 			}
-			rect := sendRect(window, sel("frame"))
+			rect := send[CGRect](window, sel("frame"))
 			frame = PanelFrame{X: rect.Origin.X, Y: rect.Origin.Y, Width: rect.Size.Width, Height: rect.Size.Height}
 			ok = true
 			return
@@ -92,7 +92,7 @@ func applyPlacement(p *Panel) {
 	if window == 0 {
 		return
 	}
-	frame := sendRect(window, sel("frame"))
+	frame := send[CGRect](window, sel("frame"))
 	// Place the panel together with the capsule window above it so the
 	// child never ends up off screen.
 	size := frame.Size
@@ -221,17 +221,17 @@ func centerDialogOrigin(size CGSize, panel PanelFrame, screens []ScreenBounds) C
 }
 
 func mouseLocation() CGPoint {
-	return objc.Send[CGPoint](objc.ID(class("NSEvent")), sel("mouseLocation"))
+	return send[CGPoint](objc.ID(class("NSEvent")), sel("mouseLocation"))
 }
 
 func screensBounds() []ScreenBounds {
 	screens := objc.ID(class("NSScreen")).Send(sel("screens"))
-	count := int(objc.Send[int64](screens, sel("count")))
+	count := int(send[int64](screens, sel("count")))
 	bounds := make([]ScreenBounds, 0, count)
 	for i := range count {
 		screen := screens.Send(sel("objectAtIndex:"), int64(i))
 		bounds = append(bounds, ScreenBounds{
-			Frame: sendRect(screen, sel("frame")),
+			Frame: send[CGRect](screen, sel("frame")),
 		})
 	}
 	return bounds

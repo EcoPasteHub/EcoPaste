@@ -20,14 +20,14 @@ func AppIconPNG(bundleID string) []byte {
 	onMain(func() {
 		running := objc.ID(class("NSRunningApplication")).
 			Send(sel("runningApplicationsWithBundleIdentifier:"), nsString(bundleID))
-		if running == 0 || objc.Send[uint](running, sel("count")) == 0 {
+		if running == 0 || send[uint](running, sel("count")) == 0 {
 			return
 		}
 		app := running.Send(sel("objectAtIndex:"), uint(0))
 		if app == 0 {
 			return
 		}
-		out = imagePNG(objc.Send[objc.ID](app, sel("icon")), iconPixels)
+		out = imagePNG(send[objc.ID](app, sel("icon")), iconPixels)
 	})
 	return out
 }
@@ -40,7 +40,7 @@ func AppIconForPath(path string) []byte {
 	}
 	var out []byte
 	onMain(func() {
-		image := objc.Send[objc.ID](objc.ID(class("NSWorkspace")).Send(sel("sharedWorkspace")),
+		image := send[objc.ID](objc.ID(class("NSWorkspace")).Send(sel("sharedWorkspace")),
 			sel("iconForFile:"), nsString(path))
 		out = imagePNG(image, iconPixels)
 	})

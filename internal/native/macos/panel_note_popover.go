@@ -71,7 +71,7 @@ func registerNotePopoverClasses() error {
 			// before that on the first open, leaving a first responder with no
 			// editing session and no caret.
 			{Cmd: sel("popoverDidShow:"), Fn: func(_ objc.ID, _ objc.SEL, note objc.ID) {
-				p := panelsByNotePopover[objc.Send[objc.ID](note, sel("object"))]
+				p := panelsByNotePopover[send[objc.ID](note, sel("object"))]
 				if p != nil {
 					p.focusNoteArea()
 				}
@@ -190,7 +190,7 @@ func (p *Panel) refreshNotePopoverText() {
 }
 
 func (p *Panel) notePopoverActive() bool {
-	return p.notePopover != 0 && objc.Send[bool](p.notePopover, sel("isShown"))
+	return p.notePopover != 0 && send[bool](p.notePopover, sel("isShown"))
 }
 
 // showNotePopover edits the note of rowID. When rowID is empty it falls back
@@ -234,8 +234,8 @@ func (p *Panel) notePopoverAnchor(rowID string) (CGRect, uint64) {
 	frame := bounds(p.view)
 	centerY := frame.Size.Height / 2
 	if index := p.rowIndex(rowID); index >= 0 {
-		rowRect := sendRect(p.table, sel("rectOfRow:"), int64(index))
-		inView := sendRect(p.table, sel("convertRect:toView:"), rowRect, p.view)
+		rowRect := send[CGRect](p.table, sel("rectOfRow:"), int64(index))
+		inView := send[CGRect](p.table, sel("convertRect:toView:"), rowRect, p.view)
 		centerY = inView.Origin.Y + inView.Size.Height/2
 	}
 	centerY = min(max(centerY, 0), frame.Size.Height)
@@ -243,7 +243,7 @@ func (p *Panel) notePopoverAnchor(rowID string) (CGRect, uint64) {
 	rect := CGRect{Origin: CGPoint{X: frame.Size.Width - 1, Y: centerY - 1}, Size: CGSize{Width: 1, Height: 2}}
 	edge := uint64(2) // NSMaxXEdge
 	if window := p.view.Send(sel("window")); window != 0 {
-		win := sendRect(window, sel("frame"))
+		win := send[CGRect](window, sel("frame"))
 		rightRoom, leftRoom := 0.0, 0.0
 		if screen, ok := screenForRect(win, screensBounds()); ok {
 			rightRoom = screen.Frame.Origin.X + screen.Frame.Size.Width - (win.Origin.X + win.Size.Width)
@@ -288,7 +288,7 @@ func (p *Panel) dismissNotePopover(programmatic bool) {
 }
 
 func panelNotePopoverDidClose(_ objc.ID, _ objc.SEL, note objc.ID) {
-	popover := objc.Send[objc.ID](note, sel("object"))
+	popover := send[objc.ID](note, sel("object"))
 	p := panelsByNotePopover[popover]
 	if p == nil {
 		return
@@ -300,14 +300,14 @@ func panelNotePopoverDidClose(_ objc.ID, _ objc.SEL, note objc.ID) {
 	}
 	window := p.view.Send(sel("window"))
 	if programmatic {
-		if window != 0 && objc.Send[bool](window, sel("isVisible")) {
+		if window != 0 && send[bool](window, sel("isVisible")) {
 			window.Send(sel("makeKeyWindow"))
 			window.Send(sel("makeFirstResponder:"), p.search)
 		}
 		return
 	}
-	if window != 0 && !objc.Send[bool](window, sel("isKeyWindow")) &&
-		!p.pinned && objc.Send[bool](window, sel("isVisible")) {
+	if window != 0 && !send[bool](window, sel("isKeyWindow")) &&
+		!p.pinned && send[bool](window, sel("isVisible")) {
 		p.cx.Emit("blurHide", nil)
 	}
 }

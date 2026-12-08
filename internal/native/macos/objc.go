@@ -123,7 +123,7 @@ func goString(id objc.ID) string {
 	if id == 0 {
 		return ""
 	}
-	p := objc.Send[*byte](id, sel("UTF8String"))
+	p := send[*byte](id, sel("UTF8String"))
 	if p == nil {
 		return ""
 	}
@@ -143,7 +143,7 @@ func setFrame(view objc.ID, x, y, width, height float64) {
 }
 
 func bounds(view objc.ID) CGRect {
-	return sendRect(view, sel("bounds"))
+	return send[CGRect](view, sel("bounds"))
 }
 
 func systemFont(size float64) objc.ID {
@@ -176,39 +176,45 @@ func sendSuper[T any](self objc.ID, own objc.Class, cmd objc.SEL, args ...any) T
 	return fn(&superReceiver{receiver: self, class: own}, cmd, args...)
 }
 
+// sendBindings keeps one registered C binding per result type. purego's
+// generic objc.Send registers its wrapper again on every call, which costs a
+// reflection round trip and a dozen allocations per message; view code sends
+// hundreds of messages per reload.
 var (
-	sendRectOnce sync.Once
-	sendRectFn   func(id objc.ID, selector objc.SEL, args ...any) CGRect
-	sendSizeOnce sync.Once
-	sendSizeFn   func(id objc.ID, selector objc.SEL, args ...any) CGSize
+	sendMu       sync.Mutex
+	sendBindings sync.Map
 )
 
-// sendRect sends a message that returns a CGRect through one registered
-// binding. purego's generic Send registers its C wrapper again on every
-// call, which costs a reflection round trip per message; layout and text
-// measurement send many of these.
-func sendRect(id objc.ID, selector objc.SEL, args ...any) CGRect {
-	sendRectOnce.Do(func() {
-		symbol := msgSendSymbol
-		if runtime.GOARCH == "amd64" {
-			// amd64 returns structures larger than 16 bytes through a
-			// hidden pointer and needs the stret entry point.
-			if stret, err := purego.Dlsym(objcLibrary, "objc_msgSend_stret"); err == nil {
-				symbol = stret
-			}
+// send sends selector to id and returns the result as T. args are passed to
+// objc_msgSend unchanged, so they must already be C-compatible values.
+func send[T any](id objc.ID, selector objc.SEL, args ...any) T {
+	var fn func(objc.ID, objc.SEL, ...any) T
+	key := reflect.TypeOf(fn)
+	if cached, ok := sendBindings.Load(key); ok {
+		return cached.(func(objc.ID, objc.SEL, ...any) T)(id, selector, args...)
+	}
+	sendMu.Lock()
+	defer sendMu.Unlock()
+	if cached, ok := sendBindings.Load(key); ok {
+		return cached.(func(objc.ID, objc.SEL, ...any) T)(id, selector, args...)
+	}
+	symbol := msgSendSymbol
+	if runtime.GOARCH == "amd64" && returnsLargeStruct[T]() {
+		// amd64 returns structures larger than 16 bytes through a hidden
+		// pointer and needs the stret entry point.
+		if stret, err := purego.Dlsym(objcLibrary, "objc_msgSend_stret"); err == nil {
+			symbol = stret
 		}
-		purego.RegisterFunc(&sendRectFn, symbol)
-	})
-	return sendRectFn(id, selector, args...)
+	}
+	var bound func(objc.ID, objc.SEL, ...any) T
+	purego.RegisterFunc(&bound, symbol)
+	sendBindings.Store(key, bound)
+	return bound(id, selector, args...)
 }
 
-// sendSize sends a message that returns a CGSize through one registered
-// binding; CGSize is 16 bytes and returns in registers on amd64 too.
-func sendSize(id objc.ID, selector objc.SEL, args ...any) CGSize {
-	sendSizeOnce.Do(func() {
-		purego.RegisterFunc(&sendSizeFn, msgSendSymbol)
-	})
-	return sendSizeFn(id, selector, args...)
+func returnsLargeStruct[T any]() bool {
+	returnType := reflect.TypeOf((*T)(nil)).Elem()
+	return returnType.Kind() == reflect.Struct && returnType.Size() > 16
 }
 
 // selectorCache holds one registration per selector name. Object names never

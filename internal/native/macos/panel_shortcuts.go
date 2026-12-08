@@ -108,7 +108,7 @@ func (p *Panel) refreshShortcutHelp() {
 // popover opens below the button when the screen has room and above it,
 // pointing at the button's top edge, otherwise.
 func (p *Panel) toggleShortcutHelp() {
-	if p.shortcutPopover != 0 && objc.Send[bool](p.shortcutPopover, sel("isShown")) {
+	if p.shortcutPopover != 0 && send[bool](p.shortcutPopover, sel("isShown")) {
 		p.shortcutPopover.Send(sel("close"))
 		return
 	}

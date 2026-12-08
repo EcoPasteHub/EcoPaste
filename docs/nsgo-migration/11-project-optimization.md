@@ -283,11 +283,14 @@ token 前缀检查改为单遍扫描首字节，不再对 9 个前缀各做一�
 
 对应改动：
 
-1. `objc.go`：`sel` 改为 `sync.Map` 缓存的选择器注册，选择器名在进程内不变，缓存项上界即字面量数量；新增 `sendRect`/`sendSize`，用 `sync.Once` 各注册一次 `objc_msgSend` 绑定（amd64 下 `CGRect` 走 `objc_msgSend_stret`），并把 59 处 `objc.Send[CGRect]`/`[CGSize]` 调用点改用它们；`sendSuper` 改为按泛型实例缓存绑定，AppKit 每次悬停与焦点变化回调不再重新注册。
+1. `objc.go`：`sel` 改为 `sync.Map` 缓存的选择器注册，选择器名在进程内不变，缓存项上界即字面量数量；新增泛型 `send[T]`，按结果类型各注册一次 `objc_msgSend` 绑定（amd64 下大于 16 字节的结构体走 `objc_msgSend_stret`），并把包内 237 处 `objc.Send[...]` 调用点全部改用它；`sendSuper` 改为按泛型实例缓存绑定，AppKit 每次悬停与焦点变化回调不再重新注册。
 2. `table_row.go`：新增 `rowTextStyle`，按 `(size, weight)` 保留一次字体、`{NSFont: font}` 属性字典与行高；`historyRowFont`/`historyRowFontWeight` 改为取缓存。字体与属性字典 retain 后随进程存活（当前 3 种样式）。
 3. `table_row_layout.go`：`wrappedLines` 接收 `rowTextStyle`，不再每次构造属性字典或查询字体；`maxLines == 1` 时直接返回 1 —— 高度已被限制为一行，换行结果不可能改变它。
 
-效果（同一基准，80 行、缓存全未命中）：**8.2 ms → 5.7 ms（-31%）**、**466 KB → 76 KB（-84%）**、**19 286 → 1 766 次分配（-91%）**。热路径（行高缓存命中）不受影响。新增 `BenchmarkMeasureEightyTextRows` 固定这条冷路径，防止后续回退。
+效果（同一基准，80 行、缓存全未命中）：**8.4 ms → 5.7 ms（-31%）**、**466 KB → 76 KB（-84%）**、**19 286 → 1 766 次分配（-91%）**。热路径（行高缓存命中）不受影响。
 
-验证：`gofmt -l`、`go vet ./...`、`staticcheck ./internal/native/macos`、`go test ./internal/native/macos`（含行高、布局与绘制用例）、`go test ./internal/ui ./internal/app`、`go build ./...`、`nsgo check`、`nsgo build`（开发 bundle id）通过；未在真机上逐步点击面板，行高数值由既有用例与基准覆盖，界面观感留待人工回归。
+`send[T]` 的收益集中在往返频繁的消息上：单元格填充基准（`BenchmarkFillAndLayoutRow`）从约 217 µs 降到约 215 µs/次，差异接近噪声，因为该路径多数消息本来就返回 `objc.ID`、不走泛型 `Send`；真正的减负在 237 个调用点不再每次反射注册，且删除了 `sendRect`/`sendSize` 两个临时封装。
 
+新增 `BenchmarkMeasureEightyTextRows`（80 行冷测量）与 `BenchmarkFillAndLayoutRow`（单行填充 + 布局）固定这两条主线程路径，防止后续回退。
+
+验证：`gofmt -l`、`go build ./...`、`go vet ./internal/native/macos`、`staticcheck ./internal/native/macos`、`go test ./internal/native/macos`（含行高、布局、绘制与资源用例）、`go test ./internal/ui`、`nsgo check`、`nsgo build`（开发 bundle id）通过。仓库工作区另有他人未提交的 source apps 模式改动，`internal/app`、`internal/settings` 的测试在其改完前无法编译，与本模块无关；本模块只改了 `internal/native/macos` 与本文件。

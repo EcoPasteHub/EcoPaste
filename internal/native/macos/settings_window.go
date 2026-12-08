@@ -14,9 +14,9 @@ func (v *SettingsView) resizeWindow(animated bool) {
 	if window == 0 {
 		return
 	}
-	frame := sendRect(window, sel("frame"))
+	frame := send[CGRect](window, sel("frame"))
 	contentView := window.Send(sel("contentView"))
-	contentHeight := sendRect(contentView, sel("frame")).Size.Height
+	contentHeight := send[CGRect](contentView, sel("frame")).Size.Height
 	chromeHeight := max(0.0, frame.Size.Height-contentHeight)
 	screen := window.Send(sel("screen"))
 	if screen == 0 {
@@ -24,7 +24,7 @@ func (v *SettingsView) resizeWindow(animated bool) {
 	}
 	visible := CGRect{Size: CGSize{Width: settingsWidth, Height: settingsMaximumContentHeight + chromeHeight + 2*settingsScreenMargin}}
 	if screen != 0 {
-		visible = sendRect(screen, sel("visibleFrame"))
+		visible = send[CGRect](screen, sel("visibleFrame"))
 	}
 	maxContentHeight := min(settingsMaximumContentHeight, visible.Size.Height-chromeHeight-2*settingsScreenMargin)
 	maxContentHeight = max(1.0, maxContentHeight)
@@ -35,10 +35,10 @@ func (v *SettingsView) resizeWindow(animated bool) {
 	v.targetWindowHeight = targetHeight
 
 	contentRect := CGRect{Size: CGSize{Width: settingsWidth, Height: targetHeight}}
-	windowFrame := sendRect(window, sel("frameRectForContentRect:"), contentRect)
+	windowFrame := send[CGRect](window, sel("frameRectForContentRect:"), contentRect)
 	frame = settingsFrameAtHeight(frame, windowFrame.Size.Height, visible)
 
-	if !animated || !objc.Send[bool](window, sel("isVisible")) || reduceMotionEnabled() {
+	if !animated || !send[bool](window, sel("isVisible")) || reduceMotionEnabled() {
 		window.Send(sel("setFrame:display:"), frame, true)
 		return
 	}

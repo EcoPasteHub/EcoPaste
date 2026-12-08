@@ -23,7 +23,7 @@ func searchFieldAcceptsFirstMouse(_ objc.ID, _ objc.SEL, _ objc.ID) bool {
 }
 
 func searchFieldMouseDown(self objc.ID, _ objc.SEL, event objc.ID) {
-	if window := objc.Send[objc.ID](self, sel("window")); window != 0 {
+	if window := send[objc.ID](self, sel("window")); window != 0 {
 		window.Send(sel("makeKeyWindow"))
 		window.Send(sel("makeFirstResponder:"), self)
 	}

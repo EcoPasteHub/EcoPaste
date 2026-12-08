@@ -172,7 +172,7 @@ func (h *noticeHost) sizeHUD(entries, live []toast.Entry[uint64, *noticeRecord],
 		}
 	}
 	height := max(60, bottom+noticeMargin)
-	frame := sendRect(noticeHUD, sel("frame"))
+	frame := send[CGRect](noticeHUD, sel("frame"))
 	if frame.Size.Height == height {
 		return
 	}
@@ -230,8 +230,8 @@ func positionNoticeHUD() {
 	if screen == 0 {
 		return
 	}
-	visible := sendRect(screen, sel("visibleFrame"))
-	frame := sendRect(noticeHUD, sel("frame"))
+	visible := send[CGRect](screen, sel("visibleFrame"))
+	frame := send[CGRect](noticeHUD, sel("frame"))
 	frame.Origin.X = visible.Origin.X + (visible.Size.Width-frame.Size.Width)/2
 	frame.Origin.Y = visible.Origin.Y + visible.Size.Height - frame.Size.Height - 24
 	noticeHUD.Send(sel("setFrame:display:"), frame, true)
@@ -245,11 +245,11 @@ func resetNoticeHUDScreen() {
 }
 
 func noticeScreenAtPointer() objc.ID {
-	point := objc.Send[CGPoint](objc.ID(class("NSEvent")), sel("mouseLocation"))
+	point := send[CGPoint](objc.ID(class("NSEvent")), sel("mouseLocation"))
 	screens := objc.ID(class("NSScreen")).Send(sel("screens"))
-	for index := uint(0); index < objc.Send[uint](screens, sel("count")); index++ {
+	for index := uint(0); index < send[uint](screens, sel("count")); index++ {
 		screen := screens.Send(sel("objectAtIndex:"), index)
-		if pointInRect(point, sendRect(screen, sel("frame"))) {
+		if pointInRect(point, send[CGRect](screen, sel("frame"))) {
 			return screen
 		}
 	}

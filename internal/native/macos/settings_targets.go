@@ -59,7 +59,7 @@ func settingsToggleChanged(_ objc.ID, _ objc.SEL, sender objc.ID) {
 	if field == nil {
 		return
 	}
-	on := objc.Send[int64](sender, sel("state")) == 1
+	on := send[int64](sender, sel("state")) == 1
 	v.cx.Emit("change", SettingsChange{Path: field.path, Value: on})
 }
 
@@ -72,7 +72,7 @@ func settingsPopupChanged(_ objc.ID, _ objc.SEL, sender objc.ID) {
 	if field == nil {
 		return
 	}
-	index := int(objc.Send[int64](sender, sel("indexOfSelectedItem")))
+	index := int(send[int64](sender, sel("indexOfSelectedItem")))
 	if index < 0 || index >= len(field.options) {
 		return
 	}

@@ -34,14 +34,14 @@ func (p *Panel) showPreviewAtSelection() {
 		defer func() { p.previewAnchorHide = false }()
 		// A tracking close must finish before another scroll can reveal the
 		// row again; an in-flight dismissal would race the next presentation.
-		animates := objc.Send[bool](p.previewPopover, sel("animates"))
+		animates := send[bool](p.previewPopover, sel("animates"))
 		p.previewPopover.Send(sel("setAnimates:"), false)
 		p.closePreview()
 		p.previewPopover.Send(sel("setAnimates:"), animates)
 		return
 	}
-	if objc.Send[bool](p.previewPopover, sel("isShown")) {
-		if sendRect(p.previewPopover, sel("positioningRect")) != anchor {
+	if send[bool](p.previewPopover, sel("isShown")) {
+		if send[CGRect](p.previewPopover, sel("positioningRect")) != anchor {
 			p.previewPopover.Send(sel("setPositioningRect:"), anchor)
 		}
 		return
@@ -50,7 +50,7 @@ func (p *Panel) showPreviewAtSelection() {
 }
 
 func (p *Panel) closePreview() {
-	if p.previewPopover != 0 && !p.previewClosing && objc.Send[bool](p.previewPopover, sel("isShown")) {
+	if p.previewPopover != 0 && !p.previewClosing && send[bool](p.previewPopover, sel("isShown")) {
 		p.previewClosing = true
 		p.previewPopover.Send(sel("close"))
 	}
@@ -62,14 +62,14 @@ func (p *Panel) previewAnchor() (CGRect, bool) {
 		return CGRect{}, false
 	}
 	window := p.table.Send(sel("window"))
-	if window == 0 || !objc.Send[bool](window, sel("isVisible")) {
+	if window == 0 || !send[bool](window, sel("isVisible")) {
 		return CGRect{}, false
 	}
 	// rectOfRow: uses document coordinates and does not depend on whether a
 	// virtualized cell exists. Keep that coordinate system for NSPopover so
 	// AppKit also tracks clip-view scrolling and window movement natively.
-	row := sendRect(p.table, sel("rectOfRow:"), int64(index))
-	viewport := sendRect(p.table, sel("visibleRect"))
+	row := send[CGRect](p.table, sel("rectOfRow:"), int64(index))
+	viewport := send[CGRect](p.table, sel("visibleRect"))
 	return visiblePreviewAnchor(row, viewport)
 }
 

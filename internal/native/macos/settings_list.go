@@ -19,7 +19,7 @@ func selectSettingsRowNoScroll(table objc.ID, row int) {
 // moveSelectedRow swaps the selected row with a neighbor and reports the
 // row's new index.
 func moveSelectedRow[T any](table objc.ID, rows []T, delta int) (int, bool) {
-	row := int(objc.Send[int64](table, sel("selectedRow")))
+	row := int(send[int64](table, sel("selectedRow")))
 	next := row + delta
 	if row < 0 || row >= len(rows) || next < 0 || next >= len(rows) {
 		return 0, false
@@ -48,7 +48,7 @@ func orderMoveEnabled(selected, total int) (bool, bool) {
 func updateSettingsMoveButtons(table, up, down objc.ID, total int) {
 	row := -1
 	if table != 0 {
-		row = int(objc.Send[int64](table, sel("selectedRow")))
+		row = int(send[int64](table, sel("selectedRow")))
 	}
 	upEnabled, downEnabled := orderMoveEnabled(row, total)
 	if up != 0 {

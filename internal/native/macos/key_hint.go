@@ -103,7 +103,7 @@ func drawKeyHintBadge(self objc.ID, _ objc.SEL, _ CGRect) {
 	attributes.Send(sel("setObject:forKey:"), font, nsString("NSFont"))
 	attributes.Send(sel("setObject:forKey:"), objc.ID(classNSColor).Send(sel("whiteColor")), nsString("NSColor"))
 
-	measured := sendSize(nsString(text), sel("sizeWithAttributes:"), attributes)
+	measured := send[CGSize](nsString(text), sel("sizeWithAttributes:"), attributes)
 	textRect := CGRect{
 		Origin: CGPoint{X: (rect.Size.Width - measured.Width) / 2, Y: (rect.Size.Height - measured.Height) / 2},
 		Size:   measured,
@@ -132,7 +132,7 @@ func (r *keyHintRef) show() {
 	if r.shown {
 		return
 	}
-	r.tint = objc.Send[objc.ID](r.button, sel("contentTintColor"))
+	r.tint = send[objc.ID](r.button, sel("contentTintColor"))
 	r.button.Send(sel("setContentTintColor:"), objc.ID(classNSColor).Send(sel("clearColor")))
 	r.badge.Send(sel("setHidden:"), false)
 	r.shown = true
@@ -143,8 +143,8 @@ func (r *keyHintRef) hide() {
 		return
 	}
 	r.badge.Send(sel("setHidden:"), true)
-	current := objc.Send[objc.ID](r.button, sel("contentTintColor"))
-	if current == 0 || objc.Send[bool](current, sel("isEqual:"), objc.ID(classNSColor).Send(sel("clearColor"))) {
+	current := send[objc.ID](r.button, sel("contentTintColor"))
+	if current == 0 || send[bool](current, sel("isEqual:"), objc.ID(classNSColor).Send(sel("clearColor"))) {
 		r.button.Send(sel("setContentTintColor:"), r.tint)
 	}
 	r.tint = 0

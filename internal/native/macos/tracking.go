@@ -10,11 +10,11 @@ const hoverTrackingOptions uint64 = 1 | 128 | 512
 // updates its geometry, so repeated layout passes must not add listeners.
 func ensureHoverTracking(view objc.ID) {
 	areas := view.Send(sel("trackingAreas"))
-	count := objc.Send[uint](areas, sel("count"))
+	count := send[uint](areas, sel("count"))
 	for index := uint(0); index < count; index++ {
 		area := areas.Send(sel("objectAtIndex:"), index)
-		if objc.Send[objc.ID](area, sel("owner")) == view &&
-			objc.Send[uint64](area, sel("options")) == hoverTrackingOptions {
+		if send[objc.ID](area, sel("owner")) == view &&
+			send[uint64](area, sel("options")) == hoverTrackingOptions {
 			return
 		}
 	}

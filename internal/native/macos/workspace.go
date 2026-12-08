@@ -20,7 +20,7 @@ func OpenURL(raw string) error {
 			result = i18n.Error(i18n.ErrorOpenLinkParse)
 			return
 		}
-		if !objc.Send[bool](objc.ID(class("NSWorkspace")).Send(sel("sharedWorkspace")), sel("openURL:"), url) {
+		if !send[bool](objc.ID(class("NSWorkspace")).Send(sel("sharedWorkspace")), sel("openURL:"), url) {
 			result = i18n.Error(i18n.ErrorOpenLink)
 		}
 	})
@@ -35,7 +35,7 @@ func OpenPath(path string) error {
 	var result error
 	onMain(func() {
 		url := objc.ID(class("NSURL")).Send(sel("fileURLWithPath:"), nsString(path))
-		if !objc.Send[bool](objc.ID(class("NSWorkspace")).Send(sel("sharedWorkspace")), sel("openURL:"), url) {
+		if !send[bool](objc.ID(class("NSWorkspace")).Send(sel("sharedWorkspace")), sel("openURL:"), url) {
 			result = i18n.Error(i18n.ErrorOpenFile)
 		}
 	})
@@ -72,10 +72,10 @@ func SavePanel(defaultName, title string) (string, bool) {
 		suppressPanelBlur.Store(true)
 		defer suppressPanelBlur.Store(false)
 		app := objc.ID(class("NSApplication")).Send(sel("sharedApplication"))
-		window := objc.Send[objc.ID](app, sel("keyWindow"))
+		window := send[objc.ID](app, sel("keyWindow"))
 		if window == 0 {
 			for _, p := range panelsByView {
-				window = objc.Send[objc.ID](p.view, sel("window"))
+				window = send[objc.ID](p.view, sel("window"))
 				if window != 0 {
 					break
 				}
@@ -96,9 +96,9 @@ func SavePanel(defaultName, title string) (string, bool) {
 		if panel.Send(sel("runModal")) != 1 {
 			return
 		}
-		url := objc.Send[objc.ID](panel, sel("URL"))
+		url := send[objc.ID](panel, sel("URL"))
 		if url != 0 {
-			path = goString(objc.Send[objc.ID](url, sel("path")))
+			path = goString(send[objc.ID](url, sel("path")))
 		}
 	})
 	return path, path != ""
@@ -120,10 +120,10 @@ func openFilteredPanel(title string, extensions []string, directories bool) (str
 		suppressPanelBlur.Store(true)
 		defer suppressPanelBlur.Store(false)
 		app := objc.ID(class("NSApplication")).Send(sel("sharedApplication"))
-		window := objc.Send[objc.ID](app, sel("keyWindow"))
+		window := send[objc.ID](app, sel("keyWindow"))
 		if window == 0 {
 			for _, p := range panelsByView {
-				window = objc.Send[objc.ID](p.view, sel("window"))
+				window = send[objc.ID](p.view, sel("window"))
 				if window != 0 {
 					break
 				}
@@ -153,9 +153,9 @@ func openFilteredPanel(title string, extensions []string, directories bool) (str
 		if panel.Send(sel("runModal")) != 1 {
 			return
 		}
-		url := objc.Send[objc.ID](panel, sel("URL"))
+		url := send[objc.ID](panel, sel("URL"))
 		if url != 0 {
-			path = goString(objc.Send[objc.ID](url, sel("path")))
+			path = goString(send[objc.ID](url, sel("path")))
 		}
 	})
 	return path, path != ""
@@ -166,7 +166,7 @@ var runOnMain = dispatchOnMain
 // onMain runs AppKit work on the application's main thread. Tests replace
 // runOnMain because the test binary has no AppKit run loop.
 func onMain(fn func()) {
-	if objc.Send[bool](objc.ID(class("NSThread")), sel("isMainThread")) {
+	if send[bool](objc.ID(class("NSThread")), sel("isMainThread")) {
 		fn()
 		return
 	}

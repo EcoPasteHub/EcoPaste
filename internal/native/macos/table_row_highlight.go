@@ -121,7 +121,7 @@ func highlightedRowString(text string, tokens []string, font, color, view objc.I
 	if attr == 0 {
 		return 0
 	}
-	full := NSRange{Length: uint64(objc.Send[uint](attr, sel("length")))}
+	full := NSRange{Length: uint64(send[uint](attr, sel("length")))}
 	if font != 0 {
 		attr.Send(sel("addAttribute:value:range:"), nsString("NSFont"), font, full)
 	}

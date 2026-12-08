@@ -48,11 +48,11 @@ func historyTableRightMouseDown(self objc.ID, _ objc.SEL, event objc.ID) {
 }
 
 func historyTableMouseDown(self objc.ID, _ objc.SEL, event objc.ID) {
-	left := objc.Send[int64](event, sel("buttonNumber")) == 0
+	left := send[int64](event, sel("buttonNumber")) == 0
 	var row, clicks int
 	if left {
 		row = historyRowAtEvent(self, event)
-		clicks = int(objc.Send[int64](event, sel("clickCount")))
+		clicks = int(send[int64](event, sel("clickCount")))
 	}
 	p := panelsByTable[self]
 	if left && row < 0 && p != nil && panelDragWindow(p, p.view.Send(sel("window")), nil) != 0 {
@@ -99,8 +99,8 @@ func historyTableKeyDown(self objc.ID, _ objc.SEL, event objc.ID) {
 		sendSuper[objc.ID](self, historyTableClass, sel("keyDown:"), event)
 		return
 	}
-	key := objc.Send[uint16](event, sel("keyCode"))
-	flags := uint64(objc.Send[uint](event, sel("modifierFlags")))
+	key := send[uint16](event, sel("keyCode"))
+	flags := uint64(send[uint](event, sel("modifierFlags")))
 	index := p.activeIndex()
 	row := HistoryRow{}
 	if index >= 0 && index < len(p.rows) {
@@ -135,7 +135,7 @@ func historyTableMenuNeedsUpdate(self objc.ID, _ objc.SEL, menu objc.ID) {
 	if p == nil {
 		return
 	}
-	row := int(objc.Send[int64](self, sel("selectedRow")))
+	row := int(send[int64](self, sel("selectedRow")))
 	if row < 0 || row >= len(p.rows) {
 		menu.Send(sel("removeAllItems"))
 		return

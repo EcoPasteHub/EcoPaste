@@ -253,9 +253,9 @@ func NewPanel(cx *core.NativeContext) core.NativeComponent {
 	center.Send(sel("addObserver:selector:name:object:"), p.observer, sel("scrollBoundsChanged:"),
 		nsString("NSViewBoundsDidChangeNotification"), clip)
 	monitorBlock := apple.NewBlock(func(_ objc.Block, event objc.ID) objc.ID {
-		key := objc.Send[uint16](event, sel("keyCode"))
-		flags := uint64(objc.Send[uint](event, sel("modifierFlags")))
-		repeat := objc.Send[bool](event, sel("isARepeat"))
+		key := send[uint16](event, sel("keyCode"))
+		flags := uint64(send[uint](event, sel("modifierFlags")))
+		repeat := send[bool](event, sel("isARepeat"))
 		if p.handlePreviewKey(key, flags, repeat) {
 			return 0
 		}
@@ -274,8 +274,8 @@ func NewPanel(cx *core.NativeContext) core.NativeComponent {
 	// Hover is driven by mouse-moved events, not a timer, so the highlighted
 	// row follows the pointer without polling.
 	hoverBlock := apple.NewBlock(func(_ objc.Block, event objc.ID) objc.ID {
-		if objc.Send[objc.ID](event, sel("window")) == p.view.Send(sel("window")) {
-			p.updateHoverAtWindowPoint(objc.Send[CGPoint](event, sel("locationInWindow")))
+		if send[objc.ID](event, sel("window")) == p.view.Send(sel("window")) {
+			p.updateHoverAtWindowPoint(send[CGPoint](event, sel("locationInWindow")))
 		}
 		return event
 	})
@@ -287,7 +287,7 @@ func NewPanel(cx *core.NativeContext) core.NativeComponent {
 	// observed before AppKit routes it so the hints appear the moment the key
 	// goes down and vanish the moment it is released.
 	flagsBlock := apple.NewBlock(func(_ objc.Block, event objc.ID) objc.ID {
-		flags := uint64(objc.Send[uint](event, sel("modifierFlags")))
+		flags := uint64(send[uint](event, sel("modifierFlags")))
 		p.setCommandHeld(flags&commandModifier != 0)
 		return event
 	})
@@ -497,7 +497,7 @@ func (p *Panel) updateEmptyState() {
 		state = emptyStateFor(len(p.rows), p.query, p.filterValue, p.groupID)
 	}
 	p.setEmptyState(state)
-	scroll := sendRect(p.scroll, sel("frame"))
+	scroll := send[CGRect](p.scroll, sel("frame"))
 	layoutEmptyState(p, scroll.Size.Width, scroll.Origin.Y, scroll.Size.Height)
 }
 
@@ -520,10 +520,10 @@ func (p *Panel) checkLoadMore() {
 		return
 	}
 	window := p.view.Send(sel("window"))
-	if window == 0 || !objc.Send[bool](window, sel("isVisible")) {
+	if window == 0 || !send[bool](window, sel("isVisible")) {
 		return
 	}
-	visible := sendRect(p.table, sel("visibleRect"))
+	visible := send[CGRect](p.table, sel("visibleRect"))
 	if visible.Size.Height <= 0 {
 		return
 	}
@@ -531,7 +531,7 @@ func (p *Panel) checkLoadMore() {
 		X: visible.Origin.X + 1,
 		Y: visible.Origin.Y + visible.Size.Height - 1,
 	}
-	row := int(objc.Send[int64](p.table, sel("rowAtPoint:"), point))
+	row := int(send[int64](p.table, sel("rowAtPoint:"), point))
 	if needsMoreRows(row, len(p.rows)) {
 		p.cx.Emit("loadMore", nil)
 	}

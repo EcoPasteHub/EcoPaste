@@ -142,16 +142,16 @@ func inputFieldFocused(field objc.ID) bool {
 	if field == 0 {
 		return false
 	}
-	window := objc.Send[objc.ID](field, sel("window"))
-	if window == 0 || !objc.Send[bool](window, sel("isKeyWindow")) {
+	window := send[objc.ID](field, sel("window"))
+	if window == 0 || !send[bool](window, sel("isKeyWindow")) {
 		return false
 	}
-	first := objc.Send[objc.ID](window, sel("firstResponder"))
+	first := send[objc.ID](window, sel("firstResponder"))
 	if first == 0 {
 		return false
 	}
-	if objc.Send[bool](field, sel("respondsToSelector:"), sel("currentEditor")) {
-		editor := objc.Send[objc.ID](field, sel("currentEditor"))
+	if send[bool](field, sel("respondsToSelector:"), sel("currentEditor")) {
+		editor := send[objc.ID](field, sel("currentEditor"))
 		return editor != 0 && editor == first
 	}
 	return first == field
@@ -166,13 +166,13 @@ func resyncChromesForWindow(window objc.ID) {
 	if window == 0 {
 		return
 	}
-	key := objc.Send[bool](window, sel("isKeyWindow"))
+	key := send[bool](window, sel("isKeyWindow"))
 	for _, c := range chromeByView {
 		owner := c.field
 		if owner == 0 {
 			owner = c.view
 		}
-		if objc.Send[objc.ID](owner, sel("window")) != window {
+		if send[objc.ID](owner, sel("window")) != window {
 			continue
 		}
 		if c.field != 0 {
@@ -186,7 +186,7 @@ func resyncChromesForWindow(window objc.ID) {
 
 // focusedInputChrome resolves a control-editing notification to its chrome.
 func focusedInputChrome(note objc.ID) *inputChrome {
-	return chromeByField[objc.Send[objc.ID](note, sel("object"))]
+	return chromeByField[send[objc.ID](note, sel("object"))]
 }
 
 func registerInputChromeObserver() {
@@ -205,7 +205,7 @@ func registerInputChromeObserver() {
 			// A window becoming or resigning key turns the caret on or off with
 			// no editing notification, so re-derive every input in that window.
 			{Cmd: sel("windowFocusChanged:"), Fn: func(_ objc.ID, _ objc.SEL, note objc.ID) {
-				resyncChromesForWindow(objc.Send[objc.ID](note, sel("object")))
+				resyncChromesForWindow(send[objc.ID](note, sel("object")))
 			}},
 		})
 	if err != nil {

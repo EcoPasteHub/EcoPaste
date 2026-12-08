@@ -43,7 +43,7 @@ func newPopoverController(view objc.ID) objc.ID {
 // root view, otherwise the content shifts into the popover chrome.
 func setPopoverContentSize(popover, view objc.ID, width, height float64) {
 	popover.Send(sel("setContentSize:"), CGSize{Width: width, Height: height})
-	frame := sendRect(view, sel("frame"))
+	frame := send[CGRect](view, sel("frame"))
 	setFrame(view, frame.Origin.X, frame.Origin.Y, width, height)
 }
 

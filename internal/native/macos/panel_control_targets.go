@@ -68,7 +68,7 @@ func panelFilterPressed(_ objc.ID, _ objc.SEL, sender objc.ID) {
 
 func panelFilterMenuPressed(_ objc.ID, _ objc.SEL, sender objc.ID) {
 	if p := menuPanel(sender); p != nil {
-		p.applyFilterMenuItem(int(objc.Send[int64](sender, sel("tag"))))
+		p.applyFilterMenuItem(int(send[int64](sender, sel("tag"))))
 	}
 }
 
@@ -85,7 +85,7 @@ func panelClearPressed(_ objc.ID, _ objc.SEL, sender objc.ID) {
 }
 
 func panelElevateDialog(_ objc.ID, _ objc.SEL, timer objc.ID) {
-	window := objc.Send[objc.ID](timer, sel("userInfo"))
+	window := send[objc.ID](timer, sel("userInfo"))
 	if window == 0 {
 		return
 	}
@@ -105,7 +105,7 @@ func panelCapsulePressed(_ objc.ID, _ objc.SEL, sender objc.ID) {
 	if nav == nil {
 		return
 	}
-	index := int(objc.Send[int64](sender, sel("tag")))
+	index := int(send[int64](sender, sel("tag")))
 	if index < 0 || index >= len(panelNavFilters) {
 		return
 	}

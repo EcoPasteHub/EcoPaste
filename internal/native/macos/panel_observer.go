@@ -29,7 +29,7 @@ func panelForWindow(self, note objc.ID) (*Panel, objc.ID) {
 		return nil, 0
 	}
 	window := p.view.Send(sel("window"))
-	if window == 0 || window != objc.Send[objc.ID](note, sel("object")) {
+	if window == 0 || window != send[objc.ID](note, sel("object")) {
 		return nil, 0
 	}
 	return p, window
@@ -43,7 +43,7 @@ func panelWindowBecameKey(self objc.ID, _ objc.SEL, note objc.ID) {
 	// A popover closing can hand key focus back while Command is still down, so
 	// re-sync the hints with the live modifier state instead of waiting for the
 	// next flag change (which would not fire until Command is pressed again).
-	flags := uint64(objc.Send[uint](objc.ID(class("NSEvent")), sel("modifierFlags")))
+	flags := uint64(send[uint](objc.ID(class("NSEvent")), sel("modifierFlags")))
 	p.setCommandHeld(flags&commandModifier != 0)
 	// An open popover owns keyboard focus. On the first summon the app becomes
 	// active and this panel-key notification can arrive after the popover opened;
@@ -58,7 +58,7 @@ func panelWindowBecameKey(self objc.ID, _ objc.SEL, note objc.ID) {
 		p.focusGroupInput()
 		return
 	}
-	if p.previewing || (p.shortcutPopover != 0 && objc.Send[bool](p.shortcutPopover, sel("isShown"))) {
+	if p.previewing || (p.shortcutPopover != 0 && send[bool](p.shortcutPopover, sel("isShown"))) {
 		return
 	}
 	// The search field always takes focus when the panel opens, so typing
@@ -79,7 +79,7 @@ func panelWindowResignedKey(self objc.ID, _ objc.SEL, note objc.ID) {
 		return
 	}
 	p, window := panelForWindow(self, note)
-	if p == nil || !objc.Send[bool](window, sel("isVisible")) {
+	if p == nil || !send[bool](window, sel("isVisible")) {
 		return
 	}
 	syncNavVisibility(p)
@@ -94,7 +94,7 @@ func panelWindowDidOrderOffScreen(self objc.ID, _ objc.SEL, note objc.ID) {
 	p.setCommandHeld(false)
 	p.cancelInteractions()
 	if p.shortcutPopover != 0 &&
-		objc.Send[bool](p.shortcutPopover, sel("isShown")) {
+		send[bool](p.shortcutPopover, sel("isShown")) {
 		p.shortcutPopover.Send(sel("close"))
 	}
 	if p.groupPopoverActive() {
@@ -131,7 +131,7 @@ func panelWindowDidOrderOnScreen(self objc.ID, _ objc.SEL, note objc.ID) {
 }
 
 func panelSearchTextChanged(_ objc.ID, _ objc.SEL, note objc.ID) {
-	panelApplySearch(objc.Send[objc.ID](note, sel("object")))
+	panelApplySearch(send[objc.ID](note, sel("object")))
 }
 
 // panelScrollBoundsChanged reacts to the clip view scrolling: it keeps the

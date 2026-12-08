@@ -43,7 +43,7 @@ func generalPasteboard() objc.ID {
 func PasteboardChangeCount() int {
 	var count int
 	apple.WithAutoreleasePool(func() {
-		count = objc.Send[int](generalPasteboard(), sel("changeCount"))
+		count = send[int](generalPasteboard(), sel("changeCount"))
 	})
 	return count
 }
@@ -171,11 +171,11 @@ func dataBytes(data objc.ID) []byte {
 	if data == 0 {
 		return nil
 	}
-	length := objc.Send[uint](data, sel("length"))
+	length := send[uint](data, sel("length"))
 	if length == 0 {
 		return nil
 	}
-	src := objc.Send[*byte](data, sel("bytes"))
+	src := send[*byte](data, sel("bytes"))
 	if src == nil {
 		return nil
 	}
@@ -189,7 +189,7 @@ func boardFiles(p objc.ID) []string {
 	if items == 0 {
 		return nil
 	}
-	count := objc.Send[uint](items, sel("count"))
+	count := send[uint](items, sel("count"))
 	var paths []string
 	for i := uint(0); i < count; i++ {
 		item := items.Send(sel("objectAtIndex:"), i)
@@ -221,7 +221,7 @@ func fileURLPath(raw string) string {
 		if resolved := value.Send(sel("filePathURL")); resolved != 0 {
 			value = resolved
 		}
-		if objc.Send[bool](value, sel("isFileURL")) {
+		if send[bool](value, sel("isFileURL")) {
 			if path := goString(value.Send(sel("path"))); path != "" {
 				return path
 			}

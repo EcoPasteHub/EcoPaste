@@ -24,11 +24,11 @@ func SetDockIconVisible(visible bool) error {
 			policy = activationPolicyRegular
 		}
 		app := objc.ID(class("NSApplication")).Send(sel("sharedApplication"))
-		if objc.Send[int64](app, sel("activationPolicy")) == policy {
+		if send[int64](app, sel("activationPolicy")) == policy {
 			ok = true
 			return
 		}
-		ok = objc.Send[bool](app, sel("setActivationPolicy:"), policy)
+		ok = send[bool](app, sel("setActivationPolicy:"), policy)
 	})
 	if !ok {
 		return i18n.Error(i18n.ErrorDockIcon)

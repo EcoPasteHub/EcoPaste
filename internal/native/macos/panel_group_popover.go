@@ -47,7 +47,7 @@ func registerGroupPopoverClasses() error {
 			{Cmd: sel("popoverDidClose:"), Fn: panelGroupPopoverDidClose},
 			// Focus after the popover finished showing, when its window is key.
 			{Cmd: sel("popoverDidShow:"), Fn: func(_ objc.ID, _ objc.SEL, note objc.ID) {
-				p := panelsByGroupPopover[objc.Send[objc.ID](note, sel("object"))]
+				p := panelsByGroupPopover[send[objc.ID](note, sel("object"))]
 				if p != nil {
 					p.focusGroupInput()
 				}
@@ -120,7 +120,7 @@ func (p *Panel) refreshNewGroupPopoverText() {
 // groupPopoverActive reports whether the new-group popover is on screen, so
 // the panel does not hide when the popover's window takes key focus.
 func (p *Panel) groupPopoverActive() bool {
-	return p.groupPopover != 0 && objc.Send[bool](p.groupPopover, sel("isShown"))
+	return p.groupPopover != 0 && send[bool](p.groupPopover, sel("isShown"))
 }
 
 // focusGroupInput focuses the new-group field once per opening, only when the
@@ -196,7 +196,7 @@ func (p *Panel) dismissNewGroupPopover(programmatic bool) {
 }
 
 func panelGroupPopoverDidClose(_ objc.ID, _ objc.SEL, note objc.ID) {
-	popover := objc.Send[objc.ID](note, sel("object"))
+	popover := send[objc.ID](note, sel("object"))
 	p := panelsByGroupPopover[popover]
 	if p == nil {
 		return
@@ -207,7 +207,7 @@ func panelGroupPopoverDidClose(_ objc.ID, _ objc.SEL, note objc.ID) {
 	if programmatic {
 		// Return key focus to the panel so list navigation keeps working
 		// after a submit or cancel.
-		if window != 0 && objc.Send[bool](window, sel("isVisible")) {
+		if window != 0 && send[bool](window, sel("isVisible")) {
 			window.Send(sel("makeKeyWindow"))
 			window.Send(sel("makeFirstResponder:"), p.search)
 		}
@@ -215,8 +215,8 @@ func panelGroupPopoverDidClose(_ objc.ID, _ objc.SEL, note objc.ID) {
 	}
 	// Clicking outside a transient popover dismisses it; mirror the preview
 	// popover by hiding the panel unless it is pinned.
-	if window != 0 && !objc.Send[bool](window, sel("isKeyWindow")) &&
-		!p.pinned && objc.Send[bool](window, sel("isVisible")) {
+	if window != 0 && !send[bool](window, sel("isKeyWindow")) &&
+		!p.pinned && send[bool](window, sel("isVisible")) {
 		p.cx.Emit("blurHide", nil)
 	}
 }

@@ -2,8 +2,6 @@
 
 package macos
 
-import "github.com/ebitengine/purego/objc"
-
 const (
 	panelSidePadding  = 14.0
 	panelFooterHeight = 30.0
@@ -147,12 +145,12 @@ func panelSearchWidth(width float64) float64 {
 }
 
 func layoutEmptyState(p *Panel, width, scrollY, scrollHeight float64) {
-	if objc.Send[bool](p.empty, sel("isHidden")) {
+	if send[bool](p.empty, sel("isHidden")) {
 		return
 	}
 	const titleHeight = 17.0
 	const detailHeight = 15.0
-	hasDetail := !objc.Send[bool](p.emptyDetail, sel("isHidden"))
+	hasDetail := !send[bool](p.emptyDetail, sel("isHidden"))
 	blockHeight := titleHeight
 	blockHeight += emptyKubaiIconSize + 8
 	if hasDetail {
@@ -161,7 +159,7 @@ func layoutEmptyState(p *Panel, width, scrollY, scrollHeight float64) {
 	top := scrollY + scrollHeight/2 + blockHeight/2
 	top -= emptyKubaiIconSize
 	for _, icon := range p.emptyIcons {
-		if objc.Send[bool](icon.view, sel("isHidden")) {
+		if send[bool](icon.view, sel("isHidden")) {
 			continue
 		}
 		setFrame(icon.view, (width-emptyKubaiIconSize)/2, top, emptyKubaiIconSize, emptyKubaiIconSize)

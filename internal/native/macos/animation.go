@@ -39,5 +39,5 @@ func animateIn(view objc.ID, duration float64) {
 
 func reduceMotionEnabled() bool {
 	workspace := objc.ID(class("NSWorkspace")).Send(sel("sharedWorkspace"))
-	return objc.Send[bool](workspace, sel("accessibilityDisplayShouldReduceMotion"))
+	return send[bool](workspace, sel("accessibilityDisplayShouldReduceMotion"))
 }

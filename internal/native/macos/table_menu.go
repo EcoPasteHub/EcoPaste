@@ -138,7 +138,7 @@ func contextMenuAccelerator(action string) (key string, modifiers uint64) {
 }
 
 func menuPanel(item objc.ID) *Panel {
-	table := objc.Send[objc.ID](item, sel("representedObject"))
+	table := send[objc.ID](item, sel("representedObject"))
 	return panelsByTable[table]
 }
 
