@@ -7,6 +7,10 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/storage"
 )
 
+// appIconCacheLimit bounds how many resolved bundle identifiers stay in
+// memory; the stored icon files remain available and are reloaded by key.
+const appIconCacheLimit = 256
+
 // appIconCache resolves an application icon once and stores it in the app
 // icon directory. Missing icons are cached as nil so a failed AppKit lookup
 // does not repeat on every pasteboard change.
@@ -16,6 +20,8 @@ type appIconCache struct {
 	loadPath func(string) []byte
 
 	mu    sync.Mutex
+	limit int
+	order []string
 	files map[string]*string
 }
 
@@ -24,6 +30,7 @@ func newAppIconCache(store *storage.AppIconStore) *appIconCache {
 		store:    store,
 		load:     macos.AppIconPNG,
 		loadPath: macos.AppIconForPath,
+		limit:    appIconCacheLimit,
 		files:    map[string]*string{},
 	}
 }
@@ -38,7 +45,7 @@ func (c *appIconCache) File(bundleID string) *string {
 		return file
 	}
 	file := storeIconPNG(c.store, c.load(bundleID), storage.AppIconMaxEdge)
-	c.files[bundleID] = file
+	c.remember(bundleID, file)
 	return file
 }
 
@@ -54,8 +61,37 @@ func (c *appIconCache) FileAtPath(bundleID, path string) *string {
 		return file
 	}
 	file := storeIconPNG(c.store, c.loadPath(path), storage.AppIconMaxEdge)
-	c.files[bundleID] = file
+	c.remember(bundleID, file)
 	return file
+}
+
+// remember adds or updates one resolved icon and keeps the oldest bundle
+// identifiers bounded. The caller holds the cache lock.
+func (c *appIconCache) remember(bundleID string, file *string) {
+	if _, ok := c.files[bundleID]; !ok {
+		c.order = append(c.order, bundleID)
+	}
+	c.files[bundleID] = file
+	for c.limit > 0 && len(c.order) > c.limit {
+		oldest := c.order[0]
+		c.order = c.order[1:]
+		delete(c.files, oldest)
+	}
+}
+
+// forget drops one bundle identifier and its queue entry. The caller holds
+// the cache lock.
+func (c *appIconCache) forget(bundleID string) {
+	if _, ok := c.files[bundleID]; !ok {
+		return
+	}
+	delete(c.files, bundleID)
+	for index, item := range c.order {
+		if item == bundleID {
+			c.order = append(c.order[:index], c.order[index+1:]...)
+			return
+		}
+	}
 }
 
 func (c *appIconCache) Forget(bundleID string) {
@@ -63,6 +99,6 @@ func (c *appIconCache) Forget(bundleID string) {
 		return
 	}
 	c.mu.Lock()
-	delete(c.files, bundleID)
+	c.forget(bundleID)
 	c.mu.Unlock()
 }

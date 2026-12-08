@@ -210,3 +210,37 @@ func TestFileIconCacheKey(t *testing.T) {
 		}
 	}
 }
+
+func TestFileIconCacheEvictsOldestResult(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	db, err := database.Open(filepath.Join(dir, "clipboard.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	store := storage.NewFileIconStore(filepath.Join(dir, "resources"))
+	cache := newFileIconCache(db, store)
+	cache.limit = 2
+	calls := 0
+	cache.load = func(string) []byte {
+		calls++
+		return nil
+	}
+	paths := []string{filepath.Join(dir, "Makefile"), filepath.Join(dir, "LICENSE"), filepath.Join(dir, "README")}
+	for _, path := range paths {
+		if err := os.WriteFile(path, []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		cache.Path(ctx, path, false)
+	}
+	if len(cache.files) != 2 {
+		t.Fatalf("cache holds %d results, want 2", len(cache.files))
+	}
+	// Makefile was evicted, so asking for it again must not reuse a stale
+	// in-memory answer.
+	cache.Path(ctx, paths[0], false)
+	if calls != 4 {
+		t.Errorf("load calls = %d, want 4", calls)
+	}
+}

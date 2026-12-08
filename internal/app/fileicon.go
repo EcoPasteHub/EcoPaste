@@ -12,7 +12,13 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/storage"
 )
 
-const directoryFileIconKey = "<dir>"
+const (
+	directoryFileIconKey = "<dir>"
+	// fileIconCacheLimit bounds the in-memory result map. Extensionless files
+	// are keyed by name, so long-lived sessions could otherwise retain every
+	// unique name they ever displayed.
+	fileIconCacheLimit = 512
+)
 
 // fileIconCache maps a file type to one cached Finder icon. Failed lookups
 // are remembered in memory so scrolling does not repeatedly ask AppKit for
@@ -23,6 +29,8 @@ type fileIconCache struct {
 	load  func(string) []byte
 
 	mu    sync.Mutex
+	limit int
+	order []string
 	files map[string]string
 }
 
@@ -31,6 +39,7 @@ func newFileIconCache(db *database.DB, store *storage.FileIconStore) *fileIconCa
 		db:    db,
 		store: store,
 		load:  macos.FileIconPNG,
+		limit: fileIconCacheLimit,
 		files: map[string]string{},
 	}
 }
@@ -71,11 +80,11 @@ func (c *fileIconCache) Path(ctx context.Context, path string, isDir bool) strin
 		if name == "" || c.store.Exists(name) {
 			return c.iconPath(name)
 		}
-		delete(c.files, key)
+		c.forget(key)
 	}
 	if name, ok, err := c.db.FileIcon(ctx, key); err == nil && ok {
 		if c.store.Exists(name) {
-			c.files[key] = name
+			c.remember(key, name)
 			return c.iconPath(name)
 		}
 	}
@@ -85,12 +94,40 @@ func (c *fileIconCache) Path(ctx context.Context, path string, isDir bool) strin
 
 	if name := storeIconPNG(c.store, c.load(path), storage.FileIconMaxEdge); name != nil {
 		if err := c.db.UpsertFileIcon(ctx, key, *name); err == nil {
-			c.files[key] = *name
+			c.remember(key, *name)
 			return c.iconPath(*name)
 		}
 	}
-	c.files[key] = ""
+	c.remember(key, "")
 	return ""
+}
+
+// remember adds or updates one result and keeps the oldest keys bounded.
+// The caller holds the cache lock.
+func (c *fileIconCache) remember(key, name string) {
+	if _, ok := c.files[key]; !ok {
+		c.order = append(c.order, key)
+	}
+	c.files[key] = name
+	for c.limit > 0 && len(c.order) > c.limit {
+		oldest := c.order[0]
+		c.order = c.order[1:]
+		delete(c.files, oldest)
+	}
+}
+
+// forget drops one key and its queue entry. The caller holds the cache lock.
+func (c *fileIconCache) forget(key string) {
+	if _, ok := c.files[key]; !ok {
+		return
+	}
+	delete(c.files, key)
+	for index, item := range c.order {
+		if item == key {
+			c.order = append(c.order[:index], c.order[index+1:]...)
+			return
+		}
+	}
 }
 
 func (c *fileIconCache) iconPath(name string) string {
