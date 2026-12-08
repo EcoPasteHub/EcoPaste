@@ -2,6 +2,10 @@ package i18n
 
 import (
 	"encoding/json"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -22,6 +26,65 @@ func TestCatalogsShareEveryKey(t *testing.T) {
 			t.Errorf("missing zh-CN translation for %q", key)
 		}
 	}
+}
+
+func TestCatalogCoversEveryDeclaredKey(t *testing.T) {
+	declared := declaredKeys(t)
+	zh := readCatalog(t, LanguageZhCN)
+	en := readCatalog(t, LanguageEnUS)
+	for key := range declared {
+		if _, ok := zh[key]; !ok {
+			t.Errorf("zh-CN is missing the declared key %q", key)
+		}
+		if _, ok := en[key]; !ok {
+			t.Errorf("en-US is missing the declared key %q", key)
+		}
+	}
+	for key := range zh {
+		if !declared[key] {
+			t.Errorf("catalog key %q has no Key constant", key)
+		}
+	}
+}
+
+// declaredKeys reads the compile-time Key constants from keys.go so a UI
+// string cannot ship without its translation.
+func declaredKeys(t *testing.T) map[string]bool {
+	t.Helper()
+	file, err := parser.ParseFile(token.NewFileSet(), "keys.go", nil, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	declared := map[string]bool{}
+	ast.Inspect(file, func(node ast.Node) bool {
+		value, ok := node.(*ast.ValueSpec)
+		if !ok {
+			return true
+		}
+		for index, name := range value.Names {
+			if index >= len(value.Values) {
+				continue
+			}
+			call, ok := value.Values[index].(*ast.CallExpr)
+			if !ok || len(call.Args) != 1 {
+				continue
+			}
+			literal, ok := call.Args[0].(*ast.BasicLit)
+			if !ok || literal.Kind != token.STRING {
+				continue
+			}
+			key, err := strconv.Unquote(literal.Value)
+			if err != nil {
+				t.Fatalf("%s has an invalid key literal: %v", name.Name, err)
+			}
+			declared[key] = true
+		}
+		return true
+	})
+	if len(declared) == 0 {
+		t.Fatal("no i18n keys were declared in keys.go")
+	}
+	return declared
 }
 
 func TestLogLevelLabelsUseTheirLocale(t *testing.T) {

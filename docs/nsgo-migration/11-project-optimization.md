@@ -86,3 +86,11 @@ NSGo 的重启辅助进程在 Run 返回前启动，其 [macOS/Unix 实现](http
 `copyLiveData` 现在创建一块 `copyBufferSize`（32 KiB）缓冲，沿 resources / config / state 三棵树和递归目录传给 `copyFileContents`，改用 `io.CopyBuffer`。取消检查、跳过规则、目标目录创建顺序、文件权限和错误包装保持不变；缓冲只是一次迁移内复用，不进入包级状态或跨任务共享。
 
 新增嵌套目录复制用例验证共享缓冲下内容完整且跳过规则仍生效，原取消用例改为传入同一尺寸缓冲。验证：`gofmt`、`go vet ./...`、`go test ./...`（app/storage 定向先行）通过。没有在真实大目录上做分配或耗时基准对比。
+
+## 6. i18n 完整性、无用键与死代码
+
+先把全部 `Key(...)` 常量与 `zh-CN`/`en-US` 目录逐项比对，发现 `i18n.ErrorDockIcon`（`error.dockIcon`）在两套目录中都不存在，Dock 图标失败路径会直接把键名展示给用户；同时有 22 个常量在全部生产代码和测试中都没有引用。
+
+现在补齐 `error.dockIcon` 的中英翻译；删除 22 个无用常量及两套目录中的对应节点；`deadcode -test ./...` 报告的唯一不可达函数 `OpenApplicationPanel` 也一并移除。新增 `TestCatalogCoversEveryDeclaredKey`，直接解析 `keys.go` 校验“每个声明都有翻译、每个翻译都有声明”，避免再次出现缺失或孤儿键。
+
+没有改动任何可见文案的触发路径，也没有调整语言回退逻辑。验证：`gofmt`、`go vet ./...`、`staticcheck ./...`、`go test ./...` 通过，`deadcode -test ./...` 无输出。Dock 图标失败提示的真机触发未做人工验收。

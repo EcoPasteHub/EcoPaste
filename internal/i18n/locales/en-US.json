@@ -53,23 +53,13 @@
     "cancel": "Cancel",
     "confirm": "OK",
     "delete": "Delete",
-    "later": "Later",
-    "ok": "OK",
     "save": "Save"
-  },
-  "dataDirChanged": {
-    "body": "History, settings and resources were moved. EcoPaste will restart. The previous folder is kept on disk.",
-    "title": "Data Folder Changed"
   },
   "deleteItem": {
     "detail": "This cannot be undone.",
     "title": "Delete this item?"
   },
   "dialog": {
-    "accessibility": {
-      "body": "EcoPaste needs Accessibility permission to paste automatically. Allow EcoPaste in System Settings > Privacy & Security > Accessibility.",
-      "title": "Accessibility Permission Required"
-    },
     "backupExport": {
       "body": "Encrypted backups need a password; plain backups are unencrypted and readable by anyone with the file.",
       "encrypted": "Encrypted Backup",
@@ -242,6 +232,7 @@
     "shortcutUnsupportedKey": "Unsupported shortcut key %q",
     "shortcutUnsupportedModifier": "Unsupported modifier key %q",
     "trayNotReady": "The menu bar icon is not ready",
+    "dockIcon": "Unable to update the Dock icon",
     "unknownCaptureKind": "Unknown capture type %q",
     "unknownSetting": "Unknown setting %q",
     "writeDataFile": "Write data file %s: %w",
@@ -270,7 +261,6 @@
     "renameTitle": "Rename Group"
   },
   "history": {
-    "filesCount": "%d files",
     "imageSize": "Image %d × %d",
     "saveImagePanel": "Save Clipboard Image"
   },
@@ -402,11 +392,6 @@
     "titleImage": "Image Preview",
     "titleText": "Text Preview"
   },
-  "row": {
-    "favorite": "Favorite",
-    "note": "Note",
-    "pinned": "Pinned"
-  },
   "settings": {
     "about": {
       "feedback": "Feedback",
@@ -444,7 +429,6 @@
     "data": {
       "backupHint": "Export history, resources and settings to an .ecopastebak file, or import a previous backup.",
       "backupIntro": "Backup & Restore",
-      "backupKeywords": "backup export import ecopastebak restore",
       "export": "Export Backup…",
       "import": "Import Backup…",
       "storage": "Storage Location"
@@ -474,7 +458,6 @@
       "copy": "Copy Diagnostics",
       "copyFailed": "Copy failed",
       "copyHelp": "Copy the app version, macOS version, data folder and permission status to the clipboard",
-      "dataDir": "Data Folder: ",
       "devBuild": "EcoPaste Development Build",
       "logging": "Logging",
       "logLevel": "Log Level",
@@ -498,8 +481,6 @@
     "general": {
       "appearanceGroup": "Appearance",
       "autoStart": "Launch at Login",
-      "behavior": "Behavior",
-      "clipboard": "Clipboard",
       "copySound": "Copy Sound",
       "copyTextPlain": "Copy Text as Plain Text",
       "copyThenHide": "Hide Panel After Copy",
@@ -511,8 +492,7 @@
       "sort": "Sort Order",
       "startup": "Startup",
       "theme": "Appearance",
-      "trayIcon": "Show Menu Bar Icon",
-      "windowAppearance": "Window & Appearance"
+      "trayIcon": "Show Menu Bar Icon"
     },
     "history": {
       "cleanup": "Retention & Cleanup",
@@ -534,9 +514,7 @@
       "doubleClickCopy": "Double-click to Copy",
       "doubleClickPaste": "Double-click to Paste",
       "intro": "Left mouse actions apply in the clipboard panel; automatic paste needs Accessibility permission.",
-      "mouse": "Mouse Actions",
       "mouseLeft": "Left Mouse Button",
-      "plainText": "Plain Text",
       "showOriginal": "Show Original While Hovering a Note",
       "singleClickCopy": "Single-click to Copy",
       "singleClickPaste": "Single-click to Paste",
@@ -580,7 +558,6 @@
       "action": "Reset to Defaults…",
       "body": "All preferences return to their defaults. Clipboard history, the data folder and backups are not affected.",
       "confirm": "Reset",
-      "section": "Reset",
       "title": "Reset all settings?"
     },
     "retention": {
@@ -601,7 +578,6 @@
       "fieldA11y": "%s shortcut",
       "help": "Press a shortcut to record, Delete to clear, Esc to cancel",
       "idle": "Click to record shortcut",
-      "invalid": "Include ⌘ / ⌥ / ⌃",
       "openClipboard": "Open Clipboard",
       "openPreference": "Open Settings",
       "recording": "Press a shortcut to record",
@@ -634,9 +610,7 @@
     "unlimited": "Unlimited",
     "update": {
       "check": "Check for Updates…",
-      "intro": "EcoPaste uses Sparkle to check for, verify and install signed updates.",
-      "managed": "Update checks, downloads and skipped versions use the system update window.",
-      "version": "Version %s"
+      "intro": "EcoPaste uses Sparkle to check for, verify and install signed updates."
     },
     "window": {
       "hint": "Keep Current preserves the range, category and group from when the panel last closed.",
@@ -649,9 +623,6 @@
       "selectRange": "Select Range on Open"
     },
     "windowTitle": "EcoPaste Settings"
-  },
-  "shortcut": {
-    "notSet": "Not Set"
   },
   "storage": {
     "usage": {

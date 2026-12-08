@@ -114,11 +114,6 @@ func OpenDataDirectoryPanel(title string) (string, bool) {
 	return openFilteredPanel(title, nil, true)
 }
 
-// OpenApplicationPanel asks for one macOS .app bundle.
-func OpenApplicationPanel(title string) (string, bool) {
-	return openFilteredPanel(title, []string{"app"}, false)
-}
-
 func openFilteredPanel(title string, extensions []string, directories bool) (string, bool) {
 	var path string
 	onMain(func() {
