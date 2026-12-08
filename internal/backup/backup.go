@@ -17,6 +17,8 @@ import (
 const (
 	Extension = "ecopastebak"
 
+	// formatVersion 2 is the 2.0.0 baseline. Version 1 belongs to the removed
+	// pre-2.0.0 app; archives with any other version are rejected, not converted.
 	formatVersion = 2
 )
 
@@ -98,12 +100,6 @@ func Export(ctx context.Context, src Source, target string, opts ExportOptions) 
 		ImageCount:    counts.Images,
 		FilesCount:    counts.Files,
 		ResourceBytes: resourceBytes,
-	}
-	if manifest.AppName == "" {
-		manifest.AppName = "EcoPaste"
-	}
-	if manifest.AppVersion == "" {
-		manifest.AppVersion = "0.0.0"
 	}
 	if opts.Mode == ModeEncrypted {
 		manifest.Encryption = "password"

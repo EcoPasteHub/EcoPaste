@@ -159,7 +159,7 @@ NSGo 是一个 **Go 原生 UI 引擎**，不是 Tauri 的前端替代品：
 
 - 不恢复独立 WebView 更新窗口；设置“更新”页、应用菜单和托盘共用“检查更新…”入口。
 - macOS 由 Sparkle 展示检查、下载、安装和重启界面；应用只处理非 Sparkle 结果并显示本地化提示。
-- 首版只接单一 stable appcast。自动检查与跳过版本由 Sparkle 管理；2026-11-20 删除未接入的 `update` 配置组，旧文件及备份读取时忽略，不再写回。beta/nightly 渠道未接入。
+- 首版只接单一 stable appcast。自动检查与跳过版本由 Sparkle 管理；2026-11-20 删除未接入的 `update` 配置组，当前 Settings 不再定义该字段。beta/nightly 渠道未接入。
 - 发布前必须在 `cmd/ecopaste/nsgo.yaml` 配置 `updates.key`（`nsgo keygen` 生成的公钥），并用 `NSGO_UPDATES_KEY` 签名安装包；私钥不得进入仓库或 CI 日志。
 
 ### 3.8 打包与签名
@@ -180,7 +180,7 @@ NSGo 是一个 **Go 原生 UI 引擎**，不是 Tauri 的前端替代品：
 | `NSPasteboard` 全格式读写 | NSGo 只覆盖 text/image/files | `internal/native/macos/pasteboard`：`NSPasteboard` + `NSPasteboardItem`，支持 `public.utf8-plain-text`、`public.html`、`public.rtf`、`public.png`、`public.tiff`、`public.file-url` |
 | 剪贴板变更监听 | `NSPasteboard` 无公开通知 | 后台 goroutine 轮询 `changeCount`，120ms；变化后同步抓前台应用，再 `Scope.Post` 入库 |
 | HTML/RTF 写回 | 需要多表示 | 一次 `NSPasteboardItem` 写 plain + HTML/RTF；不要分次 clear |
-| 文件写回 | NSGo 不支持 | `NSPasteboardItem` + `public.file-url`，或 `NSFilenamesPboardType` 兼容 |
+| 文件写回 | NSGo 不支持 | `NSPasteboardItem` + `public.file-url` |
 | 图片字节哈希 | 按采集后的 PNG 去重 | 读取 PNG 原始字节，`blake3("image:"+file_name)`；落盘文件名用 PNG 字节 blake3 |
 | 文件图标 | NSGo 无 | `NSWorkspace.icon(forFile:)` → `NSImage` → PNG；按 cache key + platform 缓存 |
 | 应用图标 | NSGo 无 | `NSWorkspace.icon(forApplication:)` 或 `NSRunningApplication.icon` |
@@ -441,7 +441,7 @@ SQLite + resources + settings
 
 ### 7.5 状态与持久化边界
 
-- **SQLite**：历史、分组、来源应用元数据、来源应用权限、文件图标缓存。唯一业务数据源。`clipboard_app_permissions` 以 `mode` + `origin` 保存每个已配置应用的处理方式；`origin` 区分应用初始化写入的 `system` 默认与用户主动选择的 `user`，选择「不限制」只更新记录，不删除。启动时写入 macOS 密码管理类默认权限，旧 `settings.json` 的 `sourceApps.rules[]` 在启动时一次性导入数据库（`origin=user`），新的 Settings 结构不再读写该字段，后续保存时自然丢弃。
+- **SQLite**：历史、分组、来源应用元数据、来源应用权限、文件图标缓存。唯一业务数据源。`clipboard_app_permissions` 以 `mode` + `origin` 保存每个已配置应用的处理方式；`origin` 区分应用初始化写入的 `system` 默认与用户主动选择的 `user`，选择「不限制」只更新记录，不删除。启动时写入 macOS 密码管理类默认权限；Settings 不读写来源应用权限，2.0.0 之前写在 `settings.json` 的规则不迁移、不识别。
 - **settings.json**：用户偏好。Go struct + JSON patch，保持 camelCase；不再保存来源应用权限。设置列表只展示已有权限记录的应用与当前正在运行的应用（排除 EcoPaste 自身），应用退出且没有保留配置时在下一次刷新中消失。
 - **NSGo signals**：当前窗口的 UI 状态（搜索词、选中项、滚动位置、加载状态）。
 - **`core.Storage`**：只放小型 UI 状态（如上次窗口选择），不要放历史。

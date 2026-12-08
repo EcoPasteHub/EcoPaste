@@ -3,18 +3,8 @@ package database
 import (
 	"context"
 	"database/sql"
-	"path/filepath"
-	"reflect"
-	"strings"
 	"testing"
 )
-
-const unconditionalSearchUpdateTrigger = `CREATE TRIGGER clipboard_items_au AFTER UPDATE ON clipboard_items BEGIN
-    INSERT INTO clipboard_items_fts(clipboard_items_fts, rowid, search_text, note)
-    VALUES ('delete', old.rowid, old.search_text, old.note);
-    INSERT INTO clipboard_items_fts(rowid, search_text, note)
-    VALUES (new.rowid, new.search_text, new.note);
-END;`
 
 func TestMetadataUpdatesDoNotRewriteSearchIndex(t *testing.T) {
 	db := openTestDB(t)
@@ -115,131 +105,6 @@ func TestSearchIndexTracksIndexedValuesAndRowID(t *testing.T) {
 	}
 	assertSearchCount(t, db, "newbody", 0)
 	assertSearchIntegrity(t, db)
-}
-
-func TestOpenUpdatesSearchTriggerWithoutChangingData(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "clipboard.db")
-	db, err := Open(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() {
-		if db != nil {
-			db.Close()
-		}
-	}()
-	ctx := context.Background()
-	item := testItem(KindText, "searchable body", "searchable body")
-	id, _, err := db.Upsert(ctx, item)
-	if err != nil {
-		t.Fatal(err)
-	}
-	before, err := db.FindByID(ctx, id)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := db.sql.ExecContext(ctx, "DROP TRIGGER clipboard_items_au; "+unconditionalSearchUpdateTrigger); err != nil {
-		t.Fatal(err)
-	}
-	changes := databaseInteger(t, db.sql, "SELECT total_changes()")
-	if _, err := db.sql.ExecContext(ctx, "UPDATE clipboard_items SET is_pinned = is_pinned WHERE id = ?", id); err != nil {
-		t.Fatal(err)
-	}
-	if changed := databaseInteger(t, db.sql, "SELECT total_changes()") - changes; changed <= 1 {
-		t.Fatalf("unconditional trigger changed only %d rows", changed)
-	}
-	if err := db.Close(); err != nil {
-		t.Fatal(err)
-	}
-	db, err = Open(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	after, err := db.FindByID(ctx, id)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !reflect.DeepEqual(before, after) {
-		t.Fatal("opening the database changed history data")
-	}
-	if version := databaseInteger(t, db.sql, "PRAGMA user_version"); version != schemaVersion {
-		t.Fatalf("database version = %d, want %d", version, schemaVersion)
-	}
-	changes = databaseInteger(t, db.sql, "SELECT total_changes()")
-	if _, err := db.sql.ExecContext(ctx, "UPDATE clipboard_items SET is_pinned = is_pinned WHERE id = ?", id); err != nil {
-		t.Fatal(err)
-	}
-	if changed := databaseInteger(t, db.sql, "SELECT total_changes()") - changes; changed != 1 {
-		t.Fatalf("updated trigger changed %d rows, want 1", changed)
-	}
-	assertSearchCount(t, db, "searchable", 1)
-	assertSearchIntegrity(t, db)
-	schemaVersionBefore := databaseInteger(t, db.sql, "PRAGMA schema_version")
-	if err := db.Close(); err != nil {
-		t.Fatal(err)
-	}
-	db, err = Open(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if version := databaseInteger(t, db.sql, "PRAGMA schema_version"); version != schemaVersionBefore {
-		t.Fatalf("reopening changed schema_version from %d to %d", schemaVersionBefore, version)
-	}
-	assertSearchIntegrity(t, db)
-}
-
-func TestOpenSnapshotDoesNotUpdateSearchTrigger(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "clipboard.db")
-	db, err := Open(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := db.sql.Exec("DROP TRIGGER clipboard_items_au; " + unconditionalSearchUpdateTrigger); err != nil {
-		t.Fatal(err)
-	}
-	version := databaseInteger(t, db.sql, "PRAGMA schema_version")
-	if err := db.Close(); err != nil {
-		t.Fatal(err)
-	}
-	snapshot, err := OpenSnapshot(context.Background(), path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer snapshot.Close()
-	var definition string
-	if err := snapshot.sql.QueryRow("SELECT sql FROM sqlite_schema WHERE name = 'clipboard_items_au'").Scan(&definition); err != nil {
-		t.Fatal(err)
-	}
-	if definition != strings.TrimSuffix(unconditionalSearchUpdateTrigger, ";") {
-		t.Fatal("opening the snapshot changed its search trigger")
-	}
-	if got := databaseInteger(t, snapshot.sql, "PRAGMA schema_version"); got != version {
-		t.Fatalf("snapshot schema_version = %d, want %d", got, version)
-	}
-}
-
-func TestSearchTriggerReplacementRollsBackOnError(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "invalid.db")
-	raw, err := sql.Open("sqlite", databaseURI(path))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer raw.Close()
-	const trigger = "CREATE TRIGGER clipboard_items_au AFTER UPDATE ON other BEGIN SELECT 1; END"
-	if _, err := raw.Exec("CREATE TABLE other (value TEXT); " + trigger + "; PRAGMA user_version = 1"); err != nil {
-		t.Fatal(err)
-	}
-	if db, err := Open(path); err == nil {
-		db.Close()
-		t.Fatal("opened an incomplete database")
-	}
-	var definition string
-	if err := raw.QueryRow("SELECT sql FROM sqlite_schema WHERE name = 'clipboard_items_au'").Scan(&definition); err != nil {
-		t.Fatal(err)
-	}
-	if definition != trigger {
-		t.Fatal("failed replacement did not restore the original trigger")
-	}
 }
 
 func databaseInteger(t *testing.T, db *sql.DB, query string) int64 {

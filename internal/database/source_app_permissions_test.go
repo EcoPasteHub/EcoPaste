@@ -2,7 +2,6 @@ package database
 
 import (
 	"context"
-	"database/sql"
 	"path/filepath"
 	"testing"
 
@@ -75,45 +74,5 @@ func TestResetSourceAppPermissionsRestoresDefaultsAndReturnsRemovedIDs(t *testin
 		if permission.Origin != sourceapp.OriginSystem || permission.Mode != sourceapp.ModeBlockCapture {
 			t.Errorf("reset permission = %+v", permission)
 		}
-	}
-}
-
-func TestOpenMigratesVersionOneDatabase(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "clipboard.db")
-	db, err := Open(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := db.Close(); err != nil {
-		t.Fatal(err)
-	}
-	raw, err := sql.Open("sqlite", databaseURI(path))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := raw.Exec("DROP TABLE clipboard_app_permissions; PRAGMA user_version = 1"); err != nil {
-		raw.Close()
-		t.Fatal(err)
-	}
-	if err := raw.Close(); err != nil {
-		t.Fatal(err)
-	}
-	db, err = Open(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
-	var version int
-	if err := db.sql.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
-		t.Fatal(err)
-	}
-	if version != schemaVersion {
-		t.Fatalf("version = %d, want %d", version, schemaVersion)
-	}
-	if err := db.SeedSourceAppPermissions(context.Background(), sourceapp.Defaults()); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := db.ListSourceAppPermissions(context.Background()); err != nil {
-		t.Fatal(err)
 	}
 }

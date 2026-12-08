@@ -55,7 +55,7 @@ func TestPolicyBlocksCaptureAndWake(t *testing.T) {
 
 func TestPolicyKeepsAllowedUserRecord(t *testing.T) {
 	policy := NewPolicy()
-	policy.Apply(Permission{AppID: "com.apple.Passwords", Mode: ModeAllowed})
+	policy.Apply(Permission{AppID: "com.apple.Passwords", Mode: ModeAllowed, Origin: OriginSystem})
 	permission, ok := policy.PermissionFor("com.apple.Passwords")
 	if !ok || permission.Mode != ModeAllowed || permission.Origin != OriginSystem {
 		t.Fatalf("permission = %+v, ok = %v", permission, ok)

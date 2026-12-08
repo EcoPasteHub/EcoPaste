@@ -191,12 +191,6 @@ func runBackupMerge(app *core.Scope, runtime *clipboardRuntime, path, password s
 			if err != nil {
 				return backupMergeOutcome{}, err
 			}
-			for _, permission := range sourceAppPermissionsFromSettingsPatch(result.Settings) {
-				if err := runtime.db.SaveSourceAppPermission(ctx,
-					permission.AppID, permission.Mode, permission.Origin); err != nil {
-					return backupMergeOutcome{}, err
-				}
-			}
 			if runtime.apps != nil {
 				if err := runtime.apps.ReloadPermissions(ctx); err != nil {
 					return backupMergeOutcome{}, err

@@ -137,7 +137,7 @@ internal/native/macos/
 3. `internal/database`：
    - `modernc.org/sqlite`，WAL、foreign_keys、busy timeout。
    - 在空数据库中原子初始化基线 schema，用 SQLite `user_version` 标记版本。
-   - 来源应用权限表 `clipboard_app_permissions`（`mode` + `origin`）保存默认与用户选择；启动时种子写入并迁移旧 settings 规则，设置列表按权限记录和运行状态过滤。
+   - 来源应用权限表 `clipboard_app_permissions`（`mode` + `origin`）保存默认与用户选择；启动时只种子写入系统默认权限，不迁移旧 settings 规则，设置列表按权限记录和运行状态过滤。
 4. `internal/keystroke`：
    - `CGEvent` 发送 ⌘V。
    - 粘贴前 hide 或 resign key；固定窗口粘贴后恢复 key。

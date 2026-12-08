@@ -28,7 +28,6 @@ func (p *Policy) Replace(permissions []Permission) {
 		if permission.AppID == "" || !IsMode(permission.Mode) {
 			continue
 		}
-		permission.Origin = normalizeOrigin(permission.Origin)
 		next[permission.AppID] = permission
 	}
 	p.mu.Lock()
@@ -41,7 +40,6 @@ func (p *Policy) Apply(permission Permission) {
 	if p == nil || permission.AppID == "" || !IsMode(permission.Mode) {
 		return
 	}
-	permission.Origin = normalizeOrigin(permission.Origin)
 	p.mu.Lock()
 	p.permissions[permission.AppID] = permission
 	p.mu.Unlock()
@@ -94,11 +92,4 @@ func (p *Policy) BlocksCapture(id string) bool {
 func (p *Policy) BlocksWake(id string) bool {
 	mode := p.ModeFor(id)
 	return mode == ModeBlockWake || mode == ModeBlockCaptureAndWake
-}
-
-func normalizeOrigin(origin Origin) Origin {
-	if origin == OriginUser {
-		return OriginUser
-	}
-	return OriginSystem
 }

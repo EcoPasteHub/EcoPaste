@@ -99,8 +99,7 @@ func startClipboard(app *core.Scope, paths *storage.Paths, store *settings.Store
 	fileIcons := storage.NewFileIconStore(paths.Resources)
 	pruneIcons(context.Background(), "file icons", db.FileIconFiles, fileIcons.RemoveUnreferenced)
 	iconCache := newAppIconCache(appIcons)
-	sourceApps, err := loadSourceAppPolicy(context.Background(), db,
-		filepath.Join(paths.Config, settings.FileName))
+	sourceApps, err := loadSourceAppPolicy(context.Background(), db)
 	if err != nil {
 		db.Close()
 		return nil, err

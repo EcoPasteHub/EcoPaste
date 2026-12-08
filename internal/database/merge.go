@@ -97,14 +97,6 @@ func mergeApps(ctx context.Context, tx *sql.Tx, backup *DB) error {
 }
 
 func mergeSourceAppPermissions(ctx context.Context, tx *sql.Tx, backup *DB) error {
-	var hasTable int
-	if err := backup.sql.QueryRowContext(ctx, `SELECT COUNT(*) FROM sqlite_schema
-		WHERE type = 'table' AND name = 'clipboard_app_permissions'`).Scan(&hasTable); err != nil {
-		return fmt.Errorf("inspect backup source app permissions: %w", err)
-	}
-	if hasTable == 0 {
-		return nil
-	}
 	rows, err := backup.sql.QueryContext(ctx, `SELECT app_id, mode, origin,
 		created_at, updated_at FROM clipboard_app_permissions`)
 	if err != nil {

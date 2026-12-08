@@ -318,7 +318,7 @@ general, appearance, shortcuts, clipboard, onboarding, update
 
 关键子结构：
 
-- `general`: `autoStart`, `runAsAdmin`, `trayIcon`（`dockIcon` 已移除，旧文件中的该字段读取时忽略）
+- `general`: `autoStart`, `runAsAdmin`, `trayIcon`
 - `appearance`: `theme` (`auto|light|dark`), `language` (`auto|zh-CN|en-US`)
 - `shortcuts`: `openClipboard`, `openPreference`, `winV`
 - `clipboard.capture`: `text/html/rtf/image/files`, `maxTextMb`, `maxImageMb`, `order`
@@ -437,7 +437,7 @@ window://visibility
 7. **macOS panel 的 key window 语义**：粘贴前必须 hide 或 resign key，等 50ms 再发 ⌘V；固定窗口还要 restore key。
 8. **窗口轻量化会销毁 WebView**：偏好/更新等窗口有 pending slot 和重建机制；原生窗口不需要 WebView 重建，但事件时序仍需重新设计。
 9. **右键菜单不是前端组件**：macOS 用 `muda` NSMenu，Windows 用独立 webview 窗；迁移到 NSMenu 后，动作执行仍在业务层。
-10. **备份/设置/数据库是已发布数据契约**：不是内部实现细节，必须字节级兼容或提供迁移。
+10. **备份/设置/数据库是 2.0.0 的数据契约**：不是内部实现细节。发布前直接维护当前定义，不兼容任何 2.0.0 之前的版本；发布后才按实际变更提供迁移或兼容。
 
 ## 7. 迁移视角下的模块优先级
 

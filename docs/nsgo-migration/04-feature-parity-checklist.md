@@ -37,7 +37,7 @@
 | ID | 优先级 | 功能 | 现有实现 | NSGo/AppKit 目标 | 状态 | 验证方式 |
 | --- | --- | --- | --- | --- | --- | --- |
 | D-01 | P0 | SQLite 主库 | `db/init.rs`、`db/path.rs` | `modernc.org/sqlite`；空库初始化，时间统一写为定长 UTC | 已通过 | `go test ./internal/database` 覆盖新库创建与仓储操作 |
-| D-02 | P0 | Schema 版本 | 历史 SQLx 仅供参考 | SQLite `user_version=1`；拒绝未标记的现存 schema | 已通过 | `TestImportRejectsUnsupportedBackupBeforeChangingLocalData` 验证旧快照拒绝 |
+| D-02 | P0 | Schema 版本 | 历史 SQLx 仅供参考 | SQLite `user_version=2`；只接受空库或当前版本，非当前版本直接报错，无迁移分支 | 已通过 | 空库初始化、仓储与备份导入测试；不保留旧版本 schema 兼容测试 |
 | D-03 | P0 | 全文搜索 | FTS5 trigram | FTS 表与触发器；仅索引值变化时重建该行 | 已通过 | `TestSearchUsesFTSAndLikeFallback`、`TestMetadataUpdatesDoNotRewriteSearchIndex`、`TestSearchIndexTracksIndexedValuesAndRowID`；覆盖 FTS 完整性 |
 | D-04 | P0 | 短词搜索 | `LIKE` 兜底 | 1–2 字符走 `LIKE` | 已通过 | 中文单字、英文双字测试 |
 | D-05 | P0 | 历史筛选 | `db/items.rs` | kind/group/favorite/pinned/keyword | 已通过 | 仓储层 `Query` 已覆盖；原生分类/自定义分组筛选真机通过 |
@@ -179,7 +179,7 @@
 | S-10 | clipboard.window | `position`、`scrollToTopOnOpen`、`selectRangeOnOpen`、`selectCategoryOnOpen`、`selectGroupOnOpen` | 原生窗口等价行为；无运行时消费的 `lightweightMode`/`idleDestroySeconds` 已移除（§8.1） | 已通过（产品调整） | `position` 三档已真机验证；`TestOpenBehavior*`、`TestOpenSelectionAppliesCategoryAndGroup` 覆盖滚动/范围/分类/分组及组合优先级；真机设置“分类=图片 + 分组=全部”冷启动后图片分类选中且仅显示 1 条图片，设置“分组=测试打开”冷启动后分组下拉选中该组且仅显示组内 1 条，分类与分组选择不再互相清空 |
 | S-11 | clipboard.preview | `spaceEnabled` | Space 按开关生效；不实现的 hover 预览字段及校验已移除（§8.1），不影响备注悬停显示原文 | 已通过（产品调整） | `TestSpacePreviewHonorsSetting`；设置“预览”页关闭后 Space 不打开预览，开启后立即写入 `clipboard.preview.spaceEnabled`，面板下一次 props 即重读并恢复 Space 预览；`TestPanelBehaviorFollowsSettingsOnEveryPropsPass` 覆盖；设置页改用原生浮层的操作说明，不再暴露迁移计划文案；真机确认 `NSPopover` 按空间出现在面板左侧或右侧，Esc/Space 返回并保持当前行选中；短 HTML 预览按内容收缩至 406×158，长内容滚动到底完整可见，切换条目后回到顶部；默认字体为系统无衬线字体，保留粗体、显式颜色与列表，深色模式下默认深色墨水自动切换语义正文色；`TestAttributedPreviewKeepsNativeDefaultFont`、`TestAttributedPreviewPreservesExplicitColor`、`TestPreviewInkNeedsLabelForDefaultContrast`、`TestPreviewSizeFollowsTextHeight` 覆盖；悬停预览不实现的原因见 `03-migration-plan.md` Phase 4 |
 | S-12 | clipboard.feedback | `copySound` | 音效开关一致 | 已通过 | 设置“通用”页开关即时写入 `settings.json`；开启后监听/手动读取入库成功播放系统提示音，关闭后静音；`TestSettingsModelAppliesPaths` 覆盖读写 |
-| S-13 | clipboard_app_permissions | `app_id` + `mode` + `origin` | 同应用单条记录、三种模式互斥、默认记录落库、用户选择保留 | 已通过 | 初始化写入 macOS 密码类 `system` 记录；用户选择任意模式写入 `user` 记录，选择「不限制」不删除；兼容迁移旧 `settings.json` 与 v1 备份中的 `sourceApps.rules[]`；重置恢复系统默认。`TestSourceAppPermissionsKeepUserChoiceOverSeededDefault`、`TestAppRegistryKeepsRecordWhenUserAllowsAgain`、`TestAppRegistryResetRestoresSeededDefaults`、`TestOpenMigratesVersionOneDatabase` 覆盖 |
+| S-13 | clipboard_app_permissions | `app_id` + `mode` + `origin` | 同应用单条记录、三种模式互斥、默认记录落库、用户选择保留 | 已通过 | 初始化写入 macOS 密码类 `system` 记录；用户选择任意模式写入 `user` 记录，选择「不限制」不删除；重置恢复系统默认。`settings.json` 中的旧 `sourceApps.rules[]` 与旧备份不读取、不迁移。`TestSourceAppPermissionsKeepUserChoiceOverSeededDefault`、`TestAppRegistryKeepsRecordWhenUserAllowsAgain`、`TestAppRegistryResetRestoresSeededDefaults` 覆盖 |
 | S-14 | onboarding | `completed`、`lastStep`、`legacyImport{checked,imported,importTypes,importedAt}` | 移除引导/导入设置 | 不纳入 macOS 首版（产品调整） | `Onboarding` 结构与设置字段已移除 |
 | S-15 | update | 已移除 | 无独立更新配置，更新行为由 NSGo/Sparkle 管理（§8.1） | 已移除（产品调整） | 更新检查入口保留，正式 appcast 与签名升级验收仍见 W-20 |
 | S-16 | 默认值 | `settings.Default()` | 缺字段时补当前默认值 | 已通过 | `TestLoadKeepsDefaultsForMissingFields`、`TestOpenFallsBackToDefaultsForUnreadableSettings`、`TestSettingsJSONRoundTripsPublishedCamelCase`：缺字段、空文件、损坏 JSON、类型错误和非法枚举均回退完整默认值，camelCase 编码可无损回环 |
@@ -252,7 +252,7 @@
 
 | ID | 优先级 | 契约 | 现有定义 | 迁移要求 | 状态 | 验证方式 |
 | --- | --- | --- | --- | --- | --- | --- |
-| X-01 | P0 | SQLite | `internal/database/schema.sql` | `user_version=1`；去除未使用的分组与平台字段 | 已通过 | 仓储、备份快照和恢复测试 |
+| X-01 | P0 | SQLite | `internal/database/schema.sql` | `user_version=2`；初始 schema 一次性包含全部表、索引与触发器，无运行时补表/替换触发器 | 已通过 | 仓储、备份快照和恢复测试 |
 | X-02 | P0 | `updated_at` 语义 | 最近一次复用时间 | 备注/收藏/置顶/分组不刷新 | 已通过 | `TestMetadataUpdatesKeepUpdatedAt` |
 | X-03 | P0 | `content_hash` | `blake3("<kind>:<content>")` | 字节级一致 | 已通过 | `TestHashMatchesPublishedFormat` |
 | X-04 | P0 | 图片文件名 | `<blake3>.png` 分片 | 路径与命名一致 | 已通过 | `TestImageStoreUsesPublishedBLAKE3NameAndShard`：BLAKE3 空输入向量、文件名 `<digest>.png`、`origin/<digest[:2]>/` 路径符合当前布局 |
@@ -303,7 +303,7 @@
 
 同日列表选择刷新续查：U-01 / U-07 只为选中状态变化的可见 cell 重建文字与搜索高亮；查询/内容/备注刷新及 cell 复用仍无条件填充，深浅色外观回调独立刷新高亮。`TestHistorySelectionOnlyUpdatesChangedCells`、`TestHistoryRowRefillRefreshesUnchangedSelection`、`TestHistoryRowAppearanceRefreshesHighlight` 验证原生选择事件、未变行不重建、复用和局部外观往返。全项目 Go/race、静态分析、NSGo 检查与独立开发包构建通过；未将原生自动化用例计为物理键鼠或完整主题流程的人工验收，功能状态不变。
 
-同日全文索引续查：D-03 / C-11 的重复采集和元数据更新不再重建未变的全文索引。`TestOpenUpdatesSearchTriggerWithoutChangingData`、`TestOpenSnapshotDoesNotUpdateSearchTrigger`、`TestSearchTriggerReplacementRollsBackOnError` 验证当前格式主库的触发器维护、数据不变、重开幂等、备份只读及失败回滚；全项目 Go/race 与构建通过。数据库版本、搜索语义及功能状态不变，基准与验证边界见性能排查文档。
+同日全文索引续查：D-03 / C-11 的重复采集和元数据更新不再重建未变的全文索引。`clipboard_items_au` 随初始 schema 一次性创建，运行时不替换触发器；`TestMetadataUpdatesDoNotRewriteSearchIndex`、`TestSearchIndexTracksIndexedValuesAndRowID` 验证元数据更新不重写索引、索引与外部内容完整；全项目 Go/race 与构建通过。数据库版本、搜索语义及功能状态不变，基准与验证边界见性能排查文档。
 
 同日日志续查：W-21 在队列饱和时不再复制将被丢弃的低级别记录，保留高级别同步脱敏、丢弃计数警告与退出排空。`TestAsyncWriter*` 覆盖复制隔离、饱和与恢复、零容量、关闭行为；全项目 Go/race 与构建通过。真实崩溃验收仍未完成，不改变 W-21 的迁移状态。
 
@@ -379,7 +379,7 @@
 
 推送前复核补齐隐藏/最小化窗口取消时的 Ending 清理，以及更新检查旧回调在确认和打开下载地址期间覆盖新调用的问题；均补充回归测试，不扩大原有人工验收结论。
 
-同日来源应用权限：权限记录从 `settings.json` 移入 SQLite `clipboard_app_permissions`，增加 `origin` 区分系统默认与用户选择；设置列表只合并权限记录与实时运行应用并排除 EcoPaste 自身，旧设置与 v1 备份规则在启动/合并时迁入。`TestAppRegistry*`、`TestSourceAppPermissions*`、`TestSettingsModel*` 与全项目 Go 测试通过；真实设置窗口的启动/退出刷新与重启持久化仍需人工复核。
+同日来源应用权限：权限记录从 `settings.json` 移入 SQLite `clipboard_app_permissions`，增加 `origin` 区分系统默认与用户选择；设置列表只合并权限记录与实时运行应用并排除 EcoPaste 自身。按 2.0.0 兼容性基线，旧设置与旧备份规则不再迁移，相关导入代码与测试已删除。`TestAppRegistry*`、`TestSourceAppPermissions*`、`TestSettingsModel*` 与全项目 Go 测试通过；真实设置窗口的启动/退出刷新与重启持久化仍需人工复核。
 
 ## 13. 验收记录规则
 

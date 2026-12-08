@@ -14,15 +14,11 @@ func (d *DB) SeedSourceAppPermissions(ctx context.Context, permissions []sourcea
 		(app_id, mode, origin, created_at, updated_at) VALUES (?, ?, ?, ?, ?)`
 	timestamp := now()
 	for _, permission := range permissions {
-		if permission.AppID == "" || !sourceapp.IsMode(permission.Mode) {
+		if permission.AppID == "" || !sourceapp.IsMode(permission.Mode) || !sourceapp.IsOrigin(permission.Origin) {
 			continue
 		}
-		origin := permission.Origin
-		if !sourceapp.IsOrigin(origin) {
-			origin = sourceapp.OriginSystem
-		}
 		if _, err := d.sql.ExecContext(ctx, query,
-			permission.AppID, string(permission.Mode), string(origin), timestamp, timestamp); err != nil {
+			permission.AppID, string(permission.Mode), string(permission.Origin), timestamp, timestamp); err != nil {
 			return fmt.Errorf("seed source app permission: %w", err)
 		}
 	}
@@ -48,12 +44,6 @@ func (d *DB) ListSourceAppPermissions(ctx context.Context) ([]sourceapp.Permissi
 		}
 		permission := sourceapp.Permission{
 			AppID: id, Mode: sourceapp.Mode(mode), Origin: sourceapp.Origin(origin),
-		}
-		if permission.AppID == "" || !sourceapp.IsMode(permission.Mode) {
-			continue
-		}
-		if !sourceapp.IsOrigin(permission.Origin) {
-			permission.Origin = sourceapp.OriginSystem
 		}
 		permissions = append(permissions, permission)
 	}
