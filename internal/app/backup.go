@@ -219,9 +219,7 @@ func runBackupMerge(app *core.Scope, runtime *clipboardRuntime, path, password s
 				notice.Update(macos.Notice{Kind: macos.NoticeSuccess, Title: i18n.T(i18n.BackupMergedTitle),
 					Message: mergeSummary(outcome.result) + "\n" + i18n.T(i18n.BackupMergedSettingsNote)})
 			default:
-				if err := macos.SetAppearance(string(outcome.next.Appearance.Theme)); err != nil {
-					slog.Error("sync imported appearance", "module", "app.backup", "error", err)
-				}
+				app.Post(func() { applyAppearance(app, outcome.next.Appearance.Theme) })
 				if err := macos.SyncAutostart(outcome.next.General.AutoStart); err != nil {
 					slog.Error("sync imported autostart setting", "module", "app.backup", "error", err)
 				}

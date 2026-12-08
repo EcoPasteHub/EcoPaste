@@ -43,7 +43,7 @@ type settingsModel struct {
 func newSettingsModel(store *settings.Store) *settingsModel {
 	return &settingsModel{
 		store:        store,
-		setAutoStart: macos.SetAutostart, setAppearance: macos.SetAppearance,
+		setAutoStart: macos.SetAutostart,
 	}
 }
 

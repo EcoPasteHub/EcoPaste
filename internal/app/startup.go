@@ -71,9 +71,7 @@ func loadStorage(app *core.Scope) (*storage.Paths, *settings.Store, *storage.Win
 func syncStoredSettings(app *core.Scope, store *settings.Store) {
 	snapshot := store.Snapshot()
 	applyAppLanguage(app, string(snapshot.Appearance.Language))
-	if err := macos.SetAppearance(string(snapshot.Appearance.Theme)); err != nil {
-		slog.Error("sync appearance", "module", "app.startup", "error", err)
-	}
+	applyAppearance(app, snapshot.Appearance.Theme)
 	if err := macos.SyncAutostart(snapshot.General.AutoStart); err != nil {
 		slog.Error("sync autostart", "module", "app.startup", "error", err)
 	}

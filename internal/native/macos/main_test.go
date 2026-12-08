@@ -14,6 +14,12 @@ type mainJob struct {
 	done chan struct{}
 }
 
+// namedAppearance builds the NSAppearance fixtures use to draw a view in a
+// fixed light or dark appearance.
+func namedAppearance(name string) objc.ID {
+	return objc.ID(class("NSAppearance")).Send(sel("appearanceNamed:"), nsString(name))
+}
+
 func TestMain(m *testing.M) {
 	// AppKit views belong on the main thread. Keep that thread draining a
 	// queue of callbacks while the tests run elsewhere.

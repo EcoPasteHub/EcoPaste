@@ -67,6 +67,7 @@ func (w *settingsWiring) newModel() *settingsModel {
 	model.onShortcutsSuspended = w.onShortcutsSuspended
 	model.onChanged = w.signalHistory
 	model.setLanguage = w.setLanguage
+	model.setAppearance = w.setAppearance
 	model.setTrayIcon = w.setTrayIcon
 	model.exportBackup = w.exportBackup
 	model.importBackup = w.importBackup
@@ -75,6 +76,11 @@ func (w *settingsWiring) newModel() *settingsModel {
 	model.onLoggingChanged = w.applyLogging
 	model.openLogs = w.openLogs
 	return model
+}
+
+func (w *settingsWiring) setAppearance(theme string) error {
+	w.app.Post(func() { applyAppearance(w.app, settings.Theme(theme)) })
+	return nil
 }
 
 func (w *settingsWiring) applyLogging(config settings.Logging) error {
