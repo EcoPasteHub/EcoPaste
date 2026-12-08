@@ -497,7 +497,7 @@ func (p *Panel) updateEmptyState() {
 		state = emptyStateFor(len(p.rows), p.query, p.filterValue, p.groupID)
 	}
 	p.setEmptyState(state)
-	scroll := objc.Send[CGRect](p.scroll, sel("frame"))
+	scroll := sendRect(p.scroll, sel("frame"))
 	layoutEmptyState(p, scroll.Size.Width, scroll.Origin.Y, scroll.Size.Height)
 }
 
@@ -523,7 +523,7 @@ func (p *Panel) checkLoadMore() {
 	if window == 0 || !objc.Send[bool](window, sel("isVisible")) {
 		return
 	}
-	visible := objc.Send[CGRect](p.table, sel("visibleRect"))
+	visible := sendRect(p.table, sel("visibleRect"))
 	if visible.Size.Height <= 0 {
 		return
 	}

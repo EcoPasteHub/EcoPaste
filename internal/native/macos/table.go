@@ -193,7 +193,7 @@ func (p *Panel) syncTableFrame() {
 	if len(p.rowHeights) != len(p.rows) || p.rowHeightsWidth != p.rowWidth() {
 		p.recomputeRowHeights()
 	}
-	spacing := objc.Send[CGSize](p.table, sel("intercellSpacing")).Height
+	spacing := sendSize(p.table, sel("intercellSpacing")).Height
 	height := historyTableContentHeight(p.rowHeights, spacing)
 	if height < viewport.Size.Height {
 		height = viewport.Size.Height

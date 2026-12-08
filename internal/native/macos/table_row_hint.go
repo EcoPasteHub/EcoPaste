@@ -23,7 +23,7 @@ func firstVisibleRow(table objc.ID) int {
 	if table == 0 {
 		return 0
 	}
-	visible := objc.Send[CGRect](table, sel("visibleRect"))
+	visible := sendRect(table, sel("visibleRect"))
 	if visible.Size.Height <= 0 {
 		return 0
 	}

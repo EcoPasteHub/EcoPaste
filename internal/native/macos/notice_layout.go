@@ -172,7 +172,7 @@ func (h *noticeHost) sizeHUD(entries, live []toast.Entry[uint64, *noticeRecord],
 		}
 	}
 	height := max(60, bottom+noticeMargin)
-	frame := objc.Send[CGRect](noticeHUD, sel("frame"))
+	frame := sendRect(noticeHUD, sel("frame"))
 	if frame.Size.Height == height {
 		return
 	}
@@ -230,8 +230,8 @@ func positionNoticeHUD() {
 	if screen == 0 {
 		return
 	}
-	visible := objc.Send[CGRect](screen, sel("visibleFrame"))
-	frame := objc.Send[CGRect](noticeHUD, sel("frame"))
+	visible := sendRect(screen, sel("visibleFrame"))
+	frame := sendRect(noticeHUD, sel("frame"))
 	frame.Origin.X = visible.Origin.X + (visible.Size.Width-frame.Size.Width)/2
 	frame.Origin.Y = visible.Origin.Y + visible.Size.Height - frame.Size.Height - 24
 	noticeHUD.Send(sel("setFrame:display:"), frame, true)
@@ -249,7 +249,7 @@ func noticeScreenAtPointer() objc.ID {
 	screens := objc.ID(class("NSScreen")).Send(sel("screens"))
 	for index := uint(0); index < objc.Send[uint](screens, sel("count")); index++ {
 		screen := screens.Send(sel("objectAtIndex:"), index)
-		if pointInRect(point, objc.Send[CGRect](screen, sel("frame"))) {
+		if pointInRect(point, sendRect(screen, sel("frame"))) {
 			return screen
 		}
 	}

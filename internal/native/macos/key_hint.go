@@ -103,7 +103,7 @@ func drawKeyHintBadge(self objc.ID, _ objc.SEL, _ CGRect) {
 	attributes.Send(sel("setObject:forKey:"), font, nsString("NSFont"))
 	attributes.Send(sel("setObject:forKey:"), objc.ID(classNSColor).Send(sel("whiteColor")), nsString("NSColor"))
 
-	measured := objc.Send[CGSize](nsString(text), sel("sizeWithAttributes:"), attributes)
+	measured := sendSize(nsString(text), sel("sizeWithAttributes:"), attributes)
 	textRect := CGRect{
 		Origin: CGPoint{X: (rect.Size.Width - measured.Width) / 2, Y: (rect.Size.Height - measured.Height) / 2},
 		Size:   measured,

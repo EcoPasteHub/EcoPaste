@@ -269,3 +269,25 @@ token 前缀检查改为单遍扫描首字节，不再对 9 个前缀各做一�
 拆分只移动代码与常量，未改任何逻辑；`dropWarning` 提取为共享构造函数，写入路径与关闭路径的丢弃告警不再各写一遍 JSON。关闭路径的告警补上 `"module":"logging"`，与写入路径一致，便于按模块过滤；字段变化只影响日志内容，不影响功能。
 
 验证：`gofmt -l`（全部跟踪与未跟踪 Go 文件）、`go vet ./...`、`staticcheck ./...`、`go test ./...` 通过；`go test ./internal/logging -count=1` 覆盖异步丢弃、保留清理与脱敏；本次未改 NSGo 视图。
+
+## 18. 面板行测量的桥接开销
+
+打开或筛选面板时，`Panel.measureRowHeights` 会在主线程为每一行包裹一次文本。行高缓存只在下一次列表仍然命中同样的卡片时生效，首次填充与每次筛选后的新结果都要重新测量，因此这条路径的每次分配都会被放大。
+
+先测基线：80 行各不相同（缓存全部未命中）时，一次 `setRows` 约 **8.2–8.7 ms**、**466 KB**、**19 286 次分配**（Apple M1 Pro）。用 `pprof -alloc_objects` 定位到四类反复发生的开销：
+
+- `objc.RegisterName` 占 31%：每次 `sel("…")` 都走一遍 Objective-C 运行时的反射注册。
+- `objc.Send[CGRect]`：purego 的泛型 `Send` 在**每次调用**都重新 `RegisterFunc` 注册一个 C 绑定，结构体返回值尤其贵（`reflect.unsafe_New` 占 43%）。
+- `wrappedLines` 每次重新构造 `{NSFont: font}` 属性字典，并向字体查询三次数值（ascender/descender/leading）。
+- 标题在 `TextMaxLines>1` 时被限制为 1 行，却仍完整测量一次换行。
+
+对应改动：
+
+1. `objc.go`：`sel` 改为 `sync.Map` 缓存的选择器注册，选择器名在进程内不变，缓存项上界即字面量数量；新增 `sendRect`/`sendSize`，用 `sync.Once` 各注册一次 `objc_msgSend` 绑定（amd64 下 `CGRect` 走 `objc_msgSend_stret`），并把 59 处 `objc.Send[CGRect]`/`[CGSize]` 调用点改用它们；`sendSuper` 改为按泛型实例缓存绑定，AppKit 每次悬停与焦点变化回调不再重新注册。
+2. `table_row.go`：新增 `rowTextStyle`，按 `(size, weight)` 保留一次字体、`{NSFont: font}` 属性字典与行高；`historyRowFont`/`historyRowFontWeight` 改为取缓存。字体与属性字典 retain 后随进程存活（当前 3 种样式）。
+3. `table_row_layout.go`：`wrappedLines` 接收 `rowTextStyle`，不再每次构造属性字典或查询字体；`maxLines == 1` 时直接返回 1 —— 高度已被限制为一行，换行结果不可能改变它。
+
+效果（同一基准，80 行、缓存全未命中）：**8.2 ms → 5.7 ms（-31%）**、**466 KB → 76 KB（-84%）**、**19 286 → 1 766 次分配（-91%）**。热路径（行高缓存命中）不受影响。新增 `BenchmarkMeasureEightyTextRows` 固定这条冷路径，防止后续回退。
+
+验证：`gofmt -l`、`go vet ./...`、`staticcheck ./internal/native/macos`、`go test ./internal/native/macos`（含行高、布局与绘制用例）、`go test ./internal/ui ./internal/app`、`go build ./...`、`nsgo check`、`nsgo build`（开发 bundle id）通过；未在真机上逐步点击面板，行高数值由既有用例与基准覆盖，界面观感留待人工回归。
+

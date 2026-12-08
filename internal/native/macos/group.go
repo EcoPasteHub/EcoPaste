@@ -86,7 +86,7 @@ func placeDialogOverPanel(window objc.ID) {
 	if !ok {
 		return
 	}
-	frame := objc.Send[CGRect](window, sel("frame"))
+	frame := sendRect(window, sel("frame"))
 	frame.Origin = centerDialogOrigin(frame.Size, panel, screensBounds())
 	window.Send(sel("setFrameOrigin:"), frame.Origin)
 }

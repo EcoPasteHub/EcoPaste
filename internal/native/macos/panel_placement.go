@@ -70,7 +70,7 @@ func PanelFrameOf() (PanelFrame, bool) {
 			if window == 0 {
 				continue
 			}
-			rect := objc.Send[CGRect](window, sel("frame"))
+			rect := sendRect(window, sel("frame"))
 			frame = PanelFrame{X: rect.Origin.X, Y: rect.Origin.Y, Width: rect.Size.Width, Height: rect.Size.Height}
 			ok = true
 			return
@@ -92,7 +92,7 @@ func applyPlacement(p *Panel) {
 	if window == 0 {
 		return
 	}
-	frame := objc.Send[CGRect](window, sel("frame"))
+	frame := sendRect(window, sel("frame"))
 	// Place the panel together with the capsule window above it so the
 	// child never ends up off screen.
 	size := frame.Size
@@ -231,7 +231,7 @@ func screensBounds() []ScreenBounds {
 	for i := range count {
 		screen := screens.Send(sel("objectAtIndex:"), int64(i))
 		bounds = append(bounds, ScreenBounds{
-			Frame: objc.Send[CGRect](screen, sel("frame")),
+			Frame: sendRect(screen, sel("frame")),
 		})
 	}
 	return bounds

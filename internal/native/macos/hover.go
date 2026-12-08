@@ -49,7 +49,7 @@ func (p *Panel) hoverRowAtWindowPoint(windowPoint CGPoint) (int, bool) {
 		return 0, false
 	}
 	point := objc.Send[CGPoint](p.view, sel("convertPoint:fromView:"), windowPoint, objc.ID(0))
-	frame := objc.Send[CGRect](p.scroll, sel("frame"))
+	frame := sendRect(p.scroll, sel("frame"))
 	if !pointInRect(point, frame) {
 		return 0, false
 	}

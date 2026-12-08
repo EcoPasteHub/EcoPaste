@@ -32,7 +32,7 @@ func panelDragWindow(p *Panel, window objc.ID, click func()) objc.ID {
 	}
 	window.Send(sel("makeKeyWindow"))
 	start := mouseLocation()
-	origin := objc.Send[CGRect](window, sel("frame")).Origin
+	origin := sendRect(window, sel("frame")).Origin
 	moved := false
 	block := apple.NewBlock(func(_ objc.Block, event objc.ID) objc.ID {
 		switch objc.Send[int64](event, sel("type")) {

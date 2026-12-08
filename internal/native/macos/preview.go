@@ -246,7 +246,7 @@ func (p *Panel) setPreviewImage(image objc.ID, width, height float64, meta strin
 		p.previewImageSize = CGSize{}
 		return
 	}
-	size := objc.Send[CGSize](image, sel("size"))
+	size := sendSize(image, sel("size"))
 	if size.Width <= 0 || size.Height <= 0 {
 		p.previewImage.Send(sel("setImage:"), objc.ID(0))
 		p.previewImageSize = CGSize{}
@@ -373,7 +373,7 @@ func (p *Panel) maxPreviewHeight() float64 {
 	limit := previewMaxHeight
 	if window := p.view.Send(sel("window")); window != 0 {
 		if screen := objc.Send[objc.ID](window, sel("screen")); screen != 0 {
-			frame := objc.Send[CGRect](screen, sel("visibleFrame"))
+			frame := sendRect(screen, sel("visibleFrame"))
 			if frame.Size.Height > 0 {
 				available := frame.Size.Height - previewScreenMargin
 				if available < limit {
@@ -391,7 +391,7 @@ func previewSizeWithAttributedText(content PreviewContent, image objc.ID, maxHei
 	}
 	chrome := previewChrome(content.Meta)
 	if image != 0 {
-		size := objc.Send[CGSize](image, sel("size"))
+		size := sendSize(image, sel("size"))
 		if size.Width > 0 && size.Height > 0 {
 			availWidth := previewMaxWidth - 2*previewPadding
 			availHeight := math.Max(1, maxHeight-chrome)
@@ -408,7 +408,7 @@ func previewSizeWithAttributedText(content PreviewContent, image objc.ID, maxHei
 func previewTextHeight(content PreviewContent, text objc.ID) float64 {
 	width := previewWidth - 2*previewPadding
 	if text != 0 {
-		rect := objc.Send[CGRect](text, sel("boundingRectWithSize:options:"),
+		rect := sendRect(text, sel("boundingRectWithSize:options:"),
 			CGSize{Width: width, Height: 10000}, uint64(3))
 		return rect.Size.Height + 2*previewTextInset
 	}
@@ -422,7 +422,7 @@ func previewTextHeight(content PreviewContent, text objc.ID) float64 {
 	attributes.Send(sel("setObject:forKey:"),
 		objc.ID(classNSColor).Send(sel("labelColor")), nsString("NSColor"))
 	attributes.Send(sel("setObject:forKey:"), paragraph, nsString("NSParagraphStyle"))
-	rect := objc.Send[CGRect](nsString(content.Text), sel("boundingRectWithSize:options:attributes:"),
+	rect := sendRect(nsString(content.Text), sel("boundingRectWithSize:options:attributes:"),
 		CGSize{Width: width, Height: 10000}, uint64(3), attributes)
 	return rect.Size.Height + 2*previewTextInset
 }

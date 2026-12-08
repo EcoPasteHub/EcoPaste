@@ -404,5 +404,40 @@ func historyRowFont(size float64) objc.ID {
 }
 
 func historyRowFontWeight(size, weight float64) objc.ID {
-	return objc.ID(classNSFont).Send(sel("systemFontOfSize:weight:"), size, weight)
+	return rowTextStyleFor(size, weight).font
+}
+
+type rowTextStyleKey struct {
+	size   float64
+	weight float64
+}
+
+// rowTextStyle keeps one retained label font beside the drawing attributes and
+// line height needed to wrap text with it. Row height measurement runs for
+// every visible row, so recreating these per call would dominate the cost.
+type rowTextStyle struct {
+	font       objc.ID
+	attributes objc.ID
+	lineHeight float64
+}
+
+var rowTextStyles = struct {
+	sync.Mutex
+	cache map[rowTextStyleKey]rowTextStyle
+}{cache: make(map[rowTextStyleKey]rowTextStyle)}
+
+func rowTextStyleFor(size, weight float64) rowTextStyle {
+	key := rowTextStyleKey{size: size, weight: weight}
+	rowTextStyles.Lock()
+	if cached, ok := rowTextStyles.cache[key]; ok {
+		rowTextStyles.Unlock()
+		return cached
+	}
+	font := objc.ID(classNSFont).Send(sel("systemFontOfSize:weight:"), size, weight).Send(sel("retain"))
+	attributes := objc.ID(class("NSDictionary")).Send(sel("dictionaryWithObject:forKey:"),
+		font, nsString("NSFont")).Send(sel("retain"))
+	style := rowTextStyle{font: font, attributes: attributes, lineHeight: fontLineHeight(font)}
+	rowTextStyles.cache[key] = style
+	rowTextStyles.Unlock()
+	return style
 }

@@ -158,7 +158,7 @@ func (v *SettingsView) layoutPopup(field *settingsField) {
 		return
 	}
 	width := settingsPopupWidth(settingsPopupTitle(field.control))
-	frame := objc.Send[CGRect](field.control, sel("frame"))
+	frame := sendRect(field.control, sel("frame"))
 	frame.Origin.X = settingsContentX + settingsContentWidth - settingsRowInset - width
 	frame.Size.Width = width
 	field.control.Send(sel("setFrame:"), frame)

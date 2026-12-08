@@ -120,7 +120,7 @@ func historyTargetSelectionDidChange(_ objc.ID, _ objc.SEL, note objc.ID) {
 // one extra row is added on each side so a partially clipped card at either
 // edge is still refreshed.
 func visibleRowRange(table objc.ID) (int, int) {
-	visible := objc.Send[CGRect](table, sel("visibleRect"))
+	visible := sendRect(table, sel("visibleRect"))
 	if visible.Size.Height <= 0 {
 		return 0, 0
 	}

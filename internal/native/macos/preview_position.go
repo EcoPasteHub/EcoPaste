@@ -41,7 +41,7 @@ func (p *Panel) showPreviewAtSelection() {
 		return
 	}
 	if objc.Send[bool](p.previewPopover, sel("isShown")) {
-		if objc.Send[CGRect](p.previewPopover, sel("positioningRect")) != anchor {
+		if sendRect(p.previewPopover, sel("positioningRect")) != anchor {
 			p.previewPopover.Send(sel("setPositioningRect:"), anchor)
 		}
 		return
@@ -68,8 +68,8 @@ func (p *Panel) previewAnchor() (CGRect, bool) {
 	// rectOfRow: uses document coordinates and does not depend on whether a
 	// virtualized cell exists. Keep that coordinate system for NSPopover so
 	// AppKit also tracks clip-view scrolling and window movement natively.
-	row := objc.Send[CGRect](p.table, sel("rectOfRow:"), int64(index))
-	viewport := objc.Send[CGRect](p.table, sel("visibleRect"))
+	row := sendRect(p.table, sel("rectOfRow:"), int64(index))
+	viewport := sendRect(p.table, sel("visibleRect"))
 	return visiblePreviewAnchor(row, viewport)
 }
 

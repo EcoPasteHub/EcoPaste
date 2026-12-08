@@ -196,7 +196,7 @@ func (c *noticeCard) measure(width float64) float64 {
 }
 
 func noticeLabelHeight(label objc.ID, width, minimum, maximum float64) float64 {
-	size := objc.Send[CGSize](label.Send(sel("cell")), sel("cellSizeForBounds:"),
+	size := sendSize(label.Send(sel("cell")), sel("cellSizeForBounds:"),
 		CGRect{Size: CGSize{Width: max(width, 1), Height: 1000}})
 	return min(maximum, max(minimum, math.Ceil(size.Height)))
 }
@@ -235,7 +235,7 @@ func (c *noticeCard) paintPosition() {
 }
 
 func (c *noticeCard) currentFrame() CGRect {
-	frame := objc.Send[CGRect](c.view, sel("frame"))
+	frame := sendRect(c.view, sel("frame"))
 	if !reduceMotionEnabled() {
 		frame.Origin.Y += 6 * (1 - c.appearance.value)
 	}

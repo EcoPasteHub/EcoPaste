@@ -128,8 +128,8 @@ func registerNavClasses() error {
 			{Cmd: sel("drawRect:"), Fn: drawNavCapsule},
 			{Cmd: sel("acceptsFirstMouse:"), Fn: func(_ objc.ID, _ objc.SEL, _ objc.ID) bool { return true }},
 			{Cmd: sel("hitTest:"), Fn: func(self objc.ID, _ objc.SEL, point CGPoint) objc.ID {
-				frame := objc.Send[CGRect](self, sel("frame"))
-				rect := objc.Send[CGRect](self, sel("bounds"))
+				frame := sendRect(self, sel("frame"))
+				rect := sendRect(self, sel("bounds"))
 				if point.X >= frame.Origin.X && point.Y >= frame.Origin.Y &&
 					point.X < frame.Origin.X+rect.Size.Width && point.Y < frame.Origin.Y+rect.Size.Height {
 					return self
@@ -173,7 +173,7 @@ func registerNavClasses() error {
 // window of the panel window.
 func newPanelNav(p *Panel, parent objc.ID) *panelNav {
 	nav := &panelNav{panel: p, pad: panelNavCapsulePad}
-	parentFrame := objc.Send[CGRect](parent, sel("frame"))
+	parentFrame := sendRect(parent, sel("frame"))
 	nav.width = parentFrame.Size.Width
 	nav.window = objc.ID(navPanelClass).Send(sel("alloc")).
 		Send(sel("initWithContentRect:styleMask:backing:defer:"),
@@ -272,7 +272,7 @@ func (n *panelNav) position() {
 	if parent == 0 || n.window == 0 {
 		return
 	}
-	frame := objc.Send[CGRect](parent, sel("frame"))
+	frame := sendRect(parent, sel("frame"))
 	if frame.Size.Width != n.width {
 		n.width = frame.Size.Width
 		n.layout()
@@ -419,7 +419,7 @@ func drawNavCapsule(self objc.ID, _ objc.SEL, _ CGRect) {
 	attributes := objc.ID(class("NSMutableDictionary")).Send(sel("dictionary"))
 	attributes.Send(sel("setObject:forKey:"), systemFont(panelNavTitleSize), nsString("NSFont"))
 	attributes.Send(sel("setObject:forKey:"), textColor, nsString("NSForegroundColor"))
-	textSize := objc.Send[CGSize](nsString(label), sel("sizeWithAttributes:"), attributes)
+	textSize := sendSize(nsString(label), sel("sizeWithAttributes:"), attributes)
 	textX := nav.pad + panelNavDotSize + panelNavDotLabelGap
 	textRect := CGRect{
 		Origin: CGPoint{X: textX, Y: (capsuleRect.Size.Height - textSize.Height) / 2},
@@ -465,6 +465,6 @@ func appearanceIsDark(view objc.ID) bool {
 func textWidth(label string, size float64) float64 {
 	attributes := objc.ID(class("NSDictionary")).Send(sel("dictionaryWithObject:forKey:"),
 		systemFont(size), nsString("NSFont"))
-	measured := objc.Send[CGSize](nsString(label), sel("sizeWithAttributes:"), attributes)
+	measured := sendSize(nsString(label), sel("sizeWithAttributes:"), attributes)
 	return measured.Width + 0.5
 }

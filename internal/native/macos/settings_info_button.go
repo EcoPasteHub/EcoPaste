@@ -125,7 +125,7 @@ func settingsInfoSymbol() objc.ID {
 func settingsTextWidth(text string, font objc.ID) float64 {
 	attributes := objc.ID(class("NSDictionary")).Send(sel("dictionaryWithObject:forKey:"),
 		font, nsString("NSFont"))
-	return objc.Send[CGSize](nsString(text), sel("sizeWithAttributes:"), attributes).Width
+	return sendSize(nsString(text), sel("sizeWithAttributes:"), attributes).Width
 }
 
 func (i *settingsInfo) buildPopover() {
@@ -204,7 +204,7 @@ func (i *settingsInfo) close() {
 func settingsInfoPopoverSize(text string) (float64, float64) {
 	attributes := objc.ID(class("NSDictionary")).Send(sel("dictionaryWithObject:forKey:"),
 		systemFont(settingsInfoTextSize), nsString("NSFont"))
-	single := objc.Send[CGSize](nsString(text), sel("sizeWithAttributes:"), attributes)
+	single := sendSize(nsString(text), sel("sizeWithAttributes:"), attributes)
 	// NSPopover insets its content view, so leave extra room on top of the
 	// measured text to avoid clipping the last glyphs of a single line.
 	width := single.Width + 2*settingsInfoPadding + settingsInfoBubbleSlack
@@ -214,7 +214,7 @@ func settingsInfoPopoverSize(text string) (float64, float64) {
 	if width < settingsInfoMinWidth {
 		width = settingsInfoMinWidth
 	}
-	rect := objc.Send[CGRect](nsString(text), sel("boundingRectWithSize:options:attributes:"),
+	rect := sendRect(nsString(text), sel("boundingRectWithSize:options:attributes:"),
 		CGSize{Width: width - 2*settingsInfoPadding, Height: 1e6}, uint64(1|2), attributes)
 	height := math.Ceil(rect.Size.Height) + 2*settingsInfoPadding
 	if height < settingsInfoMinHeight {

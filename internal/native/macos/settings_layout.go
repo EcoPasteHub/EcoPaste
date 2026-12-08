@@ -130,7 +130,7 @@ func settingsMeasuredPageHeight(document objc.ID) float64 {
 	contentBottom := 0.0
 	for index := range count {
 		view := objc.Send[objc.ID](views, sel("objectAtIndex:"), uint(index))
-		frame := objc.Send[CGRect](view, sel("frame"))
+		frame := sendRect(view, sel("frame"))
 		contentBottom = max(contentBottom, frame.Origin.Y+frame.Size.Height)
 	}
 	return max(settingsMinimumPageHeight, contentBottom+settingsPageBottomInset)

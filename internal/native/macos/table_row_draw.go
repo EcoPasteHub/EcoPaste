@@ -88,7 +88,7 @@ func historyRowSelectionRect(rect CGRect) CGRect {
 // width would leave no right margin beside the scroll edge.
 func visibleRowWidth(view objc.ID) CGRect {
 	rect := bounds(view)
-	visible := objc.Send[CGRect](view, sel("visibleRect"))
+	visible := sendRect(view, sel("visibleRect"))
 	if visible.Size.Width <= 0 {
 		return rect
 	}

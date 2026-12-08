@@ -3,7 +3,10 @@
 package macos
 
 import (
+	"reflect"
+	"runtime"
 	"structs"
+	"sync"
 	"unsafe"
 
 	"github.com/ebitengine/purego"
@@ -31,10 +34,10 @@ type NSRange struct {
 }
 
 var (
-	sel = objc.RegisterName
-
 	cfStringCreateWithBytes func(alloc uintptr, bytes *byte, numBytes int64, encoding uint32, external bool) uintptr
 	msgSendSuper2           uintptr
+	msgSendSymbol           uintptr
+	objcLibrary             uintptr
 	objcSetAssociatedObject func(object, key, value, policy uintptr)
 	objcGetAssociatedObject func(object, key uintptr) uintptr
 
@@ -80,7 +83,11 @@ func init() {
 	if err != nil {
 		panic(err)
 	}
+	objcLibrary = libobjc
 	if msgSendSuper2, err = purego.Dlsym(libobjc, "objc_msgSendSuper2"); err != nil {
+		panic(err)
+	}
+	if msgSendSymbol, err = purego.Dlsym(libobjc, "objc_msgSend"); err != nil {
 		panic(err)
 	}
 	purego.RegisterLibFunc(&objcSetAssociatedObject, libobjc, "objc_setAssociatedObject")
@@ -136,22 +143,84 @@ func setFrame(view objc.ID, x, y, width, height float64) {
 }
 
 func bounds(view objc.ID) CGRect {
-	return objc.Send[CGRect](view, sel("bounds"))
+	return sendRect(view, sel("bounds"))
 }
 
 func systemFont(size float64) objc.ID {
 	return objc.ID(classNSFont).Send(sel("systemFontOfSize:"), size)
 }
 
+// superReceiver is the objc_super layout objc_msgSendSuper2 expects.
+type superReceiver struct {
+	_        structs.HostLayout
+	receiver objc.ID
+	class    objc.Class
+}
+
+// superSends keeps one registered binding per instantiation: purego's
+// RegisterFunc reflects on every call, and AppKit invokes these overrides
+// for every hover and focus change.
+var superSends sync.Map
+
 // sendSuper calls cmd on the superclass of the class self was made
 // from, even when AppKit has replaced self's class since.
 func sendSuper[T any](self objc.ID, own objc.Class, cmd objc.SEL, args ...any) T {
-	type objcSuper struct {
-		_        structs.HostLayout
-		receiver objc.ID
-		class    objc.Class
+	var fn func(super *superReceiver, cmd objc.SEL, args ...any) T
+	key := reflect.TypeOf(fn)
+	if cached, ok := superSends.Load(key); ok {
+		fn = cached.(func(super *superReceiver, cmd objc.SEL, args ...any) T)
+	} else {
+		purego.RegisterFunc(&fn, msgSendSuper2)
+		superSends.Store(key, fn)
 	}
-	var fn func(super *objcSuper, cmd objc.SEL, args ...any) T
-	purego.RegisterFunc(&fn, msgSendSuper2)
-	return fn(&objcSuper{receiver: self, class: own}, cmd, args...)
+	return fn(&superReceiver{receiver: self, class: own}, cmd, args...)
+}
+
+var (
+	sendRectOnce sync.Once
+	sendRectFn   func(id objc.ID, selector objc.SEL, args ...any) CGRect
+	sendSizeOnce sync.Once
+	sendSizeFn   func(id objc.ID, selector objc.SEL, args ...any) CGSize
+)
+
+// sendRect sends a message that returns a CGRect through one registered
+// binding. purego's generic Send registers its C wrapper again on every
+// call, which costs a reflection round trip per message; layout and text
+// measurement send many of these.
+func sendRect(id objc.ID, selector objc.SEL, args ...any) CGRect {
+	sendRectOnce.Do(func() {
+		symbol := msgSendSymbol
+		if runtime.GOARCH == "amd64" {
+			// amd64 returns structures larger than 16 bytes through a
+			// hidden pointer and needs the stret entry point.
+			if stret, err := purego.Dlsym(objcLibrary, "objc_msgSend_stret"); err == nil {
+				symbol = stret
+			}
+		}
+		purego.RegisterFunc(&sendRectFn, symbol)
+	})
+	return sendRectFn(id, selector, args...)
+}
+
+// sendSize sends a message that returns a CGSize through one registered
+// binding; CGSize is 16 bytes and returns in registers on amd64 too.
+func sendSize(id objc.ID, selector objc.SEL, args ...any) CGSize {
+	sendSizeOnce.Do(func() {
+		purego.RegisterFunc(&sendSizeFn, msgSendSymbol)
+	})
+	return sendSizeFn(id, selector, args...)
+}
+
+// selectorCache holds one registration per selector name. Object names never
+// change at runtime, and objc.RegisterName reflects through the runtime on
+// every call, which shows up in row-heavy view work.
+var selectorCache sync.Map
+
+func sel(name string) objc.SEL {
+	if cached, ok := selectorCache.Load(name); ok {
+		return cached.(objc.SEL)
+	}
+	selector := objc.RegisterName(name)
+	selectorCache.Store(name, selector)
+	return selector
 }

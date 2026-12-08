@@ -234,8 +234,8 @@ func (p *Panel) notePopoverAnchor(rowID string) (CGRect, uint64) {
 	frame := bounds(p.view)
 	centerY := frame.Size.Height / 2
 	if index := p.rowIndex(rowID); index >= 0 {
-		rowRect := objc.Send[CGRect](p.table, sel("rectOfRow:"), int64(index))
-		inView := objc.Send[CGRect](p.table, sel("convertRect:toView:"), rowRect, p.view)
+		rowRect := sendRect(p.table, sel("rectOfRow:"), int64(index))
+		inView := sendRect(p.table, sel("convertRect:toView:"), rowRect, p.view)
 		centerY = inView.Origin.Y + inView.Size.Height/2
 	}
 	centerY = min(max(centerY, 0), frame.Size.Height)
@@ -243,7 +243,7 @@ func (p *Panel) notePopoverAnchor(rowID string) (CGRect, uint64) {
 	rect := CGRect{Origin: CGPoint{X: frame.Size.Width - 1, Y: centerY - 1}, Size: CGSize{Width: 1, Height: 2}}
 	edge := uint64(2) // NSMaxXEdge
 	if window := p.view.Send(sel("window")); window != 0 {
-		win := objc.Send[CGRect](window, sel("frame"))
+		win := sendRect(window, sel("frame"))
 		rightRoom, leftRoom := 0.0, 0.0
 		if screen, ok := screenForRect(win, screensBounds()); ok {
 			rightRoom = screen.Frame.Origin.X + screen.Frame.Size.Width - (win.Origin.X + win.Size.Width)

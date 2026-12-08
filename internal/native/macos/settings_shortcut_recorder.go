@@ -496,7 +496,7 @@ func drawShortcutRecorder(self objc.ID, _ objc.SEL, _ CGRect) {
 	left := shortcutRecorderInset
 	right := rect.Size.Width - shortcutRecorderInset
 	if !objc.Send[bool](recorder.delete, sel("isHidden")) {
-		frame := objc.Send[CGRect](recorder.delete, sel("frame"))
+		frame := sendRect(recorder.delete, sel("frame"))
 		right = frame.Origin.X - 4
 	}
 	available := right - left
@@ -507,7 +507,7 @@ func drawShortcutRecorder(self objc.ID, _ objc.SEL, _ CGRect) {
 	attributes := objc.ID(class("NSMutableDictionary")).Send(sel("dictionary"))
 	attributes.Send(sel("setObject:forKey:"), font, nsString("NSFont"))
 	attributes.Send(sel("setObject:forKey:"), color, nsString("NSColor"))
-	measured := objc.Send[CGSize](nsString(text), sel("sizeWithAttributes:"), attributes)
+	measured := sendSize(nsString(text), sel("sizeWithAttributes:"), attributes)
 	point := CGPoint{
 		X: left + (available-measured.Width)/2,
 		Y: (rect.Size.Height - measured.Height) / 2,
