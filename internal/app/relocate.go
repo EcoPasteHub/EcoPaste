@@ -118,12 +118,13 @@ func (r *clipboardRuntime) copyLiveData(ctx context.Context, target string) erro
 	if err := os.MkdirAll(filepath.Join(target, "db"), 0o755); err != nil {
 		return fmt.Errorf(i18n.T(i18n.ErrorCreateTargetDir), err)
 	}
+	buffer := make([]byte, copyBufferSize)
 	for _, part := range []struct{ src, dst string }{
 		{r.paths.Resources, filepath.Join(target, "resources")},
 		{r.paths.Config, filepath.Join(target, "config")},
 		{r.paths.State, filepath.Join(target, "state")},
 	} {
-		if err := copyTree(ctx, part.src, part.dst, skipRuntimeState); err != nil {
+		if err := copyTree(ctx, part.src, part.dst, skipRuntimeState, buffer); err != nil {
 			return err
 		}
 	}
@@ -156,7 +157,12 @@ func skipRuntimeState(name string) bool {
 	return strings.HasPrefix(name, ".import-")
 }
 
-func copyTree(ctx context.Context, src, dst string, skip func(string) bool) error {
+// copyBufferSize is shared by every file in one data-root copy. A fresh
+// io.Copy buffer per file would allocate and collect 32 KiB for every icon
+// and image in the store.
+const copyBufferSize = 32 * 1024
+
+func copyTree(ctx context.Context, src, dst string, skip func(string) bool, buffer []byte) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -187,7 +193,7 @@ func copyTree(ctx context.Context, src, dst string, skip func(string) bool) erro
 		from := filepath.Join(src, entry.Name())
 		to := filepath.Join(dst, entry.Name())
 		if entry.IsDir() {
-			if err := copyTree(ctx, from, to, nil); err != nil {
+			if err := copyTree(ctx, from, to, nil, buffer); err != nil {
 				return err
 			}
 			continue
@@ -195,7 +201,7 @@ func copyTree(ctx context.Context, src, dst string, skip func(string) bool) erro
 		if !entry.Type().IsRegular() {
 			continue
 		}
-		if err := copyFileContents(ctx, from, to); err != nil {
+		if err := copyFileContents(ctx, from, to, buffer); err != nil {
 			return err
 		}
 	}
@@ -204,7 +210,7 @@ func copyTree(ctx context.Context, src, dst string, skip func(string) bool) erro
 
 // copyFileContents streams one file so moving a data root does not load
 // whole image and database files into memory.
-func copyFileContents(ctx context.Context, src, dst string) error {
+func copyFileContents(ctx context.Context, src, dst string, buffer []byte) error {
 	input, err := os.Open(src)
 	if err != nil {
 		return fmt.Errorf(i18n.T(i18n.ErrorReadDataFile), src, err)
@@ -214,7 +220,7 @@ func copyFileContents(ctx context.Context, src, dst string) error {
 	if err != nil {
 		return fmt.Errorf(i18n.T(i18n.ErrorWriteDataFile), dst, err)
 	}
-	if _, err := io.Copy(output, contextReader{ctx: ctx, reader: input}); err != nil {
+	if _, err := io.CopyBuffer(output, contextReader{ctx: ctx, reader: input}, buffer); err != nil {
 		output.Close()
 		return fmt.Errorf(i18n.T(i18n.ErrorWriteDataFile), dst, err)
 	}
