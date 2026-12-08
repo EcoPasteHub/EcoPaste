@@ -3,6 +3,8 @@
 package macos
 
 import (
+	"slices"
+
 	"sync"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
@@ -77,7 +79,7 @@ func (v *SettingsView) selectedCaptureKey() string {
 // actually changed, and keeps the scroll position and selection otherwise.
 func (v *SettingsView) applyCaptureOrder(values SettingsValues) {
 	order := normalizedCaptureOrder(values)
-	if stringSlicesEqual(order, v.captureOrder) {
+	if slices.Equal(order, v.captureOrder) {
 		return
 	}
 	selectedKey := v.selectedCaptureKey()
@@ -87,7 +89,7 @@ func (v *SettingsView) applyCaptureOrder(values SettingsValues) {
 	}
 	v.captureTable.Send(sel("reloadData"))
 	sizeSettingsTable(v.captureTable, settingsCaptureListWidth, settingsCaptureRowHeight, len(order))
-	row := stringIndex(order, selectedKey)
+	row := slices.Index(order, selectedKey)
 	if row < 0 && len(order) > 0 {
 		row = 0
 	}

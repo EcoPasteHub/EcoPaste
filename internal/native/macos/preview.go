@@ -385,11 +385,6 @@ func (p *Panel) maxPreviewHeight() float64 {
 	return clampFloat(limit, previewImageMinHeight, previewMaxHeight)
 }
 
-func previewSize(content PreviewContent, image objc.ID, maxHeight float64) (float64, float64) {
-	text := attributedPreview(content.RichText, content.RichFormat)
-	return previewSizeWithAttributedText(content, image, maxHeight, text)
-}
-
 func previewSizeWithAttributedText(content PreviewContent, image objc.ID, maxHeight float64, text objc.ID) (float64, float64) {
 	if maxHeight < previewMinHeight {
 		maxHeight = previewMinHeight

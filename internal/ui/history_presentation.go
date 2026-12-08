@@ -43,10 +43,6 @@ func openSelection(opening HistoryOpenBehavior, filter, group string) (string, s
 	return nextFilter, nextGroup
 }
 
-func historyRow(item HistoryItem) macos.HistoryRow {
-	return historyRowAt(item, time.Now())
-}
-
 func historyRowAt(item HistoryItem, now time.Time) macos.HistoryRow {
 	title, preview := historyRowTitlePreview(item)
 	if title == "" {

@@ -72,6 +72,12 @@ func TestHistoryRowSplitsTextPreview(t *testing.T) {
 	}
 }
 
+// historyRow builds one row at the current time. Production reads rows
+// through historyRows, which shares one clock for a page.
+func historyRow(item HistoryItem) macos.HistoryRow {
+	return historyRowAt(item, time.Now())
+}
+
 func TestHistoryRowTitlePreviewSpacing(t *testing.T) {
 	cases := []struct {
 		name, title, wantTitle, wantPreview string

@@ -12,6 +12,12 @@ import (
 	"testing"
 )
 
+// resetThumbnailCache releases every cached thumbnail. Tests call it between
+// cases so one test cannot observe another test's decoded images.
+func resetThumbnailCache() {
+	thumbnailCache.Clear()
+}
+
 func TestLoadThumbnailCachesByPath(t *testing.T) {
 	onMain(func() {
 		resetThumbnailCache()

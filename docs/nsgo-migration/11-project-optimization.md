@@ -183,3 +183,21 @@ token 前缀检查改为单遍扫描首字节，不再对 9 个前缀各做一�
 回归：新增 `TestFileIconCacheResolvesOtherKeysWhileLoading` 与 `TestAppIconCacheResolvesOtherBundlesWhileLoading`，在一个键的加载被人为阻塞时要求另一个键仍能完成。两个用例在 `5d0823da`（修改前）的独立 worktree 中均以超时失败，工作区实现均通过，证明旧实现的锁确实横跨解析过程。`boundedcache` 另覆盖淘汰顺序、替换不改变位置、`Remove`/`Clear` 回调、无上限和缓存 nil 值。
 
 验证：`gofmt`、`go vet ./...`、`staticcheck ./...`、`go test ./...`、`go test -race ./internal/app ./internal/boundedcache`、`nsgo check`、`nsgo build -id com.ayangweb.eco-paste.dev` 通过。未做滚动帧率或 Instruments 采样，未做真机跨应用粘贴回归。
+
+## 13. 测试专用生产代码与冗余封装
+
+`deadcode ./...`（不包含测试）列出 6 个只被测试触达的函数。其中 5 个迁到实际使用它们的测试文件，生产代码不再暴露这些入口：
+
+| 函数 | 生产侧真正的入口 | 现在的位置 |
+| --- | --- | --- |
+| `macos.previewSize` | `previewSizeWithAttributedText` | `preview_test.go` |
+| `macos.historyRowHeight` | `historyRowMeasurement` | `table_row_layout_test.go` |
+| `macos.resetIconImageCache` | — | `icon_image_cache_test.go` |
+| `macos.resetThumbnailCache` | — | `thumbnail_cache_test.go` |
+| `ui.historyRow` | `historyRows`（整页共用一个时钟） | `history_test.go` |
+
+`settings_list.go` 里两个直接转调标准库的封装 `stringSlicesEqual` / `stringIndex` 一并删除，`settings_capture.go` 改为直接调用 `slices.Equal` / `slices.Index`；只验证这两个封装的 `TestStringHelpers` 随之移除。
+
+`storage.SetRoot` 复核后保留：它被 `app` 与 `storage` 两个包的测试共同使用，是跨包把测试指向自定义数据根的唯入口，不属于可删除的遗留代码。
+
+验证：`gofmt`、`go vet ./...`、`staticcheck ./...`、`go test ./...`、`nsgo check`、`nsgo build -id com.ayangweb.eco-paste.dev` 通过；`deadcode ./...` 现在只剩 `storage.SetRoot`。

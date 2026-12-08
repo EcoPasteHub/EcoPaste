@@ -3,18 +3,8 @@
 package macos
 
 import (
-	"slices"
-
 	"github.com/ebitengine/purego/objc"
 )
-
-// stringSlicesEqual reports whether two string slices hold the same values.
-func stringSlicesEqual(a, b []string) bool { return slices.Equal(a, b) }
-
-// stringIndex returns the position of value in list, or -1.
-func stringIndex(list []string, value string) int {
-	return slices.Index(list, value)
-}
 
 // selectSettingsRowNoScroll selects one row without moving the scroll offset.
 // Apply-time refresh uses it so updating a table never shifts the user's view.

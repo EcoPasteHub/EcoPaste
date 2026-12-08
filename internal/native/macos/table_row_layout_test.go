@@ -9,6 +9,13 @@ import (
 	"github.com/ebitengine/purego/objc"
 )
 
+// historyRowHeight is the test entry point for the height that production
+// reads together with its measurements through historyRowMeasurement.
+func historyRowHeight(row HistoryRow, display PanelDisplay, width float64) float64 {
+	height, _ := historyRowMeasurement(row, display, width)
+	return height
+}
+
 func TestHistoryRowHeightReservesNoteAndOriginalContent(t *testing.T) {
 	display := PanelDisplay{TextMaxLines: 3, ImageMaxHeight: 64, ShowOriginal: true}
 	for _, test := range []struct {

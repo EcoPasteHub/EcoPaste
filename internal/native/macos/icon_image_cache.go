@@ -37,9 +37,3 @@ func releaseCachedImage(_ string, image objc.ID) {
 		image.Send(sel("release"))
 	}
 }
-
-// resetIconImageCache releases every cached image. Tests call it between
-// cases so one test cannot observe another test's decoded icons.
-func resetIconImageCache() {
-	iconImageCache.Clear()
-}

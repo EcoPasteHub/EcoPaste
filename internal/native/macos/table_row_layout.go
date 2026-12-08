@@ -200,14 +200,6 @@ type rowMeasurement struct {
 	revealed rowTextHeights
 }
 
-// historyRowHeight returns the natural height of one card: its content
-// block plus symmetric vertical padding, capped by the configured density
-// through the text, image and file measurements.
-func historyRowHeight(row HistoryRow, display PanelDisplay, width float64) float64 {
-	height, _ := historyRowMeasurement(row, display, width)
-	return height
-}
-
 func historyRowMeasurement(row HistoryRow, display PanelDisplay, width float64) (float64, rowMeasurement) {
 	contentWidth := rowContentWidth(width)
 	height, normal := measureRowDisplay(row, display, contentWidth, false)

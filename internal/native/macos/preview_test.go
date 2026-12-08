@@ -9,6 +9,13 @@ import (
 	"github.com/ebitengine/purego/objc"
 )
 
+// previewSize is the test entry point for the size calculation that
+// production reaches through previewSizeWithAttributedText.
+func previewSize(content PreviewContent, image objc.ID, maxHeight float64) (float64, float64) {
+	text := attributedPreview(content.RichText, content.RichFormat)
+	return previewSizeWithAttributedText(content, image, maxHeight, text)
+}
+
 func TestAttributedPreview(t *testing.T) {
 	html := attributedPreview("<p>Hello <b>world</b></p>", "html")
 	if html == 0 {

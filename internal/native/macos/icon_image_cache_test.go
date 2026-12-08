@@ -12,6 +12,12 @@ import (
 	"testing"
 )
 
+// resetIconImageCache releases every cached image. Tests call it between
+// cases so one test cannot observe another test's decoded icons.
+func resetIconImageCache() {
+	iconImageCache.Clear()
+}
+
 func TestLoadIconImageCachesByPath(t *testing.T) {
 	resetIconImageCache()
 	t.Cleanup(resetIconImageCache)

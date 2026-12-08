@@ -50,9 +50,3 @@ func loadThumbnail(path string) objc.ID {
 	thumbnailCache.Put(path, image)
 	return image
 }
-
-// resetThumbnailCache releases every cached thumbnail. Tests call it between
-// cases so one test cannot observe another test's decoded images.
-func resetThumbnailCache() {
-	thumbnailCache.Clear()
-}

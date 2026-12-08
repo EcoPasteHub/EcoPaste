@@ -23,18 +23,3 @@ func TestSettingsAppsDiff(t *testing.T) {
 		t.Fatalf("changed rows = %v; want [0]", rows)
 	}
 }
-
-func TestStringHelpers(t *testing.T) {
-	if !stringSlicesEqual([]string{"a", "b"}, []string{"a", "b"}) {
-		t.Fatal("equal slices reported unequal")
-	}
-	if stringSlicesEqual([]string{"a"}, []string{"a", "b"}) {
-		t.Fatal("different slices reported equal")
-	}
-	if got := stringIndex([]string{"x", "y"}, "y"); got != 1 {
-		t.Fatalf("stringIndex y = %d; want 1", got)
-	}
-	if got := stringIndex([]string{"x"}, "z"); got != -1 {
-		t.Fatalf("stringIndex z = %d; want -1", got)
-	}
-}
