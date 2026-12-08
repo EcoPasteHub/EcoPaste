@@ -25,6 +25,7 @@ var (
 	}
 	confirmUpdate = macos.Confirm
 	openUpdateURL = macos.OpenURL
+	activateApp   = macos.Activate
 	// A native dialog can outlive the toast invocation that opened it.
 	updateCheckSequence atomic.Uint64
 )
@@ -34,13 +35,18 @@ var (
 func CheckNow(cx *core.Scope) {
 	parent := cx.Context()
 	invocation := updateCheckSequence.Add(1)
-	progress := showNotice(macos.Notice{ID: checkUpdatesNoticeID, Kind: macos.NoticeLoading, Title: i18n.T(i18n.NoticeUpdateChecking)})
+	var progress noticeHandle
+	if nativeUpdater(cx) {
+		activateApp()
+	} else {
+		progress = showNotice(macos.Notice{ID: checkUpdatesNoticeID, Kind: macos.NoticeLoading, Title: i18n.T(i18n.NoticeUpdateChecking)})
+	}
 	checkForUpdates(cx, func(result core.UpdateCheck) {
 		if updateCheckSequence.Load() != invocation {
 			return
 		}
 		if result.Shown || parent.Err() != nil || errors.Is(result.Err, context.Canceled) {
-			progress.Dismiss()
+			dismissNotice(progress)
 			return
 		}
 		if result.Err != nil {
@@ -48,7 +54,7 @@ func CheckNow(cx *core.Scope) {
 		}
 		title, message := Describe(result, macos.AppVersion())
 		if result.Err == nil && result.Version != "" && result.URL != "" {
-			progress.Dismiss()
+			dismissNotice(progress)
 			confirmed := confirmUpdate(title, message, i18n.T(i18n.UpdateOpenDownload))
 			if !confirmed || parent.Err() != nil || updateCheckSequence.Load() != invocation {
 				return
@@ -65,8 +71,27 @@ func CheckNow(cx *core.Scope) {
 		} else if result.Version != "" {
 			kind = macos.NoticeInfo
 		}
-		progress.Update(macos.Notice{Kind: kind, Title: title, Message: message})
+		notice := macos.Notice{ID: checkUpdatesNoticeID, Kind: kind, Title: title, Message: message}
+		if progress == nil {
+			showNotice(notice)
+			return
+		}
+		progress.Update(notice)
 	})
+}
+
+// nativeUpdater reports whether Sparkle owns the check, download and install.
+// Its standard user driver presents the whole flow, so a toast would only
+// duplicate the native window.
+func nativeUpdater(cx *core.Scope) bool {
+	state := core.UpdaterStatus(cx)
+	return state.NativePreferences && state.Managed == core.UpdaterSelf
+}
+
+func dismissNotice(handle noticeHandle) {
+	if handle != nil {
+		handle.Dismiss()
+	}
 }
 
 // Describe turns an updater answer into the feedback shown where the

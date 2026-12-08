@@ -232,6 +232,42 @@ func TestCheckNowDismissesWhenNativeUpdaterTakesOver(t *testing.T) {
 	}
 }
 
+func TestCheckNowShowsFailureWhenSparkleCannotCheck(t *testing.T) {
+	notices := recordNotices(t)
+	previousActivate := activateApp
+	activateApp = func() {}
+	t.Cleanup(func() { activateApp = previousActivate })
+
+	var scope *core.Scope
+	app := nsgotest.StartApp(t, func(cx *core.Scope) { scope = cx },
+		nsgotest.UpdaterState(core.UpdaterState{Managed: core.UpdaterSelf, NativePreferences: true}))
+	app.Update = func(bool) core.UpdateCheck { return core.UpdateCheck{Err: errors.New("offline")} }
+	scope.Post(func() { CheckNow(scope) })
+	app.Settle()
+	if len(*notices) != 1 || (*notices)[0].loading.ID != checkUpdatesNoticeID ||
+		(*notices)[0].loading.Kind != macos.NoticeError {
+		t.Fatalf("native updater failure did not show one error notice: %+v", *notices)
+	}
+}
+
+func TestCheckNowLetsSparkleOwnNativeFeedback(t *testing.T) {
+	notices := recordNotices(t)
+	activated := 0
+	previousActivate := activateApp
+	activateApp = func() { activated++ }
+	t.Cleanup(func() { activateApp = previousActivate })
+
+	var scope *core.Scope
+	app := nsgotest.StartApp(t, func(cx *core.Scope) { scope = cx },
+		nsgotest.UpdaterState(core.UpdaterState{Managed: core.UpdaterSelf, NativePreferences: true}))
+	app.Update = func(bool) core.UpdateCheck { return core.UpdateCheck{Shown: true} }
+	scope.Post(func() { CheckNow(scope) })
+	app.Settle()
+	if activated != 1 || len(*notices) != 0 {
+		t.Fatalf("native Sparkle handoff activated=%d notices=%d, want 1 and 0", activated, len(*notices))
+	}
+}
+
 func TestDescribeUpdateResult(t *testing.T) {
 	i18n.SetLanguage("zh-CN")
 	t.Cleanup(func() { i18n.SetLanguage("zh-CN") })

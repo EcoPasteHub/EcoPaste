@@ -43,3 +43,11 @@ func syncSettingsDockIcon(visible bool) {
 		slog.Error("switch dock icon", "module", "native.macos.application", "error", err)
 	}
 }
+
+// Activate brings the app forward before a native updater presents its window.
+func Activate() {
+	onMain(func() {
+		app := objc.ID(class("NSApplication")).Send(sel("sharedApplication"))
+		app.Send(sel("activateIgnoringOtherApps:"), true)
+	})
+}
