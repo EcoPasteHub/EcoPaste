@@ -23,8 +23,8 @@ use winapi::um::winbase::THREAD_PRIORITY_TIME_CRITICAL;
 use winapi::um::winuser::{
     CallNextHookEx, GetAsyncKeyState, GetMessageW, KillTimer, PostThreadMessageW, SendInput,
     SetTimer, SetWindowsHookExW, UnhookWindowsHookEx, INPUT, INPUT_KEYBOARD, KBDLLHOOKSTRUCT,
-    KEYBDINPUT, KEYEVENTF_KEYUP, LLKHF_INJECTED, MSG, VK_LWIN, VK_RWIN, WH_KEYBOARD_LL, WM_KEYDOWN,
-    WM_KEYUP, WM_QUIT, WM_SYSKEYDOWN, WM_SYSKEYUP, WM_TIMER,
+    KEYBDINPUT, KEYEVENTF_KEYUP, MSG, VK_LWIN, VK_RWIN, WH_KEYBOARD_LL, WM_KEYDOWN, WM_KEYUP,
+    WM_QUIT, WM_SYSKEYDOWN, WM_SYSKEYUP, WM_TIMER,
 };
 
 use crate::window::{self, CLIPBOARD_WINDOW_LABEL};
@@ -34,6 +34,8 @@ const VK_V: u32 = 0x56;
 /// 注入给系统的占位键：`0xE8` 是未分配 VK（AutoHotkey 的 menu-mask key 同款），
 /// 注入它无实际副作用，却能让 shell 认为 Win 按住期间有过其它输入，从而不弹开始菜单。
 const VK_DUMMY: u16 = 0xE8;
+/// 本模块注入按键时写入 `dwExtraInfo` 的标记，钩子据此识别并放行自己的注入。
+const INJECTED_MARKER: usize = 0x4543_5056; // "ECPV"
 /// 周期性重装钩子的间隔：钩子被系统静默摘除后，最多这么久恢复接管。
 const REHOOK_INTERVAL_MS: u32 = 10_000;
 /// 两次 V 按下间隔超过该值即视为新的一次按键，而非自动重复。
@@ -143,8 +145,10 @@ unsafe extern "system" fn hook_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -
 
     let kbd = &*(lparam as *const KBDLLHOOKSTRUCT);
 
-    // 自己注入的占位键放行，避免与真实按键混淆。
-    if kbd.flags & LLKHF_INJECTED != 0 {
+    // 只放行自己注入的按键。不能按 LLKHF_INJECTED 一刀切：Logitech Options+、键位映射、
+    // 输入法等软件会拦下物理按键再重新注入，此时用户真实按下的 Win+V 也带注入标记，
+    // 一律放行会让系统剪贴板面板弹出。
+    if kbd.dwExtraInfo == INJECTED_MARKER {
         return CallNextHookEx(null_mut(), code, wparam, lparam);
     }
 
@@ -195,7 +199,7 @@ fn suppress_start_menu() {
             wScan: 0,
             dwFlags: 0,
             time: 0,
-            dwExtraInfo: 0,
+            dwExtraInfo: INJECTED_MARKER,
         };
     }
     inputs[1].type_ = INPUT_KEYBOARD;
@@ -205,7 +209,7 @@ fn suppress_start_menu() {
             wScan: 0,
             dwFlags: KEYEVENTF_KEYUP,
             time: 0,
-            dwExtraInfo: 0,
+            dwExtraInfo: INJECTED_MARKER,
         };
     }
 
