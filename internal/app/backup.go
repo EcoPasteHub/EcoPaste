@@ -220,7 +220,7 @@ func runBackupMerge(app *core.Scope, runtime *clipboardRuntime, path, password s
 					Message: mergeSummary(outcome.result) + "\n" + i18n.T(i18n.BackupMergedSettingsNote)})
 			default:
 				app.Post(func() { applyAppearance(app, outcome.next.Appearance.Theme) })
-				if err := macos.SyncAutostart(outcome.next.General.AutoStart); err != nil {
+				if err := macos.SetAutostart(outcome.next.General.AutoStart); err != nil {
 					slog.Error("sync imported autostart setting", "module", "app.backup", "error", err)
 				}
 				summary := mergeSummary(outcome.result)

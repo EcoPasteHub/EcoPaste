@@ -23,20 +23,8 @@ var (
 	appServiceError error
 )
 
-// SyncAutostart aligns the login item with the persisted setting without
+// SetAutostart aligns the login item with the requested state without
 // re-registering an already enabled service.
-func SyncAutostart(enabled bool) error {
-	status, err := autostartStatus()
-	if err != nil {
-		return err
-	}
-	if !autostartNeedsChange(status, enabled) {
-		return nil
-	}
-	return setAutostart(enabled)
-}
-
-// SetAutostart registers or removes EcoPaste as a login item.
 func SetAutostart(enabled bool) error {
 	status, err := autostartStatus()
 	if err != nil {

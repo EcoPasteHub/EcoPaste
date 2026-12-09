@@ -72,7 +72,7 @@ func syncStoredSettings(app *core.Scope, store *settings.Store) {
 	snapshot := store.Snapshot()
 	applyAppLanguage(app, string(snapshot.Appearance.Language))
 	applyAppearance(app, snapshot.Appearance.Theme)
-	if err := macos.SyncAutostart(snapshot.General.AutoStart); err != nil {
+	if err := macos.SetAutostart(snapshot.General.AutoStart); err != nil {
 		slog.Error("sync autostart", "module", "app.startup", "error", err)
 	}
 }
