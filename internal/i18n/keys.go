@@ -481,12 +481,8 @@ const (
 	ErrorSaveApp                  = Key("error.saveApp")
 	ErrorReadApp                  = Key("error.readApp")
 
-	ShortcutInvalid         = Key("error.shortcutInvalid")
-	ShortcutDuplicate       = Key("error.shortcutDuplicate")
 	ShortcutOccupied        = Key("error.shortcutOccupied")
 	ShortcutRegister        = Key("error.shortcutRegister")
-	ShortcutLoadCarbon      = Key("error.shortcutLoadCarbon")
-	ShortcutInstallHandler  = Key("error.shortcutInstallHandler")
 	ShortcutMissingKey      = Key("error.shortcutMissingKey")
 	ShortcutMissingModifier = Key("error.shortcutMissingModifier")
 	ShortcutUnsupportedKey  = Key("error.shortcutUnsupportedKey")

@@ -25,11 +25,9 @@ type settingsWiring struct {
 	permissions          *permissionManager
 	store                *settings.Store
 	logger               *logging.Logger
-	hotKeys              *macos.HotKeyManager
+	hotKeys              *hotKeySet
 	runtime              func() *clipboardRuntime
 	tray                 func() *desktop.Tray
-	openClipboardKey     func() string
-	openPreferenceKey    func() string
 	applyApplicationMenu func()
 	reloadHotkeys        func() error
 	sourceAppsChanged    <-chan struct{}
@@ -184,27 +182,15 @@ func (w *settingsWiring) appIconPath(name string) string {
 }
 
 func (w *settingsWiring) onShortcutsChanged(changed string) error {
-	if w.reloadHotkeys == nil {
+	if w.hotKeys == nil {
 		return nil
 	}
-	err := w.reloadHotkeys()
-	if err == nil || changed == "" || !w.hotKeys.HasErrors() {
-		return err
-	}
-	key := w.openClipboardKey()
-	if changed == "openPreference" {
-		key = w.openPreferenceKey()
-	}
-	return w.hotKeys.ErrorFor(key)
+	return w.hotKeys.reloadChanged(changed)
 }
 
 func (w *settingsWiring) onShortcutsSuspended(suspend bool) {
-	if suspend {
-		_ = w.hotKeys.Set(nil)
-		return
-	}
-	if w.reloadHotkeys != nil {
-		_ = w.reloadHotkeys()
+	if w.hotKeys != nil {
+		w.hotKeys.suspend(suspend)
 	}
 }
 

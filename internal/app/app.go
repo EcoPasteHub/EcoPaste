@@ -42,8 +42,6 @@ func (application *Application) Run(app *core.Scope) {
 	var hotKeys *hotKeySet
 	var tray *desktop.Tray
 	var wiring *settingsWiring
-	manager := macos.NewHotKeyManager()
-	application.nativeCleanup = append(application.nativeCleanup, manager.Close)
 	applyApplicationMenu := func() {
 		desktop.SetApplicationMenu(app, menu.Application(string(i18n.Current()), func() {
 			if openSettings != nil {
@@ -53,7 +51,7 @@ func (application *Application) Run(app *core.Scope) {
 	}
 	applyApplicationMenu()
 	paths, store, windowState, logger := loadStorage(app)
-	hotKeys = newHotKeySet(app, manager, store)
+	hotKeys = newHotKeySet(app, store)
 	if store != nil {
 		syncStoredSettings(app, store)
 		wiring = &settingsWiring{
@@ -61,11 +59,9 @@ func (application *Application) Run(app *core.Scope) {
 			permissions:          permissions,
 			store:                store,
 			logger:               logger,
-			hotKeys:              manager,
+			hotKeys:              hotKeys,
 			runtime:              func() *clipboardRuntime { return runtime },
 			tray:                 func() *desktop.Tray { return tray },
-			openClipboardKey:     func() string { return hotKeys.openClipboard },
-			openPreferenceKey:    func() string { return hotKeys.openPreference },
 			applyApplicationMenu: applyApplicationMenu,
 		}
 		openSettings = wiring.open
@@ -105,7 +101,7 @@ func (application *Application) Run(app *core.Scope) {
 	if wiring != nil {
 		wiring.reloadHotkeys = hotKeys.reload
 	}
-	_ = hotKeys.reload()
+	hotKeys.reloadAsync()
 	if os.Getenv("ECOPASTE_SHOW_SETTINGS") == "1" && openSettings != nil {
 		openSettings()
 	}

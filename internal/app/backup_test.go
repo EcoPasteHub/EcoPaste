@@ -79,3 +79,92 @@ func TestBackupOverwriteStagesBeforePostingRestart(t *testing.T) {
 		t.Fatal("backup worker did not post completion")
 	}
 }
+
+func TestBackupMergeReloadsShortcutsBeforePostingFinish(t *testing.T) {
+	root := t.TempDir()
+	source, err := database.Open(filepath.Join(root, "source.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer source.Close()
+	store, err := settings.Open(filepath.Join(root, "source", settings.FileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Update(map[string]any{"shortcuts": map[string]any{
+		"openClipboard": "Command+Shift+K",
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	archive := filepath.Join(root, "source.ecopastebak")
+	if _, err := backup.Export(context.Background(), backup.Source{
+		Database: source, Settings: store.Path(), AppVersion: "2.0.0",
+	}, archive, backup.ExportOptions{Mode: backup.ModePlain}); err != nil {
+		t.Fatal(err)
+	}
+	target, err := database.Open(filepath.Join(root, "target.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer target.Close()
+	targetStore, err := settings.Open(filepath.Join(root, "target", settings.FileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	app, posts := postedScope(t)
+	notices := recordProgressNotices(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	runtime := &clipboardRuntime{ctx: ctx, db: target, paths: &storage.Paths{
+		Resources: filepath.Join(root, "resources"),
+	}}
+	started := make(chan struct{})
+	reloaded := make(chan string, 1)
+	runBackupMerge(app, runtime, archive, "", targetStore, func() error {
+		close(started)
+		acknowledged := make(chan struct{})
+		app.Post(func() { close(acknowledged) })
+		select {
+		case <-acknowledged:
+			reloaded <- targetStore.Snapshot().Shortcuts.OpenClipboard
+			// The round trip is complete. Cancel before Finish to keep this
+			// regression independent of native login items and notice views.
+			cancel()
+			return nil
+		case <-time.After(time.Second):
+			return context.DeadlineExceeded
+		}
+	})
+	select {
+	case <-started:
+	case <-posts:
+		t.Fatal("merge posted Finish before its worker reloaded shortcuts")
+	case <-time.After(5 * time.Second):
+		t.Fatal("merge did not reload shortcuts")
+	}
+	select {
+	case post := <-posts:
+		post()
+	case <-time.After(time.Second):
+		t.Fatal("shortcut reload did not post to the graph")
+	}
+	select {
+	case shortcut := <-reloaded:
+		if shortcut != "Command+Shift+K" {
+			t.Fatalf("reload ran before imported settings were stored: %q", shortcut)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("worker could not finish its graph round trip")
+	}
+	deadline := time.Now().Add(time.Second)
+	for {
+		_, _, dismissed := (*notices)[0].state()
+		if dismissed {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("canceled merge did not finish")
+		}
+		time.Sleep(time.Millisecond)
+	}
+}

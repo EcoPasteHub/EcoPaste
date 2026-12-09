@@ -170,12 +170,12 @@ func runBackupOverwrite(app *core.Scope, runtime *clipboardRuntime, path, passwo
 	}()
 }
 
-// backupMergeOutcome carries everything the graph needs to report a merge;
-// settings application runs on the worker because it writes files.
+// backupMergeOutcome carries the worker results to the graph for presentation.
 type backupMergeOutcome struct {
 	result      backup.MergeResult
 	next        settings.Settings
 	settingsErr error
+	hotKeysErr  error
 }
 
 func runBackupMerge(app *core.Scope, runtime *clipboardRuntime, path, password string, store *settings.Store, reloadHotkeys func() error) {
@@ -204,6 +204,8 @@ func runBackupMerge(app *core.Scope, runtime *clipboardRuntime, path, password s
 				}
 				if outcome.settingsErr != nil {
 					slog.Error("apply imported settings", "module", "app.backup", "error", outcome.settingsErr)
+				} else if reloadHotkeys != nil {
+					outcome.hotKeysErr = reloadHotkeys()
 				}
 			}
 			slog.Info("merged backup", "module", "app.backup", "items", result.Items, "skipped", result.Skipped,
@@ -225,11 +227,9 @@ func runBackupMerge(app *core.Scope, runtime *clipboardRuntime, path, password s
 				}
 				summary := mergeSummary(outcome.result)
 				kind := macos.NoticeSuccess
-				if reloadHotkeys != nil {
-					if err := reloadHotkeys(); err != nil {
-						summary += "\n" + i18n.T(i18n.BackupShortcutFailed) + err.Error()
-						kind = macos.NoticeWarning
-					}
+				if outcome.hotKeysErr != nil {
+					summary += "\n" + i18n.T(i18n.BackupShortcutFailed) + outcome.hotKeysErr.Error()
+					kind = macos.NoticeWarning
 				}
 				notice.Update(macos.Notice{Kind: kind, Title: i18n.T(i18n.BackupMergedDoneTitle), Message: summary})
 			}

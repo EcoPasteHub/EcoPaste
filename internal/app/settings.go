@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
@@ -13,6 +14,7 @@ import (
 )
 
 type settingsModel struct {
+	shortcutMu           sync.Mutex
 	permissions          *permissionManager
 	store                *settings.Store
 	setTrayIcon          func(bool) error
@@ -153,6 +155,8 @@ func captureOrderValues(order []settings.CaptureKind) []string {
 // resetSettings restores the published defaults and re-applies the
 // system side effects so the running app matches the new file.
 func (m *settingsModel) resetSettings() error {
+	m.shortcutMu.Lock()
+	defer m.shortcutMu.Unlock()
 	next, err := m.store.Reset()
 	if err != nil {
 		return fmt.Errorf(i18n.T(i18n.ErrorResetSettings), err)

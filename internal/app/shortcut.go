@@ -84,6 +84,8 @@ func shortcutsEqual(left, right string) bool {
 
 // applyShortcut persists one global shortcut and asks the app to rebind.
 func (m *settingsModel) applyShortcut(path string, value any) error {
+	m.shortcutMu.Lock()
+	defer m.shortcutMu.Unlock()
 	text, _ := value.(string)
 	shortcut, err := normalizeShortcut(text)
 	if err != nil {
@@ -110,6 +112,16 @@ func (m *settingsModel) applyShortcut(path string, value any) error {
 	}
 	if m.onShortcutsChanged != nil {
 		if err := m.onShortcutsChanged(key); err != nil {
+			latest := m.store.Snapshot().Shortcuts
+			current := latest.OpenClipboard
+			if key == "openPreference" {
+				current = latest.OpenPreference
+			}
+			// A backup or another settings window may have replaced this value
+			// while the platform answered; its newer choice owns the binding.
+			if current != shortcut {
+				return err
+			}
 			restore := map[string]any{"shortcuts": map[string]any{key: previous}}
 			if _, rollbackErr := m.store.Update(restore); rollbackErr != nil {
 				return fmt.Errorf(i18n.T(i18n.ShortcutRestore), err, rollbackErr)

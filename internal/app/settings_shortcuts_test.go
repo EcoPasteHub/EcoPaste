@@ -83,3 +83,30 @@ func TestSettingsModelRollsBackShortcutWhenRebindFails(t *testing.T) {
 		t.Errorf("rebind attempts = %v", attempts)
 	}
 }
+
+func TestSettingsModelFailedShortcutKeepsNewerStoreChoice(t *testing.T) {
+	store, err := settings.Open(filepath.Join(t.TempDir(), settings.FileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	model := newSettingsModel(store)
+	attempts := 0
+	model.onShortcutsChanged = func(string) error {
+		attempts++
+		if _, err := store.Update(map[string]any{"shortcuts": map[string]any{
+			"openClipboard": "Alt+V",
+		}}); err != nil {
+			t.Fatal(err)
+		}
+		return errors.New("registration superseded")
+	}
+	if err := model.Apply("shortcuts.openClipboard", "Command+Shift+K"); err == nil {
+		t.Fatal("superseded registration was accepted")
+	}
+	if got := store.Snapshot().Shortcuts.OpenClipboard; got != "Alt+V" {
+		t.Fatalf("rollback overwrote the newer store choice: %q", got)
+	}
+	if attempts != 1 {
+		t.Fatalf("stale rollback registered another binding: %d attempts", attempts)
+	}
+}
