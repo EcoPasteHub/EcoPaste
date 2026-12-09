@@ -382,7 +382,7 @@ func (p *Panel) maxPreviewHeight() float64 {
 			}
 		}
 	}
-	return clampFloat(limit, previewImageMinHeight, previewMaxHeight)
+	return min(max(limit, previewImageMinHeight), previewMaxHeight)
 }
 
 func previewSizeWithAttributedText(content PreviewContent, image objc.ID, maxHeight float64, text objc.ID) (float64, float64) {
@@ -396,13 +396,13 @@ func previewSizeWithAttributedText(content PreviewContent, image objc.ID, maxHei
 			availWidth := previewMaxWidth - 2*previewPadding
 			availHeight := math.Max(1, maxHeight-chrome)
 			scale := math.Min(1, math.Min(availWidth/size.Width, availHeight/size.Height))
-			width := clampFloat(size.Width*scale+2*previewPadding, previewMinWidth, previewMaxWidth)
-			height := clampFloat(size.Height*scale+chrome, previewImageMinHeight, maxHeight)
+			width := min(max(size.Width*scale+2*previewPadding, previewMinWidth), previewMaxWidth)
+			height := min(max(size.Height*scale+chrome, previewImageMinHeight), maxHeight)
 			return width, height
 		}
 	}
 	bodyHeight := previewTextHeight(content, text)
-	return previewWidth, clampFloat(chrome+bodyHeight, previewMinHeight, maxHeight)
+	return previewWidth, min(max(chrome+bodyHeight, previewMinHeight), maxHeight)
 }
 
 func previewTextHeight(content PreviewContent, text objc.ID) float64 {
@@ -464,14 +464,4 @@ func previewContentHeight(height float64, meta string) float64 {
 		return 0
 	}
 	return content
-}
-
-func clampFloat(value, low, high float64) float64 {
-	if value < low {
-		return low
-	}
-	if value > high {
-		return high
-	}
-	return value
 }

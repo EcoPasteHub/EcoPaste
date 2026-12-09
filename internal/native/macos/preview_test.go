@@ -249,18 +249,6 @@ func TestIsPreviewPathLine(t *testing.T) {
 	}
 }
 
-func TestClampFloat(t *testing.T) {
-	if got := clampFloat(120, 180, 460); got != 180 {
-		t.Errorf("clamp below = %v", got)
-	}
-	if got := clampFloat(500, 180, 460); got != 460 {
-		t.Errorf("clamp above = %v", got)
-	}
-	if got := clampFloat(300, 180, 460); got != 300 {
-		t.Errorf("clamp inside = %v", got)
-	}
-}
-
 // TestPreviewScrollKeepsScrollerAtEdge locks in the scroll layout rule: the
 // scroll view spans the full popover width so its scroller hugs the right edge,
 // while horizontal padding lives in the text view's inset instead of shrinking

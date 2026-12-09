@@ -153,9 +153,9 @@ func (m *historyModel) PanelOptions() ui.HistoryPanelOptions {
 
 func displayOf(cfg settings.Clipboard) ui.HistoryDisplay {
 	return ui.HistoryDisplay{
-		TextMaxLines:   clampInt(int(cfg.Display.TextMaxLines), 1, 5),
-		ImageMaxHeight: clampInt(int(cfg.Display.ImageMaxHeight), 20, 100),
-		FileMaxCount:   clampInt(int(cfg.Display.FileMaxCount), 1, 5),
+		TextMaxLines:   min(max(int(cfg.Display.TextMaxLines), 1), 5),
+		ImageMaxHeight: min(max(int(cfg.Display.ImageMaxHeight), 20), 100),
+		FileMaxCount:   min(max(int(cfg.Display.FileMaxCount), 1), 5),
 		ShowOriginal:   cfg.Content.ShowOriginalPreview,
 	}
 }
@@ -204,16 +204,6 @@ func (m *historyModel) OpenSettings(tab string) {
 	if m.openSettings != nil {
 		m.openSettings(tab)
 	}
-}
-
-func clampInt(value, low, high int) int {
-	if value < low {
-		return low
-	}
-	if value > high {
-		return high
-	}
-	return value
 }
 
 func (m *historyModel) Activate(ctx context.Context, id string) (bool, bool, error) {
