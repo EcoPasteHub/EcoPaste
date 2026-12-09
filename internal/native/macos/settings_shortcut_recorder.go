@@ -7,6 +7,7 @@ import (
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
+	"github.com/ayangweb/EcoPaste/internal/shortcut"
 	"github.com/ebitengine/purego/objc"
 	"github.com/nsgo-dev/nsgo/apple"
 )
@@ -314,25 +315,6 @@ func shortcutModifiersFromFlags(flags uint64) []string {
 	return modifiers
 }
 
-// shortcutModifiersReduced reports whether before contained modifiers that
-// are no longer down in after. Releasing a modifier finalizes the currently
-// held combination instead of dropping the non-modifier key.
-func shortcutModifiersReduced(before, after []string) bool {
-	if len(after) >= len(before) {
-		return false
-	}
-	set := map[string]bool{}
-	for _, name := range after {
-		set[name] = true
-	}
-	for _, name := range before {
-		if !set[name] {
-			return true
-		}
-	}
-	return false
-}
-
 func shortcutModifierMask() uint64 {
 	return commandModifier | controlModifier | alternateModifier | shiftModifier
 }
@@ -428,11 +410,11 @@ func registerShortcutRecorderTargets() {
 				}
 				flags := uint64(send[uint](event, sel("modifierFlags")))
 				next := shortcutModifiersFromFlags(flags)
-				if shortcutModifiersReduced(recorder.draft.modifiers, next) {
+				if shortcut.ModifiersReduced(recorder.draft.Modifiers(), next) {
 					if value := recorder.draft.complete(); value != "" {
 						recorder.submitRecording(value)
 					}
-				} else if len(next) > len(recorder.draft.modifiers) {
+				} else if len(next) > len(recorder.draft.Modifiers()) {
 					recorder.attempted = false
 				}
 				recorder.draft.updateModifiers(next)
