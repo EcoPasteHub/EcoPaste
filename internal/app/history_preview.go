@@ -9,6 +9,7 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/native/macos"
+	"github.com/ayangweb/EcoPaste/internal/storage"
 	"github.com/ayangweb/EcoPaste/internal/ui"
 )
 
@@ -60,7 +61,7 @@ func fillFilesPreview(preview *ui.HistoryPreview, item *database.Item) {
 	if preview.NeedsFullDiskAccess || !entries[0].Exists {
 		return
 	}
-	if _, _, ok := macos.ImagePixelSize(entries[0].Path); ok {
+	if _, _, ok := storage.ImagePixelSize(entries[0].Path); ok {
 		preview.ImagePath = entries[0].Path
 	}
 }

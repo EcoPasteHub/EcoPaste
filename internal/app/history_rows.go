@@ -7,9 +7,9 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/clipboard"
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
-	"github.com/ayangweb/EcoPaste/internal/native/macos"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
+	"github.com/ayangweb/EcoPaste/internal/storage"
 	"github.com/ayangweb/EcoPaste/internal/ui"
 )
 
@@ -103,7 +103,7 @@ func (m *historyModel) fillFilesRow(ctx context.Context, row *ui.HistoryItem, it
 	if len(files) == 1 && len(entries) == 1 && entries[0].IsImage {
 		row.NeedsFullDiskAccess = !fullDiskAccessGranted()
 		if entries[0].Exists && !row.NeedsFullDiskAccess {
-			if width, height, ok := macos.ImagePixelSize(entries[0].Path); ok {
+			if width, height, ok := storage.ImagePixelSize(entries[0].Path); ok {
 				row.ImageWidth = width
 				row.ImageHeight = height
 				row.ImagePath = entries[0].Path

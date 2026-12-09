@@ -61,6 +61,7 @@
 | 3 | 历史与拖拽展示契约 | 所有 props/事件类型同步改名、历史/文件/预览/拖拽回归、纯数据依赖图 | 已实施，原生像素基线一致 |
 | 4 | 设置展示契约 | 设置值、来源应用选择、快捷键接受/拒绝事件、原生控件 reconciliation | 已实施，隔离设置交互通过 |
 | 5 | 采集格式与优先级 | 空/部分/重复/未知值/幂等、业务采集选择、原生设置排序、叶子依赖 | 已实施，自动验证通过 |
+| 6 | 图像文件元数据 | 标准解码器注册、缺失/损坏/目录回退、列表与预览尺寸复用 | 已实施，存储与 app 回归通过 |
 
 每项完成后先运行 `gofmt`、`go vet ./...`、`go test ./...`；涉及并发追加 `CGO_ENABLED=1 go test -race ./...`；涉及 NSGo/原生 UI 追加 `nsgo check/test/build cmd/ecopaste`，使用与依赖一致的 v0.5.0 CLI。构建使用开发 bundle ID 和独立数据目录。根据涉及路径操作 macOS 实际流程，明确区分自动化测试、原生程序验证与人工/物理验收。
 
@@ -110,3 +111,9 @@
 - `settings.json` 仍以相同字符串值保存顺序；Store 对传入的当前格式仍逐项校验，规范化仍在采集和 UI 使用边界执行，保留原有部分值、重复值及未知值处理语义。原生控件继续使用字符串事件值，仅把共享领域类型用于排序规则与标签判定。
 - 迁入的测试覆盖空/默认/自定义/部分/重复/未知输入、幂等性、不修改输入、独立默认存储；AppKit 测试覆盖原生列表排序、选中项保持和事件回传。`gofmt`（仓库中实际存在的 Go 文件）、`git diff --check`、全仓 `CGO_ENABLED=0 go vet ./...`、`CGO_ENABLED=0 go test ./...`、`CGO_ENABLED=1 go test -race ./...`、NSGo v0.5.0 `check/test` 与开发身份 build 均通过。`nsgo test` 没有场景；本次未单独做物理键盘/鼠标验收。
 - 配置字段类型从本地字符串别名改为 `capture.Kind`，其底层仍是字符串，JSON 值和结构不变；应用仍只支持并验证 macOS，不据此宣称 Windows/Linux 构建或验收通过。
+
+### 6 · 图像文件元数据
+
+- 将 `macos.ImagePixelSize` 移到 `internal/storage`：它只使用 `image.DecodeConfig` 与标准/`x/image` 解码器，没有任何 AppKit 依赖，属于文件图片的公共元数据能力。历史行与 Space 预览直接复用 `storage.ImagePixelSize`，`internal/native/macos` 不再承载该纯 Go 逻辑。
+- 解码器注册（GIF/JPEG/PNG/BMP/TIFF/WebP）随能力一起移动；空路径、缺失文件、目录、损坏文件和无法识别的格式仍返回 `false`，调用方保持原来的普通文件回退行为。
+- 新增 `TestImagePixelSizeReadsRegisteredFormats` 与 `TestImagePixelSizeRejectsUnreadableInput`；`go test ./internal/storage ./internal/app ./internal/native/macos` 通过。当前仍只验证 macOS 构建，Windows/Linux 的文件图片能力待平台实现时按同一入口接入。

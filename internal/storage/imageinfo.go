@@ -1,6 +1,4 @@
-//go:build darwin
-
-package macos
+package storage
 
 import (
 	"image"
