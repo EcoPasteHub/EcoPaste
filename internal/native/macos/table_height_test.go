@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 )
 
 func TestRowHeightCacheMatchesDirectMeasurement(t *testing.T) {
@@ -15,16 +16,16 @@ func TestRowHeightCacheMatchesDirectMeasurement(t *testing.T) {
 		t.Cleanup(func() { i18n.SetLanguage(string(previous)) })
 		i18n.SetLanguage(string(i18n.LanguageZhCN))
 
-		display := PanelDisplay{TextMaxLines: 2, ImageMaxHeight: 40, FileMaxCount: 3, ShowOriginal: true}
+		display := presentation.PanelDisplay{TextMaxLines: 2, ImageMaxHeight: 40, FileMaxCount: 3, ShowOriginal: true}
 		panel := &Panel{display: display}
-		files := func(count int) []HistoryFile {
-			result := make([]HistoryFile, count)
+		files := func(count int) []presentation.HistoryFile {
+			result := make([]presentation.HistoryFile, count)
 			for index := range result {
-				result[index] = HistoryFile{Name: "document.pdf"}
+				result[index] = presentation.HistoryFile{Name: "document.pdf"}
 			}
 			return result
 		}
-		rows := []HistoryRow{
+		rows := []presentation.HistoryRow{
 			{ID: "plain", Kind: "text", Title: "ordinary text", Detail: "Text"},
 			{ID: "wrap", Kind: "text", Title: strings.Repeat("a long line of clipboard text ", 6)},
 			{ID: "note", Kind: "text", Title: "copied value", Note: "remember this"},
@@ -38,7 +39,7 @@ func TestRowHeightCacheMatchesDirectMeasurement(t *testing.T) {
 
 		// Reversing the list shifts every row but keeps its rendering inputs,
 		// so heights must come from the cache and still match a fresh measure.
-		reversed := make([]HistoryRow, len(rows))
+		reversed := make([]presentation.HistoryRow, len(rows))
 		for index, row := range rows {
 			reversed[len(rows)-1-index] = row
 		}
@@ -46,7 +47,7 @@ func TestRowHeightCacheMatchesDirectMeasurement(t *testing.T) {
 		assertRowHeights(t, panel, reversed, display)
 
 		// Density changes must remeasure instead of returning cached values.
-		panel.display = PanelDisplay{TextMaxLines: 1, ImageMaxHeight: 20, ShowOriginal: false}
+		panel.display = presentation.PanelDisplay{TextMaxLines: 1, ImageMaxHeight: 20, ShowOriginal: false}
 		panel.setRows(rows)
 		assertRowHeights(t, panel, rows, panel.display)
 
@@ -58,7 +59,7 @@ func TestRowHeightCacheMatchesDirectMeasurement(t *testing.T) {
 	})
 }
 
-func assertRowHeights(t *testing.T, panel *Panel, rows []HistoryRow, display PanelDisplay) {
+func assertRowHeights(t *testing.T, panel *Panel, rows []presentation.HistoryRow, display presentation.PanelDisplay) {
 	t.Helper()
 	for index, row := range rows {
 		want := historyRowHeight(row, display, panel.rowWidth())
@@ -71,8 +72,8 @@ func assertRowHeights(t *testing.T, panel *Panel, rows []HistoryRow, display Pan
 func TestRowsExtendRequiresUnchangedPrefix(t *testing.T) {
 	cases := []struct {
 		name     string
-		previous []HistoryRow
-		rows     []HistoryRow
+		previous []presentation.HistoryRow
+		rows     []presentation.HistoryRow
 		want     bool
 	}{
 		{"extends the list", rowsWithIDs("a", "b"), rowsWithIDs("a", "b", "c"), true},
@@ -92,7 +93,7 @@ func TestRowsExtendRequiresUnchangedPrefix(t *testing.T) {
 
 func TestCanAppendRows(t *testing.T) {
 	width := 420.0
-	panel := func(rows []HistoryRow) *Panel {
+	panel := func(rows []presentation.HistoryRow) *Panel {
 		return &Panel{
 			rows:            rows,
 			rowHeights:      make([]float64, len(rows)),
@@ -102,7 +103,7 @@ func TestCanAppendRows(t *testing.T) {
 	cases := []struct {
 		name string
 		p    *Panel
-		rows []HistoryRow
+		rows []presentation.HistoryRow
 		want bool
 	}{
 		{"appending a page", panel(rowsWithIDs("a", "b")), rowsWithIDs("a", "b", "c", "d"), true},

@@ -11,18 +11,19 @@ import (
 	"testing"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ebitengine/purego/objc"
 )
 
 func TestHistoryRowReleasesHiddenImage(t *testing.T) {
 	path := writeHistoryRowTestImage(t, "preview.png")
-	imageRow := HistoryRow{
+	imageRow := presentation.HistoryRow{
 		Kind: "image", Title: "image title", ImagePath: path,
 		ImageWidth: 8, ImageHeight: 6,
 	}
 	noteRow := imageRow
 	noteRow.Note = "note"
-	display := PanelDisplay{TextMaxLines: 3, ImageMaxHeight: 64, ShowOriginal: true}
+	display := presentation.PanelDisplay{TextMaxLines: 3, ImageMaxHeight: 64, ShowOriginal: true}
 	onMain(func() {
 		pool := objc.ID(class("NSAutoreleasePool")).Send(sel("new"))
 		defer pool.Send(sel("drain"))
@@ -35,13 +36,13 @@ func TestHistoryRowReleasesHiddenImage(t *testing.T) {
 		view := viewWithTag(cell, rowImageTag)
 		for _, step := range []struct {
 			name   string
-			row    HistoryRow
+			row    presentation.HistoryRow
 			reveal bool
 			image  bool
 			title  string
 		}{
 			{"image", imageRow, false, true, "image title"},
-			{"text", HistoryRow{Kind: "text", Title: "text title"}, false, false, "text title"},
+			{"text", presentation.HistoryRow{Kind: "text", Title: "text title"}, false, false, "text title"},
 			{"image restored", imageRow, false, true, "image title"},
 			{"note", noteRow, false, false, i18n.T(i18n.NoteDetailPrefix) + "note"},
 			{"original revealed", noteRow, true, true, "image title"},
@@ -73,7 +74,7 @@ func TestHistoryRowReleasesHiddenImage(t *testing.T) {
 }
 
 func TestHistoryRowReleasesHiddenFileIcons(t *testing.T) {
-	files := []HistoryFile{
+	files := []presentation.HistoryFile{
 		{Name: "first", IconPath: writeHistoryRowTestImage(t, "first.png")},
 		{Name: "second", IconPath: writeHistoryRowTestImage(t, "second.png")},
 	}
@@ -87,8 +88,8 @@ func TestHistoryRowReleasesHiddenFileIcons(t *testing.T) {
 		cell := newHistoryRow()
 		setFrame(cell, 0, 0, 420, 100)
 		for _, count := range []int{2, 1, 0, 2} {
-			row := HistoryRow{Kind: "files", Title: "files", Files: files[:count]}
-			fillHistoryRow(cell, row, PanelDisplay{}, false, false, "", 0, false)
+			row := presentation.HistoryRow{Kind: "files", Title: "files", Files: files[:count]}
+			fillHistoryRow(cell, row, presentation.PanelDisplay{}, false, false, "", 0, false)
 			layout := rowLayoutFor(cell)
 			if layout == nil {
 				t.Errorf("%d files: missing row layout", count)

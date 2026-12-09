@@ -4,10 +4,11 @@ package macos
 
 import (
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ebitengine/purego/objc"
 )
 
-func fillFileRows(cell objc.ID, files []HistoryFile) {
+func fillFileRows(cell objc.ID, files []presentation.HistoryFile) {
 	for index := range maxRowFiles {
 		icon := viewWithTag(cell, fileRowIconTag(index))
 		label := viewWithTag(cell, fileRowLabelTag(index))
@@ -35,7 +36,7 @@ func fillFileRows(cell objc.ID, files []HistoryFile) {
 	}
 }
 
-func setFileRowLabelText(label objc.ID, entry HistoryFile, tokens []string, selected bool) {
+func setFileRowLabelText(label objc.ID, entry presentation.HistoryFile, tokens []string, selected bool) {
 	color := historyRowFileLabelColor(selected, entry.Missing)
 	font := label.Send(sel("font"))
 	label.Send(sel("setTextColor:"), color)

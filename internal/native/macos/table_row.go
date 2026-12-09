@@ -10,6 +10,7 @@ import (
 	"unsafe"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ebitengine/purego/objc"
 )
 
@@ -57,7 +58,7 @@ type rowLayout struct {
 	showImage   bool
 	imageSize   CGSize
 	maxImageH   float64
-	files       []HistoryFile
+	files       []presentation.HistoryFile
 	textHeights rowTextHeights
 	// measuredWidth is the content width textHeights were taken at. When it
 	// matches the cell's width, layout reuses them instead of wrapping again.
@@ -210,7 +211,7 @@ func newRowLabel(tag int64, font, color objc.ID, wrapping bool) objc.ID {
 // fillHistoryRow paints one card. measurements optionally carries the label
 // block the panel measured while sizing the list; tests and standalone callers
 // omit it and measure inline.
-func fillHistoryRow(cell objc.ID, row HistoryRow, display PanelDisplay, revealOriginal, selected bool,
+func fillHistoryRow(cell objc.ID, row presentation.HistoryRow, display presentation.PanelDisplay, revealOriginal, selected bool,
 	query string, offset int, hintsActive bool, measurements ...rowMeasurement) {
 	var metrics rowMeasurement
 	if len(measurements) > 0 {
@@ -248,10 +249,10 @@ func fillHistoryRow(cell objc.ID, row HistoryRow, display PanelDisplay, revealOr
 		// A file can disappear between the model's metadata read and image load.
 		// Preserve its saved icon and only strike names confirmed absent.
 		if len(files) == 0 {
-			files = []HistoryFile{{Name: filepath.Base(row.ImagePath), IsImage: true}}
+			files = []presentation.HistoryFile{{Name: filepath.Base(row.ImagePath), IsImage: true}}
 		}
 		if _, err := os.Stat(row.ImagePath); os.IsNotExist(err) {
-			files = append([]HistoryFile(nil), files...)
+			files = append([]presentation.HistoryFile(nil), files...)
 			files[0].Missing = true
 		}
 	}
@@ -317,7 +318,7 @@ func fillHistoryRow(cell objc.ID, row HistoryRow, display PanelDisplay, revealOr
 
 // applySourceIcon puts the source application icon in the fixed left
 // column. Rows without a stored icon fall back to the kind symbol.
-func applySourceIcon(cell objc.ID, row HistoryRow) {
+func applySourceIcon(cell objc.ID, row presentation.HistoryRow) {
 	icon := viewWithTag(cell, rowIconTag)
 	if row.SourceIconPath != "" {
 		if image := loadIconImage(row.SourceIconPath); image != 0 {
@@ -380,7 +381,7 @@ func historyRowTextColors(selected bool) (title, preview, detail objc.ID) {
 // historyRowText keeps a note as the card's default content while hovering
 // temporarily reveals the copied content. The note lives in the content
 // area only; the metadata line stays limited to type and time.
-func historyRowText(row HistoryRow, display PanelDisplay, revealOriginal bool) (string, string, string) {
+func historyRowText(row presentation.HistoryRow, display presentation.PanelDisplay, revealOriginal bool) (string, string, string) {
 	note := strings.TrimSpace(row.Note)
 	if note == "" {
 		return row.Title, row.Preview, row.Detail

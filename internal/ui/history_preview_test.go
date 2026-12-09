@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ayangweb/EcoPaste/internal/native/macos"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/nsgo-dev/nsgo/core"
 )
 
@@ -123,7 +123,7 @@ func TestPreviewSelectionCancelsSupersededRequest(t *testing.T) {
 
 func TestClearPreviewCancelsPendingRequest(t *testing.T) {
 	h := newPreviewHarness(t, false)
-	h.panel.preview.Set(macos.PreviewContent{Active: true, Title: "open"})
+	h.panel.preview.Set(presentation.PreviewContent{Active: true, Title: "open"})
 	h.panel.actions.showPreview("pending")
 	call := h.next(t)
 	h.panel.actions.clearPreview()
@@ -132,7 +132,7 @@ func TestClearPreviewCancelsPendingRequest(t *testing.T) {
 	}
 	h.post(t)
 	h.assertUnchangedState(t)
-	if got := h.panel.preview.GetUntracked(); got != (macos.PreviewContent{}) {
+	if got := h.panel.preview.GetUntracked(); got != (presentation.PreviewContent{}) {
 		t.Fatalf("canceled request reopened preview: %+v", got)
 	}
 }
@@ -180,7 +180,7 @@ func TestHiddenPanelDiscardsLatePreview(t *testing.T) {
 			h := newPreviewHarness(t, true)
 			h.panel.visible = true
 			if active {
-				h.panel.preview.Set(macos.PreviewContent{Active: true, Title: "open"})
+				h.panel.preview.Set(presentation.PreviewContent{Active: true, Title: "open"})
 			}
 			h.panel.actions.showPreview("pending")
 			call := h.next(t)

@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ebitengine/purego/objc"
 )
 
@@ -23,9 +24,9 @@ func TestHistoryFileRowKeepsCachedIconAfterFileDisappears(t *testing.T) {
 		setFrame(cell, 0, 0, 420, 100)
 		icon := viewWithTag(cell, fileRowIconTag(0))
 		for _, missing := range []bool{false, true, false} {
-			entry := HistoryFile{Name: "notes.txt", IconPath: path, Missing: missing}
-			fillHistoryRow(cell, HistoryRow{Kind: "files", Files: []HistoryFile{entry}},
-				PanelDisplay{}, false, false, "", 0, false)
+			entry := presentation.HistoryFile{Name: "notes.txt", IconPath: path, Missing: missing}
+			fillHistoryRow(cell, presentation.HistoryRow{Kind: "files", Files: []presentation.HistoryFile{entry}},
+				presentation.PanelDisplay{}, false, false, "", 0, false)
 			if image := icon.Send(sel("image")); image == 0 {
 				t.Errorf("missing=%t: cached image was discarded", missing)
 			} else if size := objc.Send[CGSize](image, sel("size")); size != (CGSize{Width: 8, Height: 6}) {
@@ -55,17 +56,17 @@ func TestHistoryFileRowUsesKubaiWhenCachedIconIsUnavailable(t *testing.T) {
 		icon := viewWithTag(cell, fileRowIconTag(0))
 		for _, test := range []struct {
 			name  string
-			entry HistoryFile
+			entry presentation.HistoryFile
 			kind  string
 		}{
-			{"no cached document", HistoryFile{Name: "notes.txt", Missing: true}, "file"},
-			{"absent cached image", HistoryFile{Name: "photo.png", IsImage: true, Missing: true,
+			{"no cached document", presentation.HistoryFile{Name: "notes.txt", Missing: true}, "file"},
+			{"absent cached image", presentation.HistoryFile{Name: "photo.png", IsImage: true, Missing: true,
 				IconPath: filepath.Join(t.TempDir(), "gone.png")}, "image"},
-			{"corrupt cached folder", HistoryFile{Name: "folder", IsDir: true, Missing: true,
+			{"corrupt cached folder", presentation.HistoryFile{Name: "folder", IsDir: true, Missing: true,
 				IconPath: corrupt}, "folder"},
 		} {
-			fillHistoryRow(cell, HistoryRow{Kind: "files", Files: []HistoryFile{test.entry}},
-				PanelDisplay{}, false, false, "", 0, false)
+			fillHistoryRow(cell, presentation.HistoryRow{Kind: "files", Files: []presentation.HistoryFile{test.entry}},
+				presentation.PanelDisplay{}, false, false, "", 0, false)
 			fallback, ok := fileKindIcons[icon]
 			if !ok || fallback.symbol.Name() != test.kind {
 				t.Errorf("%s: fallback = %+v, want Kubai %s", test.name, fallback, test.kind)
@@ -100,21 +101,21 @@ func TestHistoryFileRowReusesAndReleasesKubaiFallbacks(t *testing.T) {
 		cell := newHistoryRow()
 		setFrame(cell, 0, 0, 420, 100)
 		icon := viewWithTag(cell, fileRowIconTag(0))
-		fill := func(files []HistoryFile) {
-			fillHistoryRow(cell, HistoryRow{Kind: "files", Files: files},
-				PanelDisplay{}, false, false, "", 0, false)
+		fill := func(files []presentation.HistoryFile) {
+			fillHistoryRow(cell, presentation.HistoryRow{Kind: "files", Files: files},
+				presentation.PanelDisplay{}, false, false, "", 0, false)
 		}
-		fill([]HistoryFile{{Name: "notes.txt", Missing: true}})
+		fill([]presentation.HistoryFile{{Name: "notes.txt", Missing: true}})
 		first, ok := fileKindIcons[icon]
 		if !ok {
 			t.Error("missing document has no Kubai fallback")
 			return
 		}
-		fill([]HistoryFile{{Name: "other.md"}})
+		fill([]presentation.HistoryFile{{Name: "other.md"}})
 		if current := fileKindIcons[icon]; current.view != first.view {
 			t.Error("same file kind recreated its fallback view")
 		}
-		fill([]HistoryFile{{Name: "folder", IsDir: true, Missing: true}})
+		fill([]presentation.HistoryFile{{Name: "folder", IsDir: true, Missing: true}})
 		folder := fileKindIcons[icon]
 		if folder.symbol.Name() != "folder" || folder.view == first.view {
 			t.Error("file-to-folder reuse retained the wrong fallback")
@@ -122,14 +123,14 @@ func TestHistoryFileRowReusesAndReleasesKubaiFallbacks(t *testing.T) {
 		if first.view.Handle() != 0 {
 			t.Error("replacing fallback did not close the previous NSGo view")
 		}
-		fill([]HistoryFile{{Name: "notes.txt", IconPath: cached, Missing: true}})
+		fill([]presentation.HistoryFile{{Name: "notes.txt", IconPath: cached, Missing: true}})
 		if _, ok := fileKindIcons[icon]; ok {
 			t.Error("cached image retained a Kubai view")
 		}
 		if folder.view.Handle() != 0 {
 			t.Error("cached image did not close its preceding Kubai view")
 		}
-		fill([]HistoryFile{{Name: "photo.png", IsImage: true, Missing: true}})
+		fill([]presentation.HistoryFile{{Name: "photo.png", IsImage: true, Missing: true}})
 		image, ok := fileKindIcons[icon]
 		if !ok || image.symbol.Name() != "image" {
 			t.Error("cached-to-fallback reuse did not create the image fallback")
@@ -155,8 +156,8 @@ func TestHistoryFileRowClosesKubaiFallbackWhenCellDeallocates(t *testing.T) {
 		cell := newHistoryRow()
 		setFrame(cell, 0, 0, 420, 100)
 		icon := viewWithTag(cell, fileRowIconTag(0))
-		fillHistoryRow(cell, HistoryRow{Kind: "files", Files: []HistoryFile{{Name: "gone.txt", Missing: true}}},
-			PanelDisplay{}, false, false, "", 0, false)
+		fillHistoryRow(cell, presentation.HistoryRow{Kind: "files", Files: []presentation.HistoryFile{{Name: "gone.txt", Missing: true}}},
+			presentation.PanelDisplay{}, false, false, "", 0, false)
 		fallback, ok := fileKindIcons[icon]
 		pool.Send(sel("drain"))
 		if !ok {

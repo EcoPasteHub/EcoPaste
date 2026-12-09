@@ -2,10 +2,12 @@
 
 package macos
 
+import "github.com/ayangweb/EcoPaste/internal/presentation"
+
 // previewKeyAction maps a key press to an action while the preview popover
 // is open. Space and Escape explicitly close it, Return activates the
 // selected row, and every other key reuses the list keyboard contract.
-func previewKeyAction(key uint16, flags uint64, row HistoryRow, spacePreview bool) (string, bool) {
+func previewKeyAction(key uint16, flags uint64, row presentation.HistoryRow, spacePreview bool) (string, bool) {
 	switch key {
 	case keyEscape, keySpace:
 		return "hide", true
@@ -17,11 +19,11 @@ func previewKeyAction(key uint16, flags uint64, row HistoryRow, spacePreview boo
 
 // selectedRow returns the row marked as selected, or an empty row when the
 // list has no selection.
-func (p *Panel) selectedRow() HistoryRow {
+func (p *Panel) selectedRow() presentation.HistoryRow {
 	if index := p.selectedIndex(); index >= 0 {
 		return p.rows[index]
 	}
-	return HistoryRow{}
+	return presentation.HistoryRow{}
 }
 
 // handlePreviewKey keeps the list's keyboard contract while the popover

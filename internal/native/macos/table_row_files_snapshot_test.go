@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ebitengine/purego/objc"
 )
 
@@ -21,7 +22,7 @@ func TestHistoryFileRowSnapshots(t *testing.T) {
 		t.Fatal(err)
 	}
 	root := t.TempDir()
-	var rows []HistoryRow
+	var rows []presentation.HistoryRow
 	for index, name := range []string{
 		"报告-notes.txt",
 		"报告📎-a-very-long-file-name-that-keeps-the-available-space.md",
@@ -40,17 +41,17 @@ func TestHistoryFileRowSnapshots(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		rows = append(rows, HistoryRow{ID: name, Kind: "files", Detail: "文件 · 刚刚", Files: []HistoryFile{
+		rows = append(rows, presentation.HistoryRow{ID: name, Kind: "files", Detail: "文件 · 刚刚", Files: []presentation.HistoryFile{
 			{Name: name, IconPath: icon, Missing: missing},
 		}})
 	}
 	rows = append(rows,
-		HistoryRow{ID: "fallbacks", Kind: "files", Detail: "文件 · 2 分钟前", Files: []HistoryFile{
+		presentation.HistoryRow{ID: "fallbacks", Kind: "files", Detail: "文件 · 2 分钟前", Files: []presentation.HistoryFile{
 			{Name: "archived-report.pdf", Missing: true},
 			{Name: "HapiGo_2026-12-07_12.51.15.png", IsImage: true, Missing: true},
 			{Name: "Project Assets", IsDir: true, Missing: true},
 		}},
-		HistoryRow{ID: "highlighted", Kind: "files", Detail: "文件 · 16 小时前", Files: []HistoryFile{
+		presentation.HistoryRow{ID: "highlighted", Kind: "files", Detail: "文件 · 16 小时前", Files: []presentation.HistoryFile{
 			{Name: "报告📎-selected-file-with-search-highlight.txt", IconPath: rows[0].Files[0].IconPath, Missing: true},
 		}},
 	)

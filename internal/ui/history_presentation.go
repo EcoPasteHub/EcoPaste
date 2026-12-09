@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
-	"github.com/ayangweb/EcoPaste/internal/native/macos"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 )
 
 // hideAfterAction keeps a pinned panel visible even when an action asks
@@ -43,7 +43,7 @@ func openSelection(opening HistoryOpenBehavior, filter, group string) (string, s
 	return nextFilter, nextGroup
 }
 
-func historyRowAt(item HistoryItem, now time.Time) macos.HistoryRow {
+func historyRowAt(item HistoryItem, now time.Time) presentation.HistoryRow {
 	title, preview := historyRowTitlePreview(item)
 	if title == "" {
 		title = kindName(item.Kind)
@@ -54,7 +54,7 @@ func historyRowAt(item HistoryItem, now time.Time) macos.HistoryRow {
 	if !item.CreatedAt.IsZero() {
 		detail += " · " + relativeTime(now, item.CreatedAt)
 	}
-	return macos.HistoryRow{
+	return presentation.HistoryRow{
 		ID:             item.ID,
 		GroupID:        item.GroupID,
 		Kind:           item.Kind,
@@ -75,8 +75,8 @@ func historyRowAt(item HistoryItem, now time.Time) macos.HistoryRow {
 	}
 }
 
-func historyRows(items []HistoryItem) []macos.HistoryRow {
-	rows := make([]macos.HistoryRow, len(items))
+func historyRows(items []HistoryItem) []presentation.HistoryRow {
+	rows := make([]presentation.HistoryRow, len(items))
 	now := time.Now()
 	for i, item := range items {
 		rows[i] = historyRowAt(item, now)

@@ -2,17 +2,21 @@
 
 package macos
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/ayangweb/EcoPaste/internal/presentation"
+)
 
 func TestHistoryKeyAction(t *testing.T) {
-	text := HistoryRow{Kind: "text"}
-	files := HistoryRow{Kind: "files"}
-	image := HistoryRow{Kind: "image"}
+	text := presentation.HistoryRow{Kind: "text"}
+	files := presentation.HistoryRow{Kind: "files"}
+	image := presentation.HistoryRow{Kind: "image"}
 	cases := []struct {
 		name    string
 		key     uint16
 		flags   uint64
-		row     HistoryRow
+		row     presentation.HistoryRow
 		action  string
 		handled bool
 	}{
@@ -22,14 +26,14 @@ func TestHistoryKeyAction(t *testing.T) {
 		{name: "command T pins item", key: keyT, flags: commandModifier, row: text, action: "togglePinned", handled: true},
 		{name: "command D favorites item", key: keyD, flags: commandModifier, row: text, action: "toggleFavorite", handled: true},
 		{name: "command M edits note", key: keyM, flags: commandModifier, row: text, action: "editNote", handled: true},
-		{name: "command N creates group", key: keyN, flags: commandModifier, row: HistoryRow{}, action: "newGroup", handled: true},
-		{name: "command O opens link", key: keyO, flags: commandModifier, row: HistoryRow{Kind: "text", SubKind: "url"}, action: "open", handled: true},
-		{name: "command O opens email", key: keyO, flags: commandModifier, row: HistoryRow{Kind: "text", SubKind: "email"}, action: "open", handled: true},
-		{name: "command O reveals path", key: keyO, flags: commandModifier, row: HistoryRow{Kind: "text", SubKind: "path"}, action: "reveal", handled: true},
+		{name: "command N creates group", key: keyN, flags: commandModifier, row: presentation.HistoryRow{}, action: "newGroup", handled: true},
+		{name: "command O opens link", key: keyO, flags: commandModifier, row: presentation.HistoryRow{Kind: "text", SubKind: "url"}, action: "open", handled: true},
+		{name: "command O opens email", key: keyO, flags: commandModifier, row: presentation.HistoryRow{Kind: "text", SubKind: "email"}, action: "open", handled: true},
+		{name: "command O reveals path", key: keyO, flags: commandModifier, row: presentation.HistoryRow{Kind: "text", SubKind: "path"}, action: "reveal", handled: true},
 		{name: "command O reveals files", key: keyO, flags: commandModifier, row: files, action: "reveal", handled: true},
 		{name: "command O ignores plain text", key: keyO, flags: commandModifier, row: text, handled: false},
 		{name: "command O ignores images", key: keyO, flags: commandModifier, row: image, handled: false},
-		{name: "plain O falls through", key: keyO, row: HistoryRow{Kind: "text", SubKind: "url"}, handled: false},
+		{name: "plain O falls through", key: keyO, row: presentation.HistoryRow{Kind: "text", SubKind: "url"}, handled: false},
 		{name: "plain P falls through", key: keyP, row: text, handled: false},
 		{name: "plain T falls through", key: keyT, row: text, handled: false},
 		{name: "plain space previews", key: keySpace, row: image, action: "preview", handled: true},
@@ -91,7 +95,7 @@ func TestNavigationIgnoresSyntheticFlags(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			action, handled := historyKeyAction(tc.key, tc.flags, HistoryRow{Kind: "text"}, true)
+			action, handled := historyKeyAction(tc.key, tc.flags, presentation.HistoryRow{Kind: "text"}, true)
 			wantHandled := tc.action != ""
 			if action != tc.action || handled != wantHandled {
 				t.Errorf("historyKeyAction(%d, %#x) = %q, %v; want %q, %v",
@@ -102,10 +106,10 @@ func TestNavigationIgnoresSyntheticFlags(t *testing.T) {
 }
 
 func TestSpacePreviewHonorsSetting(t *testing.T) {
-	if action, handled := historyKeyAction(keySpace, 0, HistoryRow{Kind: "text"}, true); action != "preview" || !handled {
+	if action, handled := historyKeyAction(keySpace, 0, presentation.HistoryRow{Kind: "text"}, true); action != "preview" || !handled {
 		t.Errorf("enabled space = %q, %v", action, handled)
 	}
-	if action, handled := historyKeyAction(keySpace, 0, HistoryRow{Kind: "text"}, false); action != "" || handled {
+	if action, handled := historyKeyAction(keySpace, 0, presentation.HistoryRow{Kind: "text"}, false); action != "" || handled {
 		t.Errorf("disabled space = %q, %v", action, handled)
 	}
 }
@@ -148,10 +152,10 @@ func TestCommandDigitIndex(t *testing.T) {
 }
 
 func TestCommandEnterActivates(t *testing.T) {
-	if action, handled := historyKeyAction(keyReturn, commandModifier, HistoryRow{Kind: "text"}, true); action != "activate" || !handled {
+	if action, handled := historyKeyAction(keyReturn, commandModifier, presentation.HistoryRow{Kind: "text"}, true); action != "activate" || !handled {
 		t.Errorf("command return = %q, %v", action, handled)
 	}
-	if action, handled := historyKeyAction(keyEnter, commandModifier, HistoryRow{Kind: "image"}, true); action != "activate" || !handled {
+	if action, handled := historyKeyAction(keyEnter, commandModifier, presentation.HistoryRow{Kind: "image"}, true); action != "activate" || !handled {
 		t.Errorf("command enter on image = %q, %v", action, handled)
 	}
 }

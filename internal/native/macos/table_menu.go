@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ebitengine/purego/objc"
 )
 
@@ -17,7 +18,7 @@ const (
 	keyEquivalentBackspace = "\b"
 )
 
-func (p *Panel) populateMenu(menu objc.ID, row HistoryRow) {
+func (p *Panel) populateMenu(menu objc.ID, row presentation.HistoryRow) {
 	menu.Send(sel("removeAllItems"))
 	addMenuItem(menu, p.table, i18n.T(i18n.MenuPaste), "menuPaste:", "arrow.down.doc")
 	addMenuItem(menu, p.table, i18n.T(i18n.MenuCopy), "menuCopy:", "doc.on.doc")

@@ -6,19 +6,20 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ebitengine/purego/objc"
 )
 
 var benchmarkHistoryRowHeight float64
 
 func BenchmarkHistoryRowHeight(b *testing.B) {
-	display := PanelDisplay{TextMaxLines: 3, ImageMaxHeight: 64, ShowOriginal: true}
+	display := presentation.PanelDisplay{TextMaxLines: 3, ImageMaxHeight: 64, ShowOriginal: true}
 	for _, test := range []struct {
 		name string
-		row  HistoryRow
+		row  presentation.HistoryRow
 	}{
-		{"text", HistoryRow{Title: "clipboard headline", Preview: strings.Repeat("正文 content ", 24)}},
-		{"hover_note", HistoryRow{Title: "clipboard headline", Preview: strings.Repeat("正文 content ", 24), Note: "备注内容"}},
+		{"text", presentation.HistoryRow{Title: "clipboard headline", Preview: strings.Repeat("正文 content ", 24)}},
+		{"hover_note", presentation.HistoryRow{Title: "clipboard headline", Preview: strings.Repeat("正文 content ", 24), Note: "备注内容"}},
 	} {
 		b.Run(test.name, func(b *testing.B) {
 			b.ReportAllocs()
@@ -66,8 +67,8 @@ func BenchmarkLayoutHistoryRowTextMeasured(b *testing.B) {
 			b.Error(err)
 			return
 		}
-		row := HistoryRow{Title: "clipboard headline", Preview: strings.Repeat("正文 content ", 24)}
-		_, measurement := historyRowMeasurement(row, PanelDisplay{TextMaxLines: 3}, 420)
+		row := presentation.HistoryRow{Title: "clipboard headline", Preview: strings.Repeat("正文 content ", 24)}
+		_, measurement := historyRowMeasurement(row, presentation.PanelDisplay{TextMaxLines: 3}, 420)
 		cell := newHistoryRow()
 		storeRowLayout(cell, &rowLayout{
 			titleText: row.Title, previewText: row.Preview,

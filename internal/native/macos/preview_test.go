@@ -6,12 +6,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ebitengine/purego/objc"
 )
 
 // previewSize is the test entry point for the size calculation that
 // production reaches through previewSizeWithAttributedText.
-func previewSize(content PreviewContent, image objc.ID, maxHeight float64) (float64, float64) {
+func previewSize(content presentation.PreviewContent, image objc.ID, maxHeight float64) (float64, float64) {
 	text := attributedPreview(content.RichText, content.RichFormat)
 	return previewSizeWithAttributedText(content, image, maxHeight, text)
 }
@@ -42,18 +43,18 @@ func TestSetPreviewRendersSharedRichText(t *testing.T) {
 		defer panel.Close()
 
 		cases := []struct {
-			content PreviewContent
+			content presentation.PreviewContent
 			want    string
 		}{
 			{
-				content: PreviewContent{
+				content: presentation.PreviewContent{
 					Active: true, Kind: "text", Title: "HTML", Text: "fallback",
 					RichText: "<p>Rich <b>HTML</b></p>", RichFormat: "html",
 				},
 				want: "Rich HTML",
 			},
 			{
-				content: PreviewContent{
+				content: presentation.PreviewContent{
 					Active: true, Kind: "text", Title: "RTF", Text: "fallback",
 					RichText: `{\rtf1\ansi Rich \b RTF\b0}`, RichFormat: "rtf",
 				},
@@ -190,7 +191,7 @@ func TestPreviewInkNeedsLabelForDefaultContrast(t *testing.T) {
 }
 
 func TestPreviewSizeFollowsTextHeight(t *testing.T) {
-	width, height := previewSize(PreviewContent{Text: "hello"}, 0, previewMaxHeight)
+	width, height := previewSize(presentation.PreviewContent{Text: "hello"}, 0, previewMaxHeight)
 	if width != previewWidth {
 		t.Fatalf("preview width = %v, want %v", width, previewWidth)
 	}
@@ -207,14 +208,14 @@ func TestPreviewSizeKeepsSmallImagesReadable(t *testing.T) {
 	defer image.Send(sel("release"))
 	image.Send(sel("setSize:"), CGSize{Width: 128, Height: 128})
 
-	_, height := previewSize(PreviewContent{ImagePath: "ignored.png"}, image, previewMaxHeight)
+	_, height := previewSize(presentation.PreviewContent{ImagePath: "ignored.png"}, image, previewMaxHeight)
 	if height < previewImageMinHeight || height > previewMaxHeight {
 		t.Fatalf("small image preview height = %v, want %v...%v", height, previewImageMinHeight, previewMaxHeight)
 	}
 }
 
 func TestPreviewSizeClampsLongText(t *testing.T) {
-	_, height := previewSize(PreviewContent{Text: strings.Repeat("line\n", 200)}, 0, previewMaxHeight)
+	_, height := previewSize(presentation.PreviewContent{Text: strings.Repeat("line\n", 200)}, 0, previewMaxHeight)
 	if height != previewMaxHeight {
 		t.Fatalf("preview height = %v, want the %v cap", height, previewMaxHeight)
 	}
@@ -224,8 +225,8 @@ func TestPreviewSizeClampsLongText(t *testing.T) {
 // so a metadata subtitle never overlaps the body.
 func TestPreviewSizeReservesMetaHeader(t *testing.T) {
 	body := "line one\nline two\nline three\nline four\nline five"
-	_, withoutMeta := previewSize(PreviewContent{Text: body}, 0, previewMaxHeight)
-	_, withMeta := previewSize(PreviewContent{Text: body, Meta: "文本 · 1 B"}, 0, previewMaxHeight)
+	_, withoutMeta := previewSize(presentation.PreviewContent{Text: body}, 0, previewMaxHeight)
+	_, withMeta := previewSize(presentation.PreviewContent{Text: body, Meta: "文本 · 1 B"}, 0, previewMaxHeight)
 	gap := withMeta - withoutMeta
 	want := previewHeaderGap + previewMetaHeight
 	if gap != want {
@@ -265,7 +266,7 @@ func TestPreviewScrollKeepsScrollerAtEdge(t *testing.T) {
 			t.Fatalf("text container inset width = %v, want %v", inset.Width, previewPadding)
 		}
 
-		content := PreviewContent{Text: strings.Repeat("line\n", 100), Meta: "meta"}
+		content := presentation.PreviewContent{Text: strings.Repeat("line\n", 100), Meta: "meta"}
 		width, height := previewSize(content, 0, previewMaxHeight)
 		layoutPreview(panel, content, width, height)
 		frame := objc.Send[CGRect](panel.previewScroll, sel("frame"))

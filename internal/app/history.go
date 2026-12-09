@@ -10,6 +10,7 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/keystroke"
 	"github.com/ayangweb/EcoPaste/internal/native/macos"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ayangweb/EcoPaste/internal/ui"
 )
@@ -254,16 +255,16 @@ func (m *historyModel) SendPaste() error {
 
 // Drag builds the pasteboard representation a row offers when it is
 // dragged out of the panel.
-func (m *historyModel) Drag(ctx context.Context, id string) (macos.DragPayload, error) {
+func (m *historyModel) Drag(ctx context.Context, id string) (presentation.DragPayload, error) {
 	item, err := m.item(ctx, id)
 	if err != nil {
-		return macos.DragPayload{}, err
+		return presentation.DragPayload{}, err
 	}
 	payload, err := m.runtime.service.BuildWrite(item, false)
 	if err != nil {
-		return macos.DragPayload{}, err
+		return presentation.DragPayload{}, err
 	}
-	return macos.DragPayload{
+	return presentation.DragPayload{
 		Text:      payload.Text,
 		HTML:      payload.HTML,
 		RTF:       payload.RTF,

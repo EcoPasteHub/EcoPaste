@@ -2,23 +2,15 @@
 
 package macos
 
-import "github.com/ebitengine/purego/objc"
-
-// DragPayload is what one history row puts on a dragging pasteboard.
-// Files are written as separate pasteboard items so Finder receives a
-// multi-file drop; text keeps its rich representations.
-type DragPayload struct {
-	Text      string
-	HTML      string
-	RTF       string
-	ImageData []byte
-	Files     []string
-}
+import (
+	"github.com/ayangweb/EcoPaste/internal/presentation"
+	"github.com/ebitengine/purego/objc"
+)
 
 // pasteboardWriter turns one row into the object NSTableView asks for
 // when the user starts dragging. The payload is read synchronously
 // because AppKit builds the dragging pasteboard at that moment.
-func (p *Panel) pasteboardWriter(row HistoryRow) objc.ID {
+func (p *Panel) pasteboardWriter(row presentation.HistoryRow) objc.ID {
 	p.dragFiles = nil
 	if p.drag == nil || row.ID == "" {
 		return 0

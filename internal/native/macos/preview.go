@@ -8,20 +8,9 @@ import (
 	"unicode/utf16"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ebitengine/purego/objc"
 )
-
-// PreviewContent is the content shown in the native preview popover.
-type PreviewContent struct {
-	Active     bool
-	Kind       string
-	Title      string
-	Meta       string
-	Text       string
-	RichText   string
-	RichFormat string
-	ImagePath  string
-}
 
 const (
 	previewTitleTag = 200
@@ -94,7 +83,7 @@ func registerPreviewTargets() {
 				p.previewClosing = false
 				if p.previewPending.Active {
 					content := p.previewPending
-					p.previewPending = PreviewContent{}
+					p.previewPending = presentation.PreviewContent{}
 					p.setPreview(content)
 					return
 				}
@@ -185,9 +174,9 @@ func (p *Panel) buildPreviewContent() {
 	p.previewImage.Send(sel("release"))
 }
 
-func (p *Panel) setPreview(content PreviewContent) {
+func (p *Panel) setPreview(content presentation.PreviewContent) {
 	if !content.Active {
-		p.previewPending = PreviewContent{}
+		p.previewPending = presentation.PreviewContent{}
 		if p.previewing {
 			closing := p.previewClosing || (p.previewPopover != 0 && send[bool](p.previewPopover, sel("isShown")))
 			p.previewing = false
@@ -258,7 +247,7 @@ func (p *Panel) setPreviewImage(image objc.ID, width, height float64, meta strin
 	p.previewImage.Send(sel("setImage:"), image)
 }
 
-func (p *Panel) setTextPreview(content PreviewContent, attr objc.ID) {
+func (p *Panel) setTextPreview(content presentation.PreviewContent, attr objc.ID) {
 	if attr != 0 {
 		if storage := p.previewText.Send(sel("textStorage")); storage != 0 {
 			storage.Send(sel("setAttributedString:"), attr)
@@ -385,7 +374,7 @@ func (p *Panel) maxPreviewHeight() float64 {
 	return min(max(limit, previewImageMinHeight), previewMaxHeight)
 }
 
-func previewSizeWithAttributedText(content PreviewContent, image objc.ID, maxHeight float64, text objc.ID) (float64, float64) {
+func previewSizeWithAttributedText(content presentation.PreviewContent, image objc.ID, maxHeight float64, text objc.ID) (float64, float64) {
 	if maxHeight < previewMinHeight {
 		maxHeight = previewMinHeight
 	}
@@ -405,7 +394,7 @@ func previewSizeWithAttributedText(content PreviewContent, image objc.ID, maxHei
 	return previewWidth, min(max(chrome+bodyHeight, previewMinHeight), maxHeight)
 }
 
-func previewTextHeight(content PreviewContent, text objc.ID) float64 {
+func previewTextHeight(content presentation.PreviewContent, text objc.ID) float64 {
 	width := previewWidth - 2*previewPadding
 	if text != 0 {
 		rect := send[CGRect](text, sel("boundingRectWithSize:options:"),
@@ -434,7 +423,7 @@ func (p *Panel) makeSearchFirstResponder() {
 	}
 }
 
-func layoutPreview(p *Panel, content PreviewContent, width, height float64) {
+func layoutPreview(p *Panel, content presentation.PreviewContent, width, height float64) {
 	headerHeight := previewHeaderHeight(content.Meta)
 	titleY := height - previewPadding - previewTitleHeight
 	setFrame(p.previewTitle, previewPadding, titleY, width-2*previewPadding, previewTitleHeight)

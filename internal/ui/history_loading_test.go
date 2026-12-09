@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
-	"github.com/ayangweb/EcoPaste/internal/native/macos"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/desktop"
 )
@@ -246,10 +246,10 @@ func TestHistoryRowsAreMemoizedAcrossUnrelatedProps(t *testing.T) {
 	p, _, _, _ := newLoadingPanel(t)
 	p.items.Set([]HistoryItem{{ID: "first", Kind: "text", Title: "content"}})
 	node := p.node().(core.Native)
-	first := node.PropsFunc()["rows"].([]macos.HistoryRow)
+	first := node.PropsFunc()["rows"].([]presentation.HistoryRow)
 	p.loading.Set(false)
-	p.preview.Set(macos.PreviewContent{Active: true})
-	second := node.PropsFunc()["rows"].([]macos.HistoryRow)
+	p.preview.Set(presentation.PreviewContent{Active: true})
+	second := node.PropsFunc()["rows"].([]presentation.HistoryRow)
 	if &first[0] != &second[0] {
 		t.Fatal("unrelated state rebuilt all history rows")
 	}
@@ -258,7 +258,7 @@ func TestHistoryRowsAreMemoizedAcrossUnrelatedProps(t *testing.T) {
 	// The test root is not bound to the global language signal; a new item
 	// snapshot still has to invalidate the presentation memo.
 	p.items.Set([]HistoryItem{{ID: "second", Kind: "text", Title: "new"}})
-	third := node.PropsFunc()["rows"].([]macos.HistoryRow)
+	third := node.PropsFunc()["rows"].([]presentation.HistoryRow)
 	if third[0].ID != "second" || third[0].Detail != "Text" {
 		t.Fatalf("updated presentation = %+v", third)
 	}

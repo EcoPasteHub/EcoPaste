@@ -2,8 +2,10 @@
 
 package macos
 
+import "github.com/ayangweb/EcoPaste/internal/presentation"
+
 // historyKeyAction maps a key press to a panel action.
-func historyKeyAction(key uint16, flags uint64, row HistoryRow, spacePreview bool) (string, bool) {
+func historyKeyAction(key uint16, flags uint64, row presentation.HistoryRow, spacePreview bool) (string, bool) {
 	if action, handled := activationKeyAction(key); handled {
 		return action, true
 	}
@@ -26,7 +28,7 @@ func activationKeyAction(key uint16) (string, bool) {
 	return "activate", true
 }
 
-func itemCommandKeyAction(key uint16, flags uint64, row HistoryRow) (string, bool) {
+func itemCommandKeyAction(key uint16, flags uint64, row presentation.HistoryRow) (string, bool) {
 	if !commandShortcut(flags) {
 		return "", false
 	}
@@ -92,7 +94,7 @@ func navigationKeyAction(key uint16, flags uint64) (string, bool) {
 	return "", false
 }
 
-func clipboardKeyAction(key uint16, flags uint64, row HistoryRow) (string, bool) {
+func clipboardKeyAction(key uint16, flags uint64, row presentation.HistoryRow) (string, bool) {
 	command := flags&commandModifier != 0
 	option := flags&alternateModifier != 0
 	switch {
@@ -165,7 +167,7 @@ func commandShortcut(flags uint64) bool {
 
 // rowOpenable reports whether Command-O has a target: URLs, email
 // addresses, local paths, and file lists.
-func rowOpenable(row HistoryRow) bool {
+func rowOpenable(row presentation.HistoryRow) bool {
 	switch row.Kind {
 	case "files":
 		return true

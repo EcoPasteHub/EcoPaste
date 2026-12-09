@@ -58,7 +58,7 @@
 | --- | --- | --- | --- |
 | 1 | NSGo 全局快捷键 | 动作图线程归属、逐键失败、修改回滚、清空、暂停/恢复、退出取消、别名映射 | 已实施，物理全局触发仍待复验 |
 | 2 | NSGo 登录启动 | 查询/设置/复核顺序、无变化跳过、未生效/取消、设置持久化与启动/备份入口 | 已实施，签名安装包重新登录待验收 |
-| 3 | 历史与拖拽展示契约 | 所有 props/事件类型同步改名、历史/文件/预览/拖拽回归、纯数据依赖图 | 待实施 |
+| 3 | 历史与拖拽展示契约 | 所有 props/事件类型同步改名、历史/文件/预览/拖拽回归、纯数据依赖图 | 已实施，原生像素基线一致 |
 | 4 | 设置展示契约 | 设置值、来源应用选择、快捷键接受/拒绝事件、原生控件 reconciliation | 待实施 |
 | 5 | 采集格式与优先级 | 空/部分/重复/未知值/幂等、业务采集选择、原生设置排序、叶子依赖 | 待实施 |
 
@@ -91,3 +91,9 @@
 - NSGo 查询只有 bool；false 不能区分未启用、等待批准和查询不可用，也不能证明待批准项已成功注销。平台已接收的 Set 不能被超时撤回；取消后只保证不再发起过期操作或持久化成功，不把此适配描述成完整 SMAppService 状态机。
 - `TestAutostart*`、`TestSettingsModel*Autostart*`、`TestSettingsResetKeepsSettingsWhenAutostartFails` 和 `TestBackupMergeSyncsLatestAutostartFromWorker` 覆盖顺序、失败不保存、持久化串行、最新配置读取、晚到/重复回答、超时与退出、启动图线程返回和备份 worker 集成。
 - 全仓 `CGO_ENABLED=0 go vet ./...`、`CGO_ENABLED=0 go test ./...`、`CGO_ENABLED=1 go test -race ./...`、格式与 diff 检查通过；v0.5.0 `nsgo check/test/build cmd/ecopaste` 通过（`test` 为 0 个场景，build 使用开发 ID、关闭 installers）。隔离开发 bundle 和临时数据根启动后，设置窗口正常显示关闭的登录开关，退出成功；未改动宿主登录项开关。临时未安装 bundle 的启动注销被系统拒绝并由 NSGo 记录，随后查询仍为 false，符合 bool API 的上述限制。启用/禁用、系统批准、重新登录必须使用签名安装包继续验收，不能沿用旧桥接的开关结论。
+
+### 3 · 历史与拖拽展示契约
+
+- 将 `HistoryFile`、`HistoryRow`、`DragPayload`、`PreviewContent`、`NoteSave`、`PanelBehavior`、`GroupOption`、`PanelDisplay` 从 `native/macos` 移到纯 Go `internal/presentation`。app、UI、AppKit 控件直接依赖公共数据包；没有保留 macOS 别名或兼容包装。独立的 `ui.GroupOption` 仍作为 app service 结果类型。
+- 对照基线确认八个结构体字段、字段类型、顺序和 tag 完全一致；控制流、属性/事件名称、渲染保持不变。新包不导入其他包。macOS UI/control 实现仍在 darwin-only 包，数据公共化不代表视图可跨平台构建。
+- app/UI/native 全套测试和全仓 Go vet/test/race、格式检查、NSGo 检查与开发构建通过。`TestHistoryFileRowSnapshots` 在隔离基线与当前源码中生成的深浅色、搜索和文件回退快照共 4 张全部字节一致（840×880），覆盖 AppKit 行绘制与键盘选中。深色夹具已有白卡片与部分文字对比异常，基线同样存在；像素一致只证明本次未改变渲染，不代替完整主题验收。预览、拖拽资源生命周期和命名 pasteboard 回归也通过；app 测试覆盖文本富文本、文件 URL 和图像负载。未操作用户剪贴板或历史数据。

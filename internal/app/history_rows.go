@@ -8,6 +8,7 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/native/macos"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ayangweb/EcoPaste/internal/ui"
 )
@@ -84,9 +85,9 @@ func (m *historyModel) fillFilesRow(ctx context.Context, row *ui.HistoryItem, it
 	row.FileSummary = fileSummary(entries, len(files))
 	// Keep the fallback metadata even for image previews: the source can
 	// disappear between this worker and the native row's image load.
-	row.Files = make([]macos.HistoryFile, 0, len(entries))
+	row.Files = make([]presentation.HistoryFile, 0, len(entries))
 	for _, entry := range entries {
-		file := macos.HistoryFile{
+		file := presentation.HistoryFile{
 			Name:    entry.Name,
 			IsDir:   entry.IsDir,
 			IsImage: entry.IsImage,

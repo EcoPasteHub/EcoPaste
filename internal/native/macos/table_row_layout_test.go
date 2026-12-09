@@ -6,33 +6,34 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ebitengine/purego/objc"
 )
 
 // historyRowHeight is the test entry point for the height that production
 // reads together with its measurements through historyRowMeasurement.
-func historyRowHeight(row HistoryRow, display PanelDisplay, width float64) float64 {
+func historyRowHeight(row presentation.HistoryRow, display presentation.PanelDisplay, width float64) float64 {
 	height, _ := historyRowMeasurement(row, display, width)
 	return height
 }
 
 func TestHistoryRowHeightReservesNoteAndOriginalContent(t *testing.T) {
-	display := PanelDisplay{TextMaxLines: 3, ImageMaxHeight: 64, ShowOriginal: true}
+	display := presentation.PanelDisplay{TextMaxLines: 3, ImageMaxHeight: 64, ShowOriginal: true}
 	for _, test := range []struct {
 		name    string
-		row     HistoryRow
-		display PanelDisplay
+		row     presentation.HistoryRow
+		display presentation.PanelDisplay
 		want    float64
 	}{
-		{"short note and long original", HistoryRow{Title: strings.Repeat("word ", 100), Note: "short"}, display, 84},
-		{"long note and short original", HistoryRow{Title: "short", Note: strings.Repeat("备注内容", 100)}, display, 84},
-		{"hover disabled keeps note height", HistoryRow{Title: strings.Repeat("word ", 100), Note: "short"}, PanelDisplay{TextMaxLines: 3}, 52},
-		{"whitespace note uses original", HistoryRow{Title: "标题😀", Preview: "第二行", Note: " \n\t"}, display, 69},
-		{"image original is taller", HistoryRow{ImagePath: "/unused.png", ImageWidth: 480, ImageHeight: 310, Note: "short"}, display, 100},
-		{"note is taller than image", HistoryRow{ImagePath: "/unused.png", ImageWidth: 16, ImageHeight: 16, Note: strings.Repeat("备注内容", 100)}, display, 84},
-		{"files original is taller", HistoryRow{Files: []HistoryFile{{Name: "a"}, {Name: "b"}}, Note: "short"}, display, 78},
-		{"note is taller than files", HistoryRow{Files: []HistoryFile{{Name: "a"}}, Note: strings.Repeat("备注内容", 100)}, display, 84},
-		{"zero line limit still shows title", HistoryRow{Title: "标题😀"}, PanelDisplay{}, 52},
+		{"short note and long original", presentation.HistoryRow{Title: strings.Repeat("word ", 100), Note: "short"}, display, 84},
+		{"long note and short original", presentation.HistoryRow{Title: "short", Note: strings.Repeat("备注内容", 100)}, display, 84},
+		{"hover disabled keeps note height", presentation.HistoryRow{Title: strings.Repeat("word ", 100), Note: "short"}, presentation.PanelDisplay{TextMaxLines: 3}, 52},
+		{"whitespace note uses original", presentation.HistoryRow{Title: "标题😀", Preview: "第二行", Note: " \n\t"}, display, 69},
+		{"image original is taller", presentation.HistoryRow{ImagePath: "/unused.png", ImageWidth: 480, ImageHeight: 310, Note: "short"}, display, 100},
+		{"note is taller than image", presentation.HistoryRow{ImagePath: "/unused.png", ImageWidth: 16, ImageHeight: 16, Note: strings.Repeat("备注内容", 100)}, display, 84},
+		{"files original is taller", presentation.HistoryRow{Files: []presentation.HistoryFile{{Name: "a"}, {Name: "b"}}, Note: "short"}, display, 78},
+		{"note is taller than files", presentation.HistoryRow{Files: []presentation.HistoryFile{{Name: "a"}}, Note: strings.Repeat("备注内容", 100)}, display, 84},
+		{"zero line limit still shows title", presentation.HistoryRow{Title: "标题😀"}, presentation.PanelDisplay{}, 52},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			onMain(func() {
@@ -97,7 +98,7 @@ func TestLayoutHistoryRowFrames(t *testing.T) {
 		},
 		{
 			name:      "files block",
-			layout:    rowLayout{files: []HistoryFile{{Name: "a"}, {Name: "b"}}},
+			layout:    rowLayout{files: []presentation.HistoryFile{{Name: "a"}, {Name: "b"}}},
 			size:      CGSize{Width: 420, Height: 100},
 			detail:    CGRect{Origin: CGPoint{X: 56, Y: 19}, Size: CGSize{Width: 338, Height: 14}},
 			fileIcon:  CGRect{Origin: CGPoint{X: 56, Y: 63}, Size: CGSize{Width: 16, Height: 16}},

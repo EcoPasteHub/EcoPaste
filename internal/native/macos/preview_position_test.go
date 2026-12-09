@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ebitengine/purego/objc"
 	"github.com/nsgo-dev/nsgo/apple"
 )
@@ -53,9 +54,9 @@ func withPreviewPanel(t *testing.T, run func(*Panel)) {
 			window.Send(sel("release"))
 		}()
 
-		rows := make([]HistoryRow, 80)
+		rows := make([]presentation.HistoryRow, 80)
 		for index := range rows {
-			rows[index] = HistoryRow{ID: fmt.Sprint(index), Kind: "text", Title: fmt.Sprintf("Preview item %d", index)}
+			rows[index] = presentation.HistoryRow{ID: fmt.Sprint(index), Kind: "text", Title: fmt.Sprintf("Preview item %d", index)}
 		}
 		panel.setRows(rows)
 		panel.table.Send(sel("reloadData"))
@@ -67,7 +68,7 @@ func withPreviewPanel(t *testing.T, run func(*Panel)) {
 			return
 		}
 		panel.selectRow(0)
-		panel.setPreview(PreviewContent{Active: true, Title: "Synthetic preview", Text: "Preview body"})
+		panel.setPreview(presentation.PreviewContent{Active: true, Title: "Synthetic preview", Text: "Preview body"})
 		if !objc.Send[bool](panel.previewPopover, sel("isShown")) {
 			t.Error("preview was not shown in the native test window")
 			return
@@ -137,7 +138,7 @@ func TestPreviewPositionFollowsContentRefresh(t *testing.T) {
 	withPreviewPanel(t, func(panel *Panel) {
 		for _, index := range []int{1, 3, 2, 35, 79, 0} {
 			panel.selectRow(index)
-			panel.setPreview(PreviewContent{Active: true, Title: "Updated preview", Text: "Updated body"})
+			panel.setPreview(presentation.PreviewContent{Active: true, Title: "Updated preview", Text: "Updated body"})
 			assertPreviewPointsAtSelection(t, panel)
 		}
 	})
@@ -158,7 +159,7 @@ func TestPreviewPositionSurvivesContentSizeChanges(t *testing.T) {
 				for _, index := range []int{0, 4, 79, 0} {
 					panel.selectRow(index)
 					for _, lines := range []int{1, 100, 2} {
-						panel.setPreview(PreviewContent{Active: true, Text: strings.Repeat("Synthetic preview body\n", lines)})
+						panel.setPreview(presentation.PreviewContent{Active: true, Text: strings.Repeat("Synthetic preview body\n", lines)})
 						row := objc.Send[CGRect](panel.table, sel("rectOfRow:"), int64(index))
 						viewport := objc.Send[CGRect](panel.table, sel("visibleRect"))
 						want, visible := visiblePreviewAnchor(row, viewport)
@@ -176,7 +177,7 @@ func TestPreviewPositionSurvivesContentSizeChanges(t *testing.T) {
 func TestPreviewPositionFollowsScrollWithinSelectedRow(t *testing.T) {
 	withPreviewPanel(t, func(panel *Panel) {
 		panel.selectRow(4)
-		panel.setPreview(PreviewContent{Active: true, Text: "Preview body"})
+		panel.setPreview(presentation.PreviewContent{Active: true, Text: "Preview body"})
 		clip := panel.scroll.Send(sel("contentView"))
 		for _, y := range []float64{20, 40, 0} {
 			clip.Send(sel("scrollToPoint:"), CGPoint{Y: y})
@@ -217,8 +218,8 @@ func TestPreviewPositionFollowsVirtualizedRowsAndPagination(t *testing.T) {
 			assertPreviewPointsAtSelection(t, panel)
 		}
 		panel.selectRow(79)
-		rows := append([]HistoryRow(nil), panel.rows...)
-		rows = append(rows, HistoryRow{ID: "next-page", Kind: "text", Title: "Next page"})
+		rows := append([]presentation.HistoryRow(nil), panel.rows...)
+		rows = append(rows, presentation.HistoryRow{ID: "next-page", Kind: "text", Title: "Next page"})
 		panel.appendRows(rows)
 		assertPreviewPointsAtSelection(t, panel)
 		panel.applyNavigation("nextRow")
@@ -243,7 +244,7 @@ func TestPreviewPositionHidesOffscreenAnchorAndRestores(t *testing.T) {
 		}
 		panel.selectRow(3)
 		assertPreviewPointsAtSelection(t, panel)
-		panel.setPreview(PreviewContent{})
+		panel.setPreview(presentation.PreviewContent{})
 		panel.selectRow(4)
 		if objc.Send[bool](panel.previewPopover, sel("isShown")) || panel.previewing {
 			t.Error("dismissed preview must not reopen on subsequent selection")

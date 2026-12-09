@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ebitengine/purego/objc"
 	"github.com/nsgo-dev/nsgo/apple"
 	"github.com/nsgo-dev/nsgo/core"
@@ -25,7 +26,7 @@ type panelEmitter interface {
 // native history list and a compact footer.
 type Panel struct {
 	cx                 panelEmitter
-	behavior           PanelBehavior
+	behavior           presentation.PanelBehavior
 	view               objc.ID
 	search             objc.ID
 	pin                objc.ID
@@ -84,14 +85,14 @@ type Panel struct {
 	previewImageSize   CGSize
 	previewAnchorHide  bool
 	previewClosing     bool
-	previewPending     PreviewContent
-	drag               func(string) (DragPayload, bool)
+	previewPending     presentation.PreviewContent
+	drag               func(string) (presentation.DragPayload, bool)
 	dragFiles          []string
 	hoverRow           int
 	hoveredRow         int
 	originalRow        int
 	query              string
-	rows               []HistoryRow
+	rows               []presentation.HistoryRow
 	rowHeights         []float64
 	rowMetrics         []rowMeasurement
 	rowHeightsWidth    float64
@@ -104,37 +105,14 @@ type Panel struct {
 	previewing         bool
 	filterValue        string
 	groupID            string
-	groups             []GroupOption
-	display            PanelDisplay
+	groups             []presentation.GroupOption
+	display            presentation.PanelDisplay
 	pinned             bool
 	dragging           bool
 	dragMonitor        objc.ID
 	nav                *panelNav
 	background         objc.ID
 	language           string
-}
-
-// PanelBehavior controls query persistence and interaction handling when the
-// panel opens and hides.
-type PanelBehavior struct {
-	ClearOnHide  bool
-	SpacePreview bool
-	SingleClick  bool
-	DoubleClick  bool
-}
-
-// GroupOption is one custom group in the panel toolbar and item menu.
-type GroupOption struct {
-	ID   string
-	Name string
-}
-
-// PanelDisplay is the list density configured in settings.
-type PanelDisplay struct {
-	TextMaxLines   int
-	ImageMaxHeight int
-	FileMaxCount   int
-	ShowOriginal   bool
 }
 
 var (
@@ -159,8 +137,8 @@ func NewPanel(cx *core.NativeContext) core.NativeComponent {
 	p := &Panel{
 		cx:          cx,
 		view:        objc.ID(panelViewClass).Send(sel("new")),
-		display:     PanelDisplay{TextMaxLines: 1, ImageMaxHeight: 32, FileMaxCount: 3},
-		behavior:    PanelBehavior{SpacePreview: true},
+		display:     presentation.PanelDisplay{TextMaxLines: 1, ImageMaxHeight: 32, FileMaxCount: 3},
+		behavior:    presentation.PanelBehavior{SpacePreview: true},
 		originalRow: -1,
 		hoverRow:    -1,
 		hoveredRow:  -1,

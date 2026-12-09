@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
-	"github.com/ayangweb/EcoPaste/internal/native/macos"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/nsgo-dev/nsgo/core"
 )
 
@@ -21,7 +21,7 @@ type itemActions struct {
 	ref           *core.Ref
 	notices       *windowNotices
 	loading       *core.Signal[bool]
-	preview       *core.Signal[macos.PreviewContent]
+	preview       *core.Signal[presentation.PreviewContent]
 	previewSeq    atomic.Int64
 	previewCancel context.CancelFunc
 	pinned        *bool
@@ -180,7 +180,7 @@ func (a *itemActions) showPreview(id string) {
 			if content.NeedsFullDiskAccess {
 				a.notices.fullDiskAccessRequired()
 			}
-			a.preview.Set(macos.PreviewContent{
+			a.preview.Set(presentation.PreviewContent{
 				Active:     true,
 				Kind:       content.Kind,
 				Title:      content.Title,
@@ -198,7 +198,7 @@ func (a *itemActions) showPreview(id string) {
 // request so a late response cannot reopen a dismissed popover.
 func (a *itemActions) clearPreview() {
 	a.cancelPreviewRequest()
-	a.preview.Set(macos.PreviewContent{})
+	a.preview.Set(presentation.PreviewContent{})
 }
 
 func (a *itemActions) cancelPreviewRequest() {

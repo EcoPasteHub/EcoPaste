@@ -2,6 +2,8 @@
 
 package macos
 
+import "github.com/ayangweb/EcoPaste/internal/presentation"
+
 var panelPropertySetters = map[string]func(*Panel, any){
 	"query":       setPanelQuery,
 	"placeholder": setPanelPlaceholder,
@@ -61,7 +63,7 @@ func setPanelPlaceholder(p *Panel, value any) {
 }
 
 func setPanelRows(p *Panel, value any) {
-	rows, _ := value.([]HistoryRow)
+	rows, _ := value.([]presentation.HistoryRow)
 	intent := p.selectionIntent
 	// The loadMore path only extends the list. Insert the new tail so the rows
 	// already on screen keep their views and the scroll position instead of
@@ -123,13 +125,13 @@ func setPanelLoading(p *Panel, value any) {
 }
 
 func setPanelPreview(p *Panel, value any) {
-	if content, ok := value.(PreviewContent); ok {
+	if content, ok := value.(presentation.PreviewContent); ok {
 		p.setPreview(content)
 	}
 }
 
 func setPanelGroups(p *Panel, value any) {
-	if groups, ok := value.([]GroupOption); ok {
+	if groups, ok := value.([]presentation.GroupOption); ok {
 		p.groups = groups
 	}
 }
@@ -160,7 +162,7 @@ func setPanelFilter(p *Panel, value any) {
 }
 
 func setPanelBehavior(p *Panel, value any) {
-	if behavior, ok := value.(PanelBehavior); ok {
+	if behavior, ok := value.(presentation.PanelBehavior); ok {
 		p.behavior = behavior
 		if !behavior.SingleClick {
 			cancelPendingClick(p.table)
@@ -170,13 +172,13 @@ func setPanelBehavior(p *Panel, value any) {
 }
 
 func setPanelDrag(p *Panel, value any) {
-	if provider, ok := value.(func(string) (DragPayload, bool)); ok {
+	if provider, ok := value.(func(string) (presentation.DragPayload, bool)); ok {
 		p.drag = provider
 	}
 }
 
 func setPanelDisplay(p *Panel, value any) {
-	if display, ok := value.(PanelDisplay); ok {
+	if display, ok := value.(presentation.PanelDisplay); ok {
 		p.display = display
 		p.recomputeRowHeights()
 		p.hideHover()

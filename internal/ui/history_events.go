@@ -4,7 +4,7 @@ import (
 	"context"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
-	"github.com/ayangweb/EcoPaste/internal/native/macos"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 )
 
 var historyRowEvents = map[string]func(*historyPanel, any){
@@ -94,7 +94,7 @@ func saveRowImage(p *historyPanel, data any) {
 }
 
 func saveRowNote(p *historyPanel, data any) {
-	payload, ok := data.(macos.NoteSave)
+	payload, ok := data.(presentation.NoteSave)
 	if !ok || payload.ID == "" {
 		return
 	}

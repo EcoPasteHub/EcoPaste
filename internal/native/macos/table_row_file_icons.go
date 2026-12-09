@@ -3,6 +3,7 @@
 package macos
 
 import (
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ebitengine/purego/objc"
 	"github.com/nsgo-dev/nsgo"
 	kubai "github.com/nsgo-dev/nsgo-icons-kubai"
@@ -16,7 +17,7 @@ type fileKindIcon struct {
 
 var fileKindIcons = map[objc.ID]fileKindIcon{}
 
-func setFileKindIcon(icon objc.ID, entry HistoryFile) {
+func setFileKindIcon(icon objc.ID, entry presentation.HistoryFile) {
 	icon.Send(sel("setImage:"), objc.ID(0))
 	icon.Send(sel("setContentTintColor:"), objc.ID(0))
 	symbol := fileKindSymbol(entry)
@@ -45,7 +46,7 @@ func clearFileKindIcon(icon objc.ID) {
 	}
 }
 
-func fileKindSymbol(entry HistoryFile) *kubai.Symbol {
+func fileKindSymbol(entry presentation.HistoryFile) *kubai.Symbol {
 	switch {
 	case entry.IsDir:
 		return kubai.Folder()

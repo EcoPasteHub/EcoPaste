@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ebitengine/purego/objc"
 )
 
@@ -18,18 +19,18 @@ func TestFillHistoryRowReusesPanelMeasurements(t *testing.T) {
 		if err := registerHistoryRowViews(); err != nil {
 			t.Fatal(err)
 		}
-		display := PanelDisplay{TextMaxLines: 3, ImageMaxHeight: 64, ShowOriginal: true}
+		display := presentation.PanelDisplay{TextMaxLines: 3, ImageMaxHeight: 64, ShowOriginal: true}
 		for _, test := range []struct {
 			name string
-			row  HistoryRow
+			row  presentation.HistoryRow
 			reve bool
 		}{
-			{"text", HistoryRow{Kind: "text", Title: "clipboard headline", Preview: strings.Repeat("正文 content ", 12)}, false},
-			{"note revealed", HistoryRow{Kind: "text", Title: "copied value", Note: "备注内容"}, true},
+			{"text", presentation.HistoryRow{Kind: "text", Title: "clipboard headline", Preview: strings.Repeat("正文 content ", 12)}, false},
+			{"note revealed", presentation.HistoryRow{Kind: "text", Title: "copied value", Note: "备注内容"}, true},
 		} {
 			t.Run(test.name, func(t *testing.T) {
 				panel := &Panel{display: display}
-				panel.setRows([]HistoryRow{test.row})
+				panel.setRows([]presentation.HistoryRow{test.row})
 				metrics := panel.rowMetrics[0]
 				if !metrics.normal.valid {
 					t.Fatal("text row measured without reuse data")
@@ -77,7 +78,7 @@ func TestPanelRowsFillCellsWithReusedMeasurements(t *testing.T) {
 		panel := NewPanel(nil).(*Panel)
 		panel.cx = selectionTestEmitter(func(string, any) {})
 		defer panel.Close()
-		panel.SetProp("rows", []HistoryRow{
+		panel.SetProp("rows", []presentation.HistoryRow{
 			{ID: "text", Kind: "text", Title: "clipboard headline", Preview: strings.Repeat("正文 content ", 12)},
 		})
 		cell := historyTargetViewForRow(0, 0, panel.table, 0, 0)

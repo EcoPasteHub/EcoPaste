@@ -10,6 +10,7 @@ import (
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/native/macos"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/nsgo-dev/nsgo/core"
 )
 
@@ -53,7 +54,7 @@ type actionsHarness struct {
 	actions *itemActions
 	notices *noticeRecorder
 	loading *core.Signal[bool]
-	preview *core.Signal[macos.PreviewContent]
+	preview *core.Signal[presentation.PreviewContent]
 	reloads chan struct{}
 	posted  chan struct{}
 	pending *sync.WaitGroup
@@ -92,7 +93,7 @@ func newActionsHarness(t *testing.T, model HistoryModel) *actionsHarness {
 	h := &actionsHarness{
 		notices: &noticeRecorder{},
 		loading: core.NewSignal(cx, true),
-		preview: core.NewSignal(cx, macos.PreviewContent{}),
+		preview: core.NewSignal(cx, presentation.PreviewContent{}),
 		reloads: make(chan struct{}, 8),
 		posted:  postedCh,
 		pending: &posted,

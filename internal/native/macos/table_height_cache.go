@@ -2,7 +2,10 @@
 
 package macos
 
-import "github.com/ayangweb/EcoPaste/internal/i18n"
+import (
+	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
+)
 
 // rowHeightKey captures every input to historyRowHeight that changes its
 // result. A reload usually shifts the same cards by one position; matching
@@ -23,7 +26,7 @@ type rowHeightKey struct {
 	language     i18n.Language
 }
 
-func historyRowHeightKey(row HistoryRow, display PanelDisplay, width float64) rowHeightKey {
+func historyRowHeightKey(row presentation.HistoryRow, display presentation.PanelDisplay, width float64) rowHeightKey {
 	files := len(row.Files)
 	if files > maxRowFiles {
 		files = maxRowFiles
@@ -48,7 +51,7 @@ func historyRowHeightKey(row HistoryRow, display PanelDisplay, width float64) ro
 // width. It keeps the cache bounded to the rows that remain mounted, so a
 // replacement never retains measurements for a previous list. The label
 // measurements travel with the heights so cell fills can reuse them.
-func (p *Panel) measureRowHeights(rows []HistoryRow) []float64 {
+func (p *Panel) measureRowHeights(rows []presentation.HistoryRow) []float64 {
 	width := p.rowWidth()
 	heights := make([]float64, len(rows))
 	measurements := make([]rowMeasurement, len(rows))

@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
-	"github.com/ayangweb/EcoPaste/internal/native/macos"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/nsgo-dev/nsgo/core"
 )
 
@@ -74,7 +74,7 @@ func TestHistoryRowSplitsTextPreview(t *testing.T) {
 
 // historyRow builds one row at the current time. Production reads rows
 // through historyRows, which shares one clock for a page.
-func historyRow(item HistoryItem) macos.HistoryRow {
+func historyRow(item HistoryItem) presentation.HistoryRow {
 	return historyRowAt(item, time.Now())
 }
 
@@ -235,14 +235,14 @@ func TestPanelBehaviorFollowsSettingsOnEveryPropsPass(t *testing.T) {
 	}
 	panel := newHistoryPanel(cx, model, nil)
 	node := panel.node().(core.Native)
-	behavior, _ := node.PropsFunc()["behavior"].(macos.PanelBehavior)
+	behavior, _ := node.PropsFunc()["behavior"].(presentation.PanelBehavior)
 	if !behavior.ClearOnHide || behavior.SpacePreview {
 		t.Fatalf("initial behavior = %+v", behavior)
 	}
 
 	model.search = HistorySearchBehavior{ClearOnHide: false}
 	model.preview = HistoryPreviewBehavior{SpaceEnabled: true}
-	behavior, _ = node.PropsFunc()["behavior"].(macos.PanelBehavior)
+	behavior, _ = node.PropsFunc()["behavior"].(presentation.PanelBehavior)
 	if behavior.ClearOnHide || !behavior.SpacePreview {
 		t.Fatalf("updated behavior = %+v", behavior)
 	}

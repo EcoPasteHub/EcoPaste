@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ebitengine/purego/objc"
 )
 
@@ -39,9 +40,9 @@ func withHistorySelectionPanel(t *testing.T, run func(*Panel, *[]string)) {
 			window.Send(sel("close"))
 			window.Send(sel("release"))
 		}()
-		rows := make([]HistoryRow, 4)
+		rows := make([]presentation.HistoryRow, 4)
 		for index := range rows {
-			rows[index] = HistoryRow{ID: fmt.Sprint(index), Kind: "text", Title: fmt.Sprintf("match row %d", index)}
+			rows[index] = presentation.HistoryRow{ID: fmt.Sprint(index), Kind: "text", Title: fmt.Sprintf("match row %d", index)}
 		}
 		panel.query = "match"
 		panel.setRows(rows)
@@ -146,7 +147,7 @@ func TestHistoryRowRefillRefreshesUnchangedSelection(t *testing.T) {
 		assertTitle(i18n.T(i18n.NoteDetailPrefix) + "row note")
 
 		cell = selectionTestCell(panel, 0)
-		fillHistoryRow(cell, HistoryRow{Kind: "text", Title: "reused row"}, panel.display, false, true, "reused", 0, false)
+		fillHistoryRow(cell, presentation.HistoryRow{Kind: "text", Title: "reused row"}, panel.display, false, true, "reused", 0, false)
 		if got := goString(viewWithTag(cell, rowTitleTag).Send(sel("stringValue"))); got != "reused row" ||
 			rowTextAttribute(cell, "NSBackgroundColor", 0) == 0 || !historyRowSelected(cell) {
 			t.Errorf("reused selected cell did not refresh its content and highlight: %q", got)
@@ -165,7 +166,7 @@ func TestHistoryRowAppearanceRefreshesHighlight(t *testing.T) {
 		for _, selected := range []bool{false, true} {
 			cell := newHistoryRow()
 			cell.Send(sel("setAppearance:"), namedAppearance("NSAppearanceNameAqua"))
-			fillHistoryRow(cell, HistoryRow{Kind: "text", Title: "match row"}, PanelDisplay{TextMaxLines: 1},
+			fillHistoryRow(cell, presentation.HistoryRow{Kind: "text", Title: "match row"}, presentation.PanelDisplay{TextMaxLines: 1},
 				false, selected, "match", 0, false)
 			for _, appearance := range []string{"NSAppearanceNameDarkAqua", "NSAppearanceNameAqua"} {
 				cell.Send(sel("setAppearance:"), namedAppearance(appearance))

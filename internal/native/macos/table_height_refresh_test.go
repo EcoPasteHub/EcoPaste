@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ebitengine/purego/objc"
 )
 
@@ -31,15 +32,15 @@ func TestHistoryRowReplacementRemeasuresNote(t *testing.T) {
 					panel := NewPanel(nil).(*Panel)
 					defer panel.Close()
 					panel.cx = selectionTestEmitter(func(string, any) {})
-					display := PanelDisplay{TextMaxLines: 3, ImageMaxHeight: 32, FileMaxCount: 3, ShowOriginal: showOriginal}
+					display := presentation.PanelDisplay{TextMaxLines: 3, ImageMaxHeight: 32, FileMaxCount: 3, ShowOriginal: showOriginal}
 					panel.SetProp("display", display)
-					previous := []HistoryRow{{ID: "same", Kind: "text", Title: "headline", Note: test.before}}
+					previous := []presentation.HistoryRow{{ID: "same", Kind: "text", Title: "headline", Note: test.before}}
 					if test.shorter {
-						previous = append(previous, HistoryRow{ID: "removed", Kind: "text", Title: "other"})
+						previous = append(previous, presentation.HistoryRow{ID: "removed", Kind: "text", Title: "other"})
 					}
 					panel.SetProp("rows", previous)
 					before := panel.rowHeights[0]
-					next := []HistoryRow{{ID: "same", Kind: "text", Title: "headline", Note: test.after}}
+					next := []presentation.HistoryRow{{ID: "same", Kind: "text", Title: "headline", Note: test.after}}
 					want := historyRowHeight(next[0], display, panel.rowWidth())
 					if before == want {
 						t.Error("fixture did not change the row's natural height")

@@ -2,12 +2,16 @@
 
 package macos
 
-import "testing"
+import (
+	"testing"
 
-func rowsWithIDs(ids ...string) []HistoryRow {
-	rows := make([]HistoryRow, len(ids))
+	"github.com/ayangweb/EcoPaste/internal/presentation"
+)
+
+func rowsWithIDs(ids ...string) []presentation.HistoryRow {
+	rows := make([]presentation.HistoryRow, len(ids))
 	for i, id := range ids {
-		rows[i] = HistoryRow{ID: id}
+		rows[i] = presentation.HistoryRow{ID: id}
 	}
 	return rows
 }
@@ -15,7 +19,7 @@ func rowsWithIDs(ids ...string) []HistoryRow {
 func TestSelectionIndexAlwaysKeepsOneRow(t *testing.T) {
 	cases := []struct {
 		name          string
-		rows          []HistoryRow
+		rows          []presentation.HistoryRow
 		currentID     string
 		previousIndex int
 		intent        selectionIntent

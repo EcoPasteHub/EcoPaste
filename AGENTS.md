@@ -99,6 +99,7 @@ docs/nsgo-migration/       # 迁移分析、计划与验收文档
 cmd/ecopaste/              # 入口与 wiring
 internal/app/              # 应用编排、窗口生命周期、服务组装
 internal/ui/               # NSGo 视图：布局、状态、事件转发
+internal/presentation/     # app、UI 与原生视图共享的纯数据契约
 internal/native/macos/     # AppKit/CoreGraphics 桥接，叶子层
 internal/clipboard/        # 采集、写回、去重、敏感内容
 internal/database/         # SQLite、migration、仓储

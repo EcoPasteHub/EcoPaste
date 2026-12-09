@@ -2,7 +2,10 @@
 
 package macos
 
-import "github.com/ebitengine/purego/objc"
+import (
+	"github.com/ayangweb/EcoPaste/internal/presentation"
+	"github.com/ebitengine/purego/objc"
+)
 
 // selectionIntent tells the next list update how to place the selection.
 type selectionIntent uint8
@@ -20,7 +23,7 @@ const (
 // the new list, currentID the id selected before the change and previousIndex
 // its old position (-1 when nothing was selected). The list always keeps one
 // row selected when it is not empty.
-func selectionIndex(rows []HistoryRow, currentID string, previousIndex int, intent selectionIntent) int {
+func selectionIndex(rows []presentation.HistoryRow, currentID string, previousIndex int, intent selectionIntent) int {
 	if len(rows) == 0 {
 		return -1
 	}

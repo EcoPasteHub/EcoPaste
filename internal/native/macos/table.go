@@ -4,38 +4,9 @@ package macos
 
 import (
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ebitengine/purego/objc"
 )
-
-// HistoryFile is one file entry a files card lists on its own line.
-type HistoryFile struct {
-	Name     string
-	IconPath string
-	IsDir    bool
-	IsImage  bool
-	Missing  bool
-}
-
-// HistoryRow is one row the native table draws.
-type HistoryRow struct {
-	ID             string
-	GroupID        string
-	Kind           string
-	SubKind        string
-	Title          string
-	Preview        string
-	Detail         string
-	SourceIconPath string
-	ImagePath      string
-	ImageWidth     int
-	ImageHeight    int
-	Files          []HistoryFile
-	Note           string
-	Favorite       bool
-	Pinned         bool
-	CanDelete      bool
-	DeleteConfirm  bool
-}
 
 const (
 	rowIconTag       = 100
@@ -243,14 +214,14 @@ func (p *Panel) recomputeRowHeights() {
 // setRows swaps in new rows together with their measured heights. Heights
 // are cached by the rendering inputs, so a reload that merely shifts or
 // repeats cards on screen does not measure them again.
-func (p *Panel) setRows(rows []HistoryRow) {
+func (p *Panel) setRows(rows []presentation.HistoryRow) {
 	p.rows = rows
 	p.rowHeights = p.measureRowHeights(rows)
 }
 
 // rowsExtend reports whether previous is a prefix of rows by row identity,
 // which is how the panel appends the next history page.
-func rowsExtend(previous, rows []HistoryRow) bool {
+func rowsExtend(previous, rows []presentation.HistoryRow) bool {
 	if len(rows) < len(previous) {
 		return false
 	}
@@ -265,7 +236,7 @@ func rowsExtend(previous, rows []HistoryRow) bool {
 // canAppendRows reports whether rows only extends the loaded list, so the
 // table can insert the new tail instead of reloading the rows already on
 // screen.
-func (p *Panel) canAppendRows(rows []HistoryRow) bool {
+func (p *Panel) canAppendRows(rows []presentation.HistoryRow) bool {
 	if len(p.rows) == 0 || len(rows) <= len(p.rows) {
 		return false
 	}
@@ -279,7 +250,7 @@ func (p *Panel) canAppendRows(rows []HistoryRow) bool {
 // views, so paging further into history no longer flashes a reload of rows
 // that did not change. The new tail's heights are measured first because the
 // table asks for them while it lays the inserted rows out.
-func (p *Panel) appendRows(rows []HistoryRow) {
+func (p *Panel) appendRows(rows []presentation.HistoryRow) {
 	oldLen := len(p.rows)
 	p.setRows(rows)
 	indexes := objc.ID(class("NSMutableIndexSet")).Send(sel("alloc")).Send(sel("init"))
@@ -331,7 +302,7 @@ func (p *Panel) handleCommandKey(key uint16, flags uint64) bool {
 		p.toggleShortcutHelp()
 		return true
 	}
-	row := HistoryRow{}
+	row := presentation.HistoryRow{}
 	if index := p.activeIndex(); index >= 0 {
 		row = p.rows[index]
 	}
@@ -384,7 +355,7 @@ func (p *Panel) activeIndex() int {
 // deleteRow asks the model to delete one row, honoring the row's own delete
 // permission and confirmation. The table, preview and search handlers share
 // this path so every keyboard entry point behaves the same.
-func (p *Panel) deleteRow(row HistoryRow) bool {
+func (p *Panel) deleteRow(row presentation.HistoryRow) bool {
 	if row.ID == "" || !row.CanDelete {
 		return false
 	}

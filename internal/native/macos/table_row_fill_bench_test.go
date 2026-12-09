@@ -5,14 +5,15 @@ package macos
 import (
 	"testing"
 
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ebitengine/purego/objc"
 )
 
 // BenchmarkFillAndLayoutRow covers the per-cell work a scrolling list repeats:
 // text, icon and hint props are applied, then the cell lays out its labels.
 func BenchmarkFillAndLayoutRow(b *testing.B) {
-	display := PanelDisplay{TextMaxLines: 3, ImageMaxHeight: 64, ShowOriginal: true}
-	row := HistoryRow{ID: "row", Kind: "text", Title: "headline",
+	display := presentation.PanelDisplay{TextMaxLines: 3, ImageMaxHeight: 64, ShowOriginal: true}
+	row := presentation.HistoryRow{ID: "row", Kind: "text", Title: "headline",
 		Preview: "body text that wraps", Detail: "文本 · 刚刚"}
 	b.ReportAllocs()
 	onMain(func() {

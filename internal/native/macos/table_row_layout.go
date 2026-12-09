@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ebitengine/purego/objc"
 )
 
@@ -203,7 +204,7 @@ type rowMeasurement struct {
 	revealed rowTextHeights
 }
 
-func historyRowMeasurement(row HistoryRow, display PanelDisplay, width float64) (float64, rowMeasurement) {
+func historyRowMeasurement(row presentation.HistoryRow, display presentation.PanelDisplay, width float64) (float64, rowMeasurement) {
 	contentWidth := rowContentWidth(width)
 	height, normal := measureRowDisplay(row, display, contentWidth, false)
 	measurement := rowMeasurement{width: contentWidth, normal: normal}
@@ -216,7 +217,7 @@ func historyRowMeasurement(row HistoryRow, display PanelDisplay, width float64) 
 	return measurement.height, measurement
 }
 
-func measureRowDisplay(row HistoryRow, display PanelDisplay, contentWidth float64, reveal bool) (float64, rowTextHeights) {
+func measureRowDisplay(row presentation.HistoryRow, display presentation.PanelDisplay, contentWidth float64, reveal bool) (float64, rowTextHeights) {
 	noteMode := strings.TrimSpace(row.Note) != "" && display.ShowOriginal && !reveal
 	layout := &rowLayout{maxImageH: float64(display.ImageMaxHeight)}
 	if noteMode {

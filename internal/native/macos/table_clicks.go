@@ -3,6 +3,7 @@
 package macos
 
 import (
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ebitengine/purego/objc"
 )
 
@@ -102,7 +103,7 @@ func historyTableKeyDown(self objc.ID, _ objc.SEL, event objc.ID) {
 	key := send[uint16](event, sel("keyCode"))
 	flags := uint64(send[uint](event, sel("modifierFlags")))
 	index := p.activeIndex()
-	row := HistoryRow{}
+	row := presentation.HistoryRow{}
 	if index >= 0 && index < len(p.rows) {
 		row = p.rows[index]
 	}

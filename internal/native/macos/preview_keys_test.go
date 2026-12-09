@@ -2,13 +2,17 @@
 
 package macos
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/ayangweb/EcoPaste/internal/presentation"
+)
 
 // TestPreviewKeyActionKeepsNavigation covers the keyboard contract while the
 // preview popover is open: navigation actions must stay navigation (so the
 // popover follows the selection) rather than becoming a hide request.
 func TestPreviewKeyActionKeepsNavigation(t *testing.T) {
-	row := HistoryRow{ID: "a", Kind: "text"}
+	row := presentation.HistoryRow{ID: "a", Kind: "text"}
 	nav := functionModifier | numericPadModifier
 	cases := []struct {
 		name   string
@@ -46,7 +50,7 @@ func TestPreviewKeyActionKeepsNavigation(t *testing.T) {
 func TestPreviewNavigationIsNotHide(t *testing.T) {
 	nav := functionModifier | numericPadModifier
 	for _, key := range []uint16{keyUpArrow, keyDownArrow, keyPageUp, keyPageDown, keyHome, keyEnd} {
-		action, handled := previewKeyAction(key, nav, HistoryRow{Kind: "text"}, true)
+		action, handled := previewKeyAction(key, nav, presentation.HistoryRow{Kind: "text"}, true)
 		if !handled {
 			t.Fatalf("key %d should be handled while previewing", key)
 		}

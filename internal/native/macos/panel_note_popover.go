@@ -6,14 +6,9 @@ import (
 	"strings"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ebitengine/purego/objc"
 )
-
-// NoteSave is the payload the note popover emits when the user saves.
-type NoteSave struct {
-	ID   string
-	Text string
-}
 
 // The note editor is a popover shown beside the clipboard panel (left or
 // right, whichever has room) so it never covers the history list.
@@ -276,7 +271,7 @@ func (p *Panel) saveNote() {
 	if id == "" {
 		return
 	}
-	p.cx.Emit("saveNote", NoteSave{ID: id, Text: text})
+	p.cx.Emit("saveNote", presentation.NoteSave{ID: id, Text: text})
 }
 
 func (p *Panel) dismissNotePopover(programmatic bool) {

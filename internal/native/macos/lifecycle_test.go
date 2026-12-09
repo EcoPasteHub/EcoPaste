@@ -5,6 +5,7 @@ package macos
 import (
 	"testing"
 
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ebitengine/purego/objc"
 )
 
@@ -112,7 +113,7 @@ func TestPanelCancelsQueuedClickActions(t *testing.T) {
 				if action == "hide" {
 					panel.Command("cancelInteractions", nil)
 				} else {
-					setPanelBehavior(panel, PanelBehavior{})
+					setPanelBehavior(panel, presentation.PanelBehavior{})
 				}
 				if panel.pendingClick != "" {
 					t.Error("canceled click retained its action")

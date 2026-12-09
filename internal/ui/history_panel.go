@@ -7,6 +7,7 @@ import (
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/native/macos"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/desktop"
 )
@@ -20,16 +21,16 @@ type historyPanel struct {
 	notices *windowNotices
 
 	items   *core.Signal[[]HistoryItem]
-	rows    *core.Memo[[]macos.HistoryRow]
+	rows    *core.Memo[[]presentation.HistoryRow]
 	total   *core.Signal[int64]
 	loading *core.Signal[bool]
 	hasMore *core.Signal[bool]
-	preview *core.Signal[macos.PreviewContent]
-	groups  *core.Signal[[]macos.GroupOption]
+	preview *core.Signal[presentation.PreviewContent]
+	groups  *core.Signal[[]presentation.GroupOption]
 	filter  *core.Signal[string]
 	group   *core.Signal[string]
 
-	behavior               macos.PanelBehavior
+	behavior               presentation.PanelBehavior
 	query                  string
 	filterValue            string
 	groupID                string
@@ -45,7 +46,7 @@ type historyPanel struct {
 	language      i18n.Language
 	pendingSearch func() bool
 	actions       *itemActions
-	dragProvider  func(string) (macos.DragPayload, bool)
+	dragProvider  func(string) (presentation.DragPayload, bool)
 }
 
 func newHistoryPanel(cx *core.Scope, model HistoryModel, hide func()) *historyPanel {
@@ -55,8 +56,8 @@ func newHistoryPanel(cx *core.Scope, model HistoryModel, hide func()) *historyPa
 		total:    core.NewSignal(cx, int64(0)),
 		loading:  core.NewSignal(cx, true),
 		hasMore:  core.NewSignal(cx, false),
-		preview:  core.NewSignal(cx, macos.PreviewContent{}),
-		groups:   core.NewSignalFunc(cx, []macos.GroupOption(nil), nil),
+		preview:  core.NewSignal(cx, presentation.PreviewContent{}),
+		groups:   core.NewSignalFunc(cx, []presentation.GroupOption(nil), nil),
 		filter:   core.NewSignal(cx, ""),
 		group:    core.NewSignal(cx, ""),
 		pageSize: 80,
@@ -64,7 +65,7 @@ func newHistoryPanel(cx *core.Scope, model HistoryModel, hide func()) *historyPa
 	}
 	p.notices = newWindowNotices(cx, p.ref)
 	p.notices.permissions = model
-	p.rows = core.NewMemoFunc(cx, func() []macos.HistoryRow {
+	p.rows = core.NewMemoFunc(cx, func() []presentation.HistoryRow {
 		i18n.Watch(cx)
 		return historyRows(p.items.Get())
 	}, nil)
@@ -79,12 +80,12 @@ func newHistoryPanel(cx *core.Scope, model HistoryModel, hide func()) *historyPa
 		pinned: &p.pinned, hide: hide, reload: p.reload,
 	}
 	if model != nil {
-		p.dragProvider = func(id string) (macos.DragPayload, bool) {
+		p.dragProvider = func(id string) (presentation.DragPayload, bool) {
 			payload, err := model.Drag(p.ctx, id)
 			if err != nil {
 				logHistoryFailure("prepare history drag", err)
 				cx.Post(func() { p.notices.failure(i18n.NoticeOperationFailed, err) })
-				return macos.DragPayload{}, false
+				return presentation.DragPayload{}, false
 			}
 			return payload, true
 		}
@@ -132,7 +133,7 @@ func (p *historyPanel) start() {
 	}
 }
 
-func (p *historyPanel) panelBehavior(options HistoryPanelOptions) macos.PanelBehavior {
+func (p *historyPanel) panelBehavior(options HistoryPanelOptions) presentation.PanelBehavior {
 	p.behavior.ClearOnHide = options.Search.ClearOnHide
 	p.behavior.SpacePreview = options.Preview.SpaceEnabled
 	p.behavior.SingleClick = options.Click.SingleClick
@@ -148,12 +149,12 @@ func (p *historyPanel) node() core.Node {
 		PropsFunc: func() map[string]any {
 			language := i18n.Watch(p.cx)
 			behavior := p.behavior
-			display := macos.PanelDisplay{TextMaxLines: 1, ImageMaxHeight: 32, FileMaxCount: 3}
+			display := presentation.PanelDisplay{TextMaxLines: 1, ImageMaxHeight: 32, FileMaxCount: 3}
 			if p.model != nil {
 				options := p.model.PanelOptions()
 				behavior = p.panelBehavior(options)
 				density := options.Display
-				display = macos.PanelDisplay{
+				display = presentation.PanelDisplay{
 					TextMaxLines:   density.TextMaxLines,
 					ImageMaxHeight: density.ImageMaxHeight,
 					FileMaxCount:   density.FileMaxCount,
@@ -276,10 +277,10 @@ func (p *historyPanel) loadGroups(selectID string, reloadRows bool) {
 				p.notices.failure(i18n.NoticeOperationFailed, err)
 				return
 			}
-			options := make([]macos.GroupOption, 0, len(nextGroups))
+			options := make([]presentation.GroupOption, 0, len(nextGroups))
 			foundSelected := selectID == ""
 			for _, option := range nextGroups {
-				options = append(options, macos.GroupOption{ID: option.ID, Name: option.Name})
+				options = append(options, presentation.GroupOption{ID: option.ID, Name: option.Name})
 				if option.ID == selectID {
 					foundSelected = true
 				}

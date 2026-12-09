@@ -3,6 +3,7 @@
 package macos
 
 import (
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ebitengine/purego/objc"
 )
 
@@ -205,7 +206,7 @@ func historyTargetDelete(_ objc.ID, _ objc.SEL, sender objc.ID) {
 	if p == nil {
 		return
 	}
-	row := HistoryRow{}
+	row := presentation.HistoryRow{}
 	if index := p.selectedIndex(); index >= 0 {
 		row = p.rows[index]
 	}

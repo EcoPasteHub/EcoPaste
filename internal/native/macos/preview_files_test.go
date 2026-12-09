@@ -7,6 +7,7 @@ import (
 	"testing"
 	"unicode/utf16"
 
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ebitengine/purego/objc"
 )
 
@@ -120,7 +121,7 @@ func TestFilePreviewTextPreservesSelectionAndScrollReset(t *testing.T) {
 		next := strings.Repeat("文件😀.txt\n/tmp/文件😀.txt\n\n", 32)
 		clip := panel.previewScroll.Send(sel("contentView"))
 		prepare := func() float64 {
-			panel.setPreview(PreviewContent{Active: true, Kind: "files", Text: seed})
+			panel.setPreview(presentation.PreviewContent{Active: true, Kind: "files", Text: seed})
 			panel.previewText.Send(sel("setSelectedRange:"), NSRange{Location: 12, Length: 4})
 			panel.previewText.Send(sel("scrollRangeToVisible:"), NSRange{Location: uint64(len(seed) - 1)})
 			return bounds(clip).Origin.Y
