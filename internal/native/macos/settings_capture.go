@@ -4,12 +4,11 @@ package macos
 
 import (
 	"slices"
+
 	"sync"
 
-	"github.com/ebitengine/purego/objc"
-
 	"github.com/ayangweb/EcoPaste/internal/i18n"
-	"github.com/ayangweb/EcoPaste/internal/settings"
+	"github.com/ebitengine/purego/objc"
 )
 
 const (
@@ -44,14 +43,23 @@ func settingsCaptureTitle(key string) (string, bool) {
 // normalizedCaptureOrder resolves the persisted capture order into a complete,
 // duplicate-free key list.
 func normalizedCaptureOrder(values SettingsValues) []string {
-	kinds := make([]settings.CaptureKind, 0, len(values.CaptureOrder))
+	order := make([]string, 0, 5)
+	seen := map[string]struct{}{}
 	for _, key := range values.CaptureOrder {
-		kinds = append(kinds, settings.CaptureKind(key))
+		if _, ok := settingsCaptureTitle(key); !ok {
+			continue
+		}
+		if _, ok := seen[key]; ok {
+			continue
+		}
+		seen[key] = struct{}{}
+		order = append(order, key)
 	}
-	normalized := settings.NormalizeCaptureOrder(kinds)
-	order := make([]string, 0, len(normalized))
-	for _, kind := range normalized {
-		order = append(order, string(kind))
+	for _, key := range []string{"files", "image", "html", "rtf", "text"} {
+		if _, ok := seen[key]; ok {
+			continue
+		}
+		order = append(order, key)
 	}
 	return order
 }
