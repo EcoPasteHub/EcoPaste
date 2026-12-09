@@ -399,9 +399,9 @@ func TestSettingsModelAppliesAutostart(t *testing.T) {
 	}
 	model := newSettingsModel(store)
 	var applied []bool
-	model.setAutoStart = func(enabled bool) error {
+	model.setAutoStart = func(enabled bool, persist func() error) error {
 		applied = append(applied, enabled)
-		return nil
+		return persist()
 	}
 	if err := model.Apply("general.autoStart", true); err != nil {
 		t.Fatal(err)
@@ -423,7 +423,7 @@ func TestSettingsModelKeepsAutostartWhenNativeApplyFails(t *testing.T) {
 		t.Fatal(err)
 	}
 	model := newSettingsModel(store)
-	model.setAutoStart = func(bool) error { return errors.New("not permitted") }
+	model.setAutoStart = func(bool, func() error) error { return errors.New("not permitted") }
 	if err := model.Apply("general.autoStart", true); err == nil {
 		t.Fatal("native failure was ignored")
 	}
@@ -455,7 +455,7 @@ func TestResetSettingsRestoresDefaultsAndSideEffects(t *testing.T) {
 	var theme, language string
 	rebound, redisplayed := false, false
 	model.setTrayIcon = func(on bool) error { trayIcon = on; return nil }
-	model.setAutoStart = func(on bool) error { autoStart = on; return nil }
+	model.setAutoStart = func(on bool, persist func() error) error { autoStart = on; return persist() }
 	model.setAppearance = func(name string) error { theme = name; return nil }
 	model.setLanguage = func(name string) error { language = name; return nil }
 	model.onShortcutsChanged = func(string) error { rebound = true; return nil }

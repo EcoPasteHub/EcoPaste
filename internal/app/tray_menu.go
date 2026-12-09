@@ -22,6 +22,7 @@ type trayMenu struct {
 	openSettings  func()
 	shortcuts     func() (string, string)
 	reloadHotkeys func() error
+	autostart     *autostartService
 }
 
 func (t trayMenu) items() []desktop.MenuItem {
@@ -40,7 +41,7 @@ func (t trayMenu) items() []desktop.MenuItem {
 			exportBackupWithUI(t.app, t.runtime)
 		}},
 		{Label: i18n.T(i18n.TrayImportBackup), OnSelect: func() {
-			importBackupWithUI(t.app, t.runtime, t.store, t.reloadHotkeys)
+			importBackupWithUI(t.app, t.runtime, t.store, t.reloadHotkeys, t.autostart)
 		}},
 		{Label: i18n.T(i18n.TrayClearHistory), OnSelect: t.clearHistory},
 		{Separator: true},

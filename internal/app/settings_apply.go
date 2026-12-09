@@ -118,6 +118,15 @@ func (m *settingsModel) applySettingPath(path string, value any) error {
 		node = next
 	}
 	node[keys[len(keys)-1]] = value
+	if path == "general.autoStart" && m.setAutoStart != nil {
+		if enabled, ok := value.(bool); ok {
+			return m.setAutoStart(enabled, func() error { return m.saveSetting(path, value, patch) })
+		}
+	}
+	return m.saveSetting(path, value, patch)
+}
+
+func (m *settingsModel) saveSetting(path string, value any, patch map[string]any) error {
 	if err := m.update(patch); err != nil {
 		return err
 	}

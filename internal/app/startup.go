@@ -9,7 +9,6 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/backup"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/logging"
-	"github.com/ayangweb/EcoPaste/internal/native/macos"
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ayangweb/EcoPaste/internal/storage"
 	"github.com/nsgo-dev/nsgo/core"
@@ -68,13 +67,11 @@ func loadStorage(app *core.Scope) (*storage.Paths, *settings.Store, *storage.Win
 	return paths, store, windowState, logger
 }
 
-func syncStoredSettings(app *core.Scope, store *settings.Store) {
+func syncStoredSettings(app *core.Scope, store *settings.Store, autostart *autostartService) {
 	snapshot := store.Snapshot()
 	applyAppLanguage(app, string(snapshot.Appearance.Language))
 	applyAppearance(app, snapshot.Appearance.Theme)
-	if err := macos.SetAutostart(snapshot.General.AutoStart); err != nil {
-		slog.Error("sync autostart", "module", "app.startup", "error", err)
-	}
+	autostart.syncAsync(store)
 }
 
 // applyAppLanguage resolves the stored language for EcoPaste's own text and

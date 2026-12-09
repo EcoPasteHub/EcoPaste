@@ -1,5 +1,6 @@
 {
   "backup": {
+    "autostartFailed": "Launch at login was not applied: ",
     "exportFailed": "Failed to Export Backup",
     "exportPanel": "Export EcoPaste Backup",
     "exported": {
@@ -86,13 +87,8 @@
     "appIdentifier": "Unable to read the app identifier",
     "appMissing": "App does not exist: %w",
     "appPackage": "App bundle is unavailable",
-    "autostartDisable": "Unable to disable launch at login (status %d)",
-    "autostartEnable": "Unable to enable launch at login (status %d)",
-    "autostartInstall": "Unable to register the login item. Install EcoPaste in Applications and try again",
-    "autostartQuery": "Query login item status: %w",
-    "autostartService": "Load login item service: %w",
-    "autostartUnavailable": "Unable to access the login item service",
-    "autostartVersion": "Launch at login requires macOS 13 or later",
+    "autostartNotDisabled": "Launch at login is still enabled. Check Login Items in System Settings and try again.",
+    "autostartNotEnabled": "Launch at login is not enabled. Install EcoPaste in Applications, allow it in System Settings > General > Login Items, then try again.",
     "backup": {
       "choosePath": "Choose a location for the backup file",
       "cleanImport": "Clean import directory: %w",

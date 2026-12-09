@@ -57,7 +57,7 @@
 | 顺序 | 独立模块 | 验证重点 | 状态 |
 | --- | --- | --- | --- |
 | 1 | NSGo 全局快捷键 | 动作图线程归属、逐键失败、修改回滚、清空、暂停/恢复、退出取消、别名映射 | 已实施，物理全局触发仍待复验 |
-| 2 | NSGo 登录启动 | 查询/设置/复核顺序、无变化跳过、未生效/取消、设置持久化与启动/备份入口 | 待实施 |
+| 2 | NSGo 登录启动 | 查询/设置/复核顺序、无变化跳过、未生效/取消、设置持久化与启动/备份入口 | 已实施，签名安装包重新登录待验收 |
 | 3 | 历史与拖拽展示契约 | 所有 props/事件类型同步改名、历史/文件/预览/拖拽回归、纯数据依赖图 | 待实施 |
 | 4 | 设置展示契约 | 设置值、来源应用选择、快捷键接受/拒绝事件、原生控件 reconciliation | 待实施 |
 | 5 | 采集格式与优先级 | 空/部分/重复/未知值/幂等、业务采集选择、原生设置排序、叶子依赖 | 待实施 |
@@ -82,3 +82,12 @@
 - 备份重绑移到 `Work`，`Finish` 只显示结果，避免等待平台回复时阻塞图线程。
 - 全仓 `CGO_ENABLED=0 go vet ./...`、`CGO_ENABLED=0 go test ./...`、`CGO_ENABLED=1 go test -race ./...` 通过；v0.5.0 `nsgo check/test cmd/ecopaste` 通过（`test` 为 0 个场景）；开发 ID 的 `nsgo build -installers=false` 通过。
 - 隔离开发 bundle、临时数据目录下实际操作设置：录制 `Alt+J` 并持久化、重复录制 `Alt+X` 显示冲突、失焦取消后恢复旧值、重开窗口保留新值；应用菜单快捷键退出后进程以 0 结束，无测试进程残留。工具投递全局快捷键后的窗口观察不足以确认跨应用唤起/隐藏，因此该项和物理键盘、多屏/Spaces、外部应用占用冲突仍待人工复验，不沿用旧 Carbon 实现的真机结论。
+
+### 2 · 登录启动
+
+- 删除 `native/macos/autostart.go` 的 SMAppService 实现和专用错误文案，改用 NSGo 的公开登录启动服务。设置、重置、启动和两种备份入口共享 app 所有的协调器；不增加平台接口或新依赖。
+- 设置 worker 持有串行 gate，完成系统查询/设置/复核后才写入配置。开启已生效时不重复注册；关闭始终注销。未观察到请求状态时返回本地化提示，保留原设置。重置的自启校准失败时不重置文件；其他重置副作用仍沿用原流程，不承诺整体事务回滚。
+- 每次请求使用 child owner、根 context、5 秒超时和重复/过期回调保护。等待只在 worker；启动异步执行，备份同步放在 `Work`。启动和备份取得 gate 后才读取当前配置，避免排队期间覆盖用户的新选择。
+- NSGo 查询只有 bool；false 不能区分未启用、等待批准和查询不可用，也不能证明待批准项已成功注销。平台已接收的 Set 不能被超时撤回；取消后只保证不再发起过期操作或持久化成功，不把此适配描述成完整 SMAppService 状态机。
+- `TestAutostart*`、`TestSettingsModel*Autostart*`、`TestSettingsResetKeepsSettingsWhenAutostartFails` 和 `TestBackupMergeSyncsLatestAutostartFromWorker` 覆盖顺序、失败不保存、持久化串行、最新配置读取、晚到/重复回答、超时与退出、启动图线程返回和备份 worker 集成。
+- 全仓 `CGO_ENABLED=0 go vet ./...`、`CGO_ENABLED=0 go test ./...`、`CGO_ENABLED=1 go test -race ./...`、格式与 diff 检查通过；v0.5.0 `nsgo check/test/build cmd/ecopaste` 通过（`test` 为 0 个场景，build 使用开发 ID、关闭 installers）。隔离开发 bundle 和临时数据根启动后，设置窗口正常显示关闭的登录开关，退出成功；未改动宿主登录项开关。临时未安装 bundle 的启动注销被系统拒绝并由 NSGo 记录，随后查询仍为 false，符合 bool API 的上述限制。启用/禁用、系统批准、重新登录必须使用签名安装包继续验收，不能沿用旧桥接的开关结论。

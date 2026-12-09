@@ -1,5 +1,6 @@
 {
   "backup": {
+    "autostartFailed": "登录时启动未生效：",
     "exportFailed": "导出备份失败",
     "exportPanel": "导出 EcoPaste 备份",
     "exported": {
@@ -86,13 +87,8 @@
     "appIdentifier": "无法读取应用标识",
     "appMissing": "应用不存在: %w",
     "appPackage": "应用包不可用",
-    "autostartDisable": "无法关闭登录时启动（状态 %d）",
-    "autostartEnable": "无法开启登录时启动（状态 %d）",
-    "autostartInstall": "无法注册登录项，请将 EcoPaste 安装到「应用程序」后重试",
-    "autostartQuery": "查询登录项状态: %w",
-    "autostartService": "加载登录项服务: %w",
-    "autostartUnavailable": "无法访问登录项服务",
-    "autostartVersion": "开机自启需要 macOS 13 或更高版本",
+    "autostartNotDisabled": "登录时启动仍处于开启状态，请检查「系统设置 → 通用 → 登录项」后重试。",
+    "autostartNotEnabled": "登录时启动尚未开启，请将 EcoPaste 安装到「应用程序」，在「系统设置 → 通用 → 登录项」中允许后重试。",
     "backup": {
       "choosePath": "请选择备份文件位置",
       "cleanImport": "清理导入目录: %w",

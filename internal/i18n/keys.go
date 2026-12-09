@@ -96,6 +96,7 @@ const (
 	BackupMergedSettingsNote = Key("backup.merged.settingsNote")
 	BackupMergedDoneTitle    = Key("backup.mergedDone.title")
 	BackupShortcutFailed     = Key("backup.shortcutFailed")
+	BackupAutostartFailed    = Key("backup.autostartFailed")
 	BackupMergeSummary       = Key("backup.mergeSummary")
 
 	StorageUsageFailed   = Key("storage.usageFailed")
@@ -493,13 +494,8 @@ const (
 	ShortcutRestore         = Key("error.shortcutRestore")
 	ShortcutRestoreRegister = Key("error.shortcutRestoreRegister")
 
-	AutostartQuery       = Key("error.autostartQuery")
-	AutostartDisable     = Key("error.autostartDisable")
-	AutostartInstall     = Key("error.autostartInstall")
-	AutostartEnable      = Key("error.autostartEnable")
-	AutostartService     = Key("error.autostartService")
-	AutostartVersion     = Key("error.autostartVersion")
-	AutostartUnavailable = Key("error.autostartUnavailable")
+	AutostartEnableFailed = Key("error.autostartNotEnabled")
+	AutostartNotDisabled  = Key("error.autostartNotDisabled")
 
 	BackupMissingDatabase      = Key("error.backup.missingDatabase")
 	BackupUnknownMode          = Key("error.backup.unknownMode")

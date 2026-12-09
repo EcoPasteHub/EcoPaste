@@ -26,6 +26,7 @@ type settingsWiring struct {
 	store                *settings.Store
 	logger               *logging.Logger
 	hotKeys              *hotKeySet
+	autostart            *autostartService
 	runtime              func() *clipboardRuntime
 	tray                 func() *desktop.Tray
 	applyApplicationMenu func()
@@ -77,6 +78,9 @@ func (w *settingsWiring) newModel() *settingsModel {
 	model.setLanguage = w.setLanguage
 	model.setAppearance = w.setAppearance
 	model.setTrayIcon = w.setTrayIcon
+	if w.autostart != nil {
+		model.setAutoStart = w.autostart.applySetting
+	}
 	model.exportBackup = w.exportBackup
 	model.importBackup = w.importBackup
 	model.checkUpdates = w.checkUpdates
@@ -229,7 +233,7 @@ func (w *settingsWiring) exportBackup() {
 }
 
 func (w *settingsWiring) importBackup() {
-	importBackupWithUI(w.app, w.runtime(), w.store, w.reloadHotkeys)
+	importBackupWithUI(w.app, w.runtime(), w.store, w.reloadHotkeys, w.autostart)
 }
 
 func (w *settingsWiring) checkUpdates() {

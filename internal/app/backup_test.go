@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -134,7 +135,7 @@ func TestBackupMergeReloadsShortcutsBeforePostingFinish(t *testing.T) {
 		case <-time.After(time.Second):
 			return context.DeadlineExceeded
 		}
-	})
+	}, nil)
 	select {
 	case <-started:
 	case <-posts:
@@ -166,5 +167,72 @@ func TestBackupMergeReloadsShortcutsBeforePostingFinish(t *testing.T) {
 			t.Fatal("canceled merge did not finish")
 		}
 		time.Sleep(time.Millisecond)
+	}
+}
+
+func TestBackupMergeSyncsLatestAutostartFromWorker(t *testing.T) {
+	root := t.TempDir()
+	source, err := database.Open(filepath.Join(root, "source.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer source.Close()
+	sourceStore, err := settings.Open(filepath.Join(root, "source", settings.FileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := sourceStore.Update(map[string]any{"general": map[string]any{"autoStart": true}}); err != nil {
+		t.Fatal(err)
+	}
+	archive := filepath.Join(root, "source.ecopastebak")
+	if _, err := backup.Export(context.Background(), backup.Source{
+		Database: source, Settings: sourceStore.Path(), AppVersion: "2.0.0",
+	}, archive, backup.ExportOptions{Mode: backup.ModePlain}); err != nil {
+		t.Fatal(err)
+	}
+	target, err := database.Open(filepath.Join(root, "target.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer target.Close()
+	store, err := settings.Open(filepath.Join(root, "target", settings.FileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := newAutostartFixture(t)
+	recordProgressNotices(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	runtime := &clipboardRuntime{ctx: ctx, db: target, paths: &storage.Paths{
+		Resources: filepath.Join(root, "resources"),
+	}}
+	f.service.gate <- struct{}{}
+	changes, unsubscribe := store.Changes()
+	defer unsubscribe()
+	reloaded := make(chan error, 1)
+	runBackupMerge(f.app, runtime, archive, "", store, func() error {
+		cancel()
+		reloaded <- nil
+		return nil
+	}, f.service)
+	select {
+	case <-changes:
+	case <-time.After(time.Second):
+		t.Fatal("backup settings were not persisted before synchronization")
+	}
+	if !store.Snapshot().General.AutoStart {
+		t.Fatal("backup did not persist the imported autoStart setting")
+	}
+	// A user edit that owns the service gate has replaced the imported value
+	// while its synchronization was queued.
+	if _, err := store.Update(map[string]any{"general": map[string]any{"autoStart": false}}); err != nil {
+		t.Fatal(err)
+	}
+	<-f.service.gate
+	if err := f.wait(t, reloaded); err != nil {
+		t.Fatal(err)
+	}
+	if f.enabled || !slices.Equal(f.calls, []string{"disable", "query"}) {
+		t.Fatalf("backup replayed a stale setting: enabled = %t, calls = %v", f.enabled, f.calls)
 	}
 }

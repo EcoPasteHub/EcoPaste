@@ -59,7 +59,7 @@ func exportBackupWithUI(app *core.Scope, runtime *clipboardRuntime) {
 
 // importBackupWithUI asks for an archive and applies the shared import
 // flow.
-func importBackupWithUI(app *core.Scope, runtime *clipboardRuntime, store *settings.Store, reloadHotkeys func() error) {
+func importBackupWithUI(app *core.Scope, runtime *clipboardRuntime, store *settings.Store, reloadHotkeys func() error, autostart *autostartService) {
 	if runtime == nil {
 		return
 	}
@@ -67,7 +67,7 @@ func importBackupWithUI(app *core.Scope, runtime *clipboardRuntime, store *setti
 	if !ok {
 		return
 	}
-	runBackupImport(app, runtime, path, store, reloadHotkeys)
+	runBackupImport(app, runtime, path, store, reloadHotkeys, autostart)
 }
 
 func runBackupExport(app *core.Scope, runtime *clipboardRuntime, path string, mode backup.Mode, password string) {
@@ -100,7 +100,7 @@ func runBackupExport(app *core.Scope, runtime *clipboardRuntime, path string, mo
 
 // runBackupImport asks how to apply a backup. Merge updates the running app;
 // overwrite stages a replacement for the next launch.
-func runBackupImport(app *core.Scope, runtime *clipboardRuntime, path string, store *settings.Store, reloadHotkeys func() error) {
+func runBackupImport(app *core.Scope, runtime *clipboardRuntime, path string, store *settings.Store, reloadHotkeys func() error, autostart *autostartService) {
 	if runtime == nil {
 		return
 	}
@@ -123,7 +123,7 @@ func runBackupImport(app *core.Scope, runtime *clipboardRuntime, path string, st
 	case macos.BackupImportCancel:
 		return
 	case macos.BackupImportMerge:
-		runBackupMerge(app, runtime, path, password, store, reloadHotkeys)
+		runBackupMerge(app, runtime, path, password, store, reloadHotkeys, autostart)
 		return
 	}
 	if !macos.Confirm(i18n.T(i18n.BackupOverwriteTitle),
@@ -172,13 +172,14 @@ func runBackupOverwrite(app *core.Scope, runtime *clipboardRuntime, path, passwo
 
 // backupMergeOutcome carries the worker results to the graph for presentation.
 type backupMergeOutcome struct {
-	result      backup.MergeResult
-	next        settings.Settings
-	settingsErr error
-	hotKeysErr  error
+	result       backup.MergeResult
+	next         settings.Settings
+	settingsErr  error
+	hotKeysErr   error
+	autostartErr error
 }
 
-func runBackupMerge(app *core.Scope, runtime *clipboardRuntime, path, password string, store *settings.Store, reloadHotkeys func() error) {
+func runBackupMerge(app *core.Scope, runtime *clipboardRuntime, path, password string, store *settings.Store, reloadHotkeys func() error, autostart *autostartService) {
 	runProgress(app, runtime.ctx, progressTask[backupMergeOutcome]{
 		NoticeID: backupMergeNoticeID,
 		Loading:  i18n.NoticeBackupMerging,
@@ -204,8 +205,13 @@ func runBackupMerge(app *core.Scope, runtime *clipboardRuntime, path, password s
 				}
 				if outcome.settingsErr != nil {
 					slog.Error("apply imported settings", "module", "app.backup", "error", outcome.settingsErr)
-				} else if reloadHotkeys != nil {
-					outcome.hotKeysErr = reloadHotkeys()
+				} else {
+					if autostart != nil {
+						outcome.autostartErr = autostart.syncStored(ctx, store)
+					}
+					if reloadHotkeys != nil {
+						outcome.hotKeysErr = reloadHotkeys()
+					}
 				}
 			}
 			slog.Info("merged backup", "module", "app.backup", "items", result.Items, "skipped", result.Skipped,
@@ -222,11 +228,12 @@ func runBackupMerge(app *core.Scope, runtime *clipboardRuntime, path, password s
 					Message: mergeSummary(outcome.result) + "\n" + i18n.T(i18n.BackupMergedSettingsNote)})
 			default:
 				app.Post(func() { applyAppearance(app, outcome.next.Appearance.Theme) })
-				if err := macos.SetAutostart(outcome.next.General.AutoStart); err != nil {
-					slog.Error("sync imported autostart setting", "module", "app.backup", "error", err)
-				}
 				summary := mergeSummary(outcome.result)
 				kind := macos.NoticeSuccess
+				if outcome.autostartErr != nil {
+					summary += "\n" + i18n.T(i18n.BackupAutostartFailed) + outcome.autostartErr.Error()
+					kind = macos.NoticeWarning
+				}
 				if outcome.hotKeysErr != nil {
 					summary += "\n" + i18n.T(i18n.BackupShortcutFailed) + outcome.hotKeysErr.Error()
 					kind = macos.NoticeWarning

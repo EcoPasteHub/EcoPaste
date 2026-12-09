@@ -52,14 +52,16 @@ func (application *Application) Run(app *core.Scope) {
 	applyApplicationMenu()
 	paths, store, windowState, logger := loadStorage(app)
 	hotKeys = newHotKeySet(app, store)
+	autostart := newAutostart(app)
 	if store != nil {
-		syncStoredSettings(app, store)
+		syncStoredSettings(app, store, autostart)
 		wiring = &settingsWiring{
 			app:                  app,
 			permissions:          permissions,
 			store:                store,
 			logger:               logger,
 			hotKeys:              hotKeys,
+			autostart:            autostart,
 			runtime:              func() *clipboardRuntime { return runtime },
 			tray:                 func() *desktop.Tray { return tray },
 			applyApplicationMenu: applyApplicationMenu,
@@ -96,7 +98,7 @@ func (application *Application) Run(app *core.Scope) {
 
 	showPanel := panelHost.Show
 
-	tray = newAppTray(app, panelHost.Window(), runtime, store, showPanel, openSettings, hotKeys)
+	tray = newAppTray(app, panelHost.Window(), runtime, store, showPanel, openSettings, hotKeys, autostart)
 
 	if wiring != nil {
 		wiring.reloadHotkeys = hotKeys.reload
@@ -117,7 +119,7 @@ func (application *Application) Run(app *core.Scope) {
 	})
 	desktop.OnOpenFiles(app, func(paths []string) {
 		if path, ok := firstBackupPath(paths); ok {
-			runBackupImport(app, runtime, path, store, hotKeys.reload)
+			runBackupImport(app, runtime, path, store, hotKeys.reload, autostart)
 		}
 	})
 	ctx := app.Context()

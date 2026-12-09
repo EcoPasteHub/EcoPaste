@@ -18,7 +18,7 @@ type settingsModel struct {
 	permissions          *permissionManager
 	store                *settings.Store
 	setTrayIcon          func(bool) error
-	setAutoStart         func(bool) error
+	setAutoStart         func(bool, func() error) error
 	setAppearance        func(string) error
 	setLanguage          func(string) error
 	sourceAppsChanged    <-chan struct{}
@@ -43,10 +43,7 @@ type settingsModel struct {
 }
 
 func newSettingsModel(store *settings.Store) *settingsModel {
-	return &settingsModel{
-		store:        store,
-		setAutoStart: macos.SetAutostart,
-	}
+	return &settingsModel{store: store}
 }
 
 func (m *settingsModel) Load() macos.SettingsValues {
@@ -99,12 +96,6 @@ func (m *settingsModel) Load() macos.SettingsValues {
 // file is written, so a failed native call does not leave the two out of sync.
 func (m *settingsModel) applyBeforeSave(path string, value any) error {
 	switch path {
-	case "general.autoStart":
-		if m.setAutoStart == nil {
-			return nil
-		}
-		enabled, _ := value.(bool)
-		return m.setAutoStart(enabled)
 	case "general.trayIcon":
 		if m.setTrayIcon == nil {
 			return nil
@@ -157,17 +148,19 @@ func captureOrderValues(order []settings.CaptureKind) []string {
 func (m *settingsModel) resetSettings() error {
 	m.shortcutMu.Lock()
 	defer m.shortcutMu.Unlock()
+	if m.setAutoStart != nil {
+		return m.setAutoStart(settings.Default().General.AutoStart, m.resetStoredSettings)
+	}
+	return m.resetStoredSettings()
+}
+
+func (m *settingsModel) resetStoredSettings() error {
 	next, err := m.store.Reset()
 	if err != nil {
 		return fmt.Errorf(i18n.T(i18n.ErrorResetSettings), err)
 	}
 	if m.setTrayIcon != nil {
 		if err := m.setTrayIcon(next.General.TrayIcon); err != nil {
-			return err
-		}
-	}
-	if m.setAutoStart != nil {
-		if err := m.setAutoStart(next.General.AutoStart); err != nil {
 			return err
 		}
 	}
