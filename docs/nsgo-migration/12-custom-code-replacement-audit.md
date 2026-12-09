@@ -93,18 +93,20 @@
 
 ## 验证与边界
 
-本轮每个提交都先跑对应包的定向测试，再提交推送。最终整套改动还需要以下完整检查：
+本轮每个提交都先跑对应包的定向测试，再提交推送。最终工作区已执行以下完整检查并全部通过：
 
 ```bash
 export PATH="$HOME/go/bin:/opt/homebrew/bin:$PATH"
 gofmt -l $(git ls-files --cached --others --exclude-standard '*.go')
 go vet ./...
 go test ./...
-go test -race ./...
+CGO_ENABLED=1 go test -race ./...
 nsgo check cmd/ecopaste
 nsgo test cmd/ecopaste
-nsgo build
+nsgo build cmd/ecopaste
 ```
+
+结果：`gofmt -l` 无输出；`go vet ./...` 通过；`go test ./...` 全部包通过；`go test -race ./...` 全部包通过；`nsgo check cmd/ecopaste` 通过（无 tsconfig，TSX 类型检查不适用）；`nsgo test cmd/ecopaste` 为 0 个场景、0 失败；`nsgo build cmd/ecopaste` 成功生成 `EcoPaste-2.0.0-macos_arm64` 与 DMG，只有未提供 `NSGO_UPDATES_KEY` 的 appcast 签名警告。`git diff --check` 通过，工作区无构建产物或临时文件残留。
 
 已确认的边界：
 
