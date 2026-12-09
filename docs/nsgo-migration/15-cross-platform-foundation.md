@@ -70,6 +70,21 @@
 
 每项完成后先运行 `gofmt`、`go vet ./...`、`go test ./...`；涉及并发追加 `CGO_ENABLED=1 go test -race ./...`；涉及 NSGo/原生 UI 追加 `nsgo check/test/build cmd/ecopaste`，使用与依赖一致的 v0.5.0 CLI。构建使用开发 bundle ID 和独立数据目录。根据涉及路径操作 macOS 实际流程，明确区分自动化测试、原生程序验证与人工/物理验收。
 
+## 复审后保留的平台专属实现
+
+2026-12-10 在完成第 6–11 项公共能力抽离后再次按包复核。以下实现仍直接依赖 AppKit、TCC/CGEvent 或 macOS 打包事实，保留原生实现比增加平台抽象更可靠；未来平台应在自己的适配层重新实现，而不是让业务模块直接依赖这些细节：
+
+- 剪贴板同步读写：`NSPasteboard` 多表示读取、文件 URL、写回后立即发送 Cmd+V 的时序，NSGo 异步剪贴板 API 无法完整替代。
+- 权限与粘贴：AX 同步探针、完全磁盘访问判定、`tccutil` 重置和 CGEvent 按键注入属于 macOS 系统能力，继续留在对应平台层。
+- 面板与窗口：非激活 `NSPanel`、失焦策略、三种打开位置、固定窗口、`NSScreen` 坐标和窗口状态保存都是 AppKit 交互语义。
+- 通知渲染：`NoticeAction` 的回调在主线程执行，`NoticeHandle` 持有窗口 host/epoch 生命周期；只共享数据会把平台所有权伪装成纯数据，因此继续留在 `internal/native/macos`。
+- 原生对话框与文件面板：`NSAlert` accessory、`NSSecureTextField`、`NSOpenPanel`/`NSSavePanel` 的同步调用和面板层级属于 macOS 原生体验。
+- 应用发现与图标：`NSWorkspace`/`NSRunningApplication` 的枚举、bundle 解析和图标栅格化是平台能力；公共的 `sourceapp.AppInfo` 只是数据契约。
+- 单实例与打包身份：当前 `flock` + `SIGUSR1` 仅 macOS 使用，`.app/Contents/MacOS` 与 bundle ID 决定 dev/prod 数据根；未来平台需要各自的单实例与打包事实，不提前抽象。
+- 托盘、菜单、主题和更新：已使用 NSGo 的跨平台 desktop/core 服务；Sparkle/appcast 和平台菜单角色继续由平台集成负责。
+
+这些条目不需要为了“架构统一”再包一层接口；只有在新增平台出现实际消费者时，才按消费方需求定义窄接口。
+
 ## 后续平台接入时才处理的事项
 
 - `renameio/v2 v2.0.2` 的 README 明确不在 Windows 导出功能。当前设置、备份和存储虽然没有 AppKit 依赖，仍不能据此宣称可直接在 Windows 构建；届时评估成熟原子替换实现，保留当前 macOS 的写入可靠性。
