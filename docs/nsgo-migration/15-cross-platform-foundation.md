@@ -82,6 +82,7 @@
 - 应用发现与图标：`NSWorkspace`/`NSRunningApplication` 的枚举、bundle 解析和图标栅格化是平台能力；公共的 `sourceapp.AppInfo` 只是数据契约。
 - 单实例与打包身份：当前 `flock` + `SIGUSR1` 仅 macOS 使用，`.app/Contents/MacOS` 与 bundle ID 决定 dev/prod 数据根；未来平台需要各自的单实例与打包事实，不提前抽象。
 - 托盘、菜单、主题和更新：已使用 NSGo 的跨平台 desktop/core 服务；Sparkle/appcast 和平台菜单角色继续由平台集成负责。
+- 设置值编码（保留时长字符串、排序/删除枚举）与文件条目摘要目前只有 app 一个消费者，且依赖本地化文案；先留在 app 编排层，等 Windows/Linux 设置页或列表真正复用同一套 view model 时再按消费方接口提取，避免为单一消费者预建包。
 
 这些条目不需要为了“架构统一”再包一层接口；只有在新增平台出现实际消费者时，才按消费方需求定义窄接口。
 
