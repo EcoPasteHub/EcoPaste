@@ -47,6 +47,14 @@ func IsOrigin(origin Origin) bool {
 	return origin == OriginSystem || origin == OriginUser
 }
 
+// AppInfo is the platform-independent identity of one desktop application.
+// Platform layers discover it from their own application registry.
+type AppInfo struct {
+	BundleID string
+	Name     string
+	Path     string
+}
+
 // Permission is one application's effective handling and where it came from.
 type Permission struct {
 	AppID  string

@@ -9,19 +9,13 @@ import (
 	"strings"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/sourceapp"
 	"github.com/ebitengine/purego/objc"
 )
 
-// RunningApp is one regular application currently visible in the Dock.
-type RunningApp struct {
-	BundleID string
-	Name     string
-	Path     string
-}
-
 // RunningApps lists running regular applications, deduplicated by bundle id.
-func RunningApps() []RunningApp {
-	var apps []RunningApp
+func RunningApps() []sourceapp.AppInfo {
+	var apps []sourceapp.AppInfo
 	onMain(func() {
 		workspace := objc.ID(class("NSWorkspace")).Send(sel("sharedWorkspace"))
 		running := send[objc.ID](workspace, sel("runningApplications"))
@@ -51,7 +45,7 @@ func RunningApps() []RunningApp {
 			if url := send[objc.ID](app, sel("bundleURL")); url != 0 {
 				path = goString(send[objc.ID](url, sel("path")))
 			}
-			apps = append(apps, RunningApp{BundleID: bundleID, Name: name, Path: path})
+			apps = append(apps, sourceapp.AppInfo{BundleID: bundleID, Name: name, Path: path})
 		}
 	})
 	return apps
@@ -75,19 +69,19 @@ func AppPathForBundleID(bundleID string) string {
 }
 
 // ResolveApp reads a .app bundle's identity and display name.
-func ResolveApp(path string) (RunningApp, error) {
+func ResolveApp(path string) (sourceapp.AppInfo, error) {
 	if filepath.Ext(path) != ".app" {
-		return RunningApp{}, i18n.Error(i18n.ErrorSelectBundle)
+		return sourceapp.AppInfo{}, i18n.Error(i18n.ErrorSelectBundle)
 	}
 	info, err := os.Stat(path)
 	if err != nil {
-		return RunningApp{}, fmt.Errorf(i18n.T(i18n.ErrorAppMissing), err)
+		return sourceapp.AppInfo{}, fmt.Errorf(i18n.T(i18n.ErrorAppMissing), err)
 	}
 	if !info.IsDir() {
-		return RunningApp{}, i18n.Error(i18n.ErrorAppPackage)
+		return sourceapp.AppInfo{}, i18n.Error(i18n.ErrorAppPackage)
 	}
 
-	result := RunningApp{Path: path}
+	result := sourceapp.AppInfo{Path: path}
 	onMain(func() {
 		bundle := send[objc.ID](objc.ID(class("NSBundle")), sel("bundleWithPath:"), nsString(path))
 		if bundle == 0 {
@@ -100,7 +94,7 @@ func ResolveApp(path string) (RunningApp, error) {
 		}
 	})
 	if result.BundleID == "" {
-		return RunningApp{}, i18n.Error(i18n.ErrorAppIdentifier)
+		return sourceapp.AppInfo{}, i18n.Error(i18n.ErrorAppIdentifier)
 	}
 	if result.Name == "" {
 		result.Name = filepath.Base(path[:len(path)-len(".app")])

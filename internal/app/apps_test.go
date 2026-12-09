@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/ayangweb/EcoPaste/internal/database"
-	"github.com/ayangweb/EcoPaste/internal/native/macos"
 	"github.com/ayangweb/EcoPaste/internal/sourceapp"
 	"github.com/ayangweb/EcoPaste/internal/storage"
 )
@@ -23,7 +22,7 @@ func testAppRegistry(t *testing.T) (*appRegistry, *database.DB, *storage.AppIcon
 	icons := newAppIconCache(store)
 	icons.load = func(string) []byte { return testPNG(t) }
 	registry := newAppRegistry(db, store, icons, sourceapp.NewPolicy(), "")
-	registry.running = func() []macos.RunningApp { return nil }
+	registry.running = func() []sourceapp.AppInfo { return nil }
 	registry.pathForID = func(string) string { return "" }
 	return registry, db, store
 }
@@ -35,8 +34,8 @@ func TestAppRegistryListsRunningAppsAndDropsThemAfterQuit(t *testing.T) {
 	if err := db.EnsureApp(ctx, "com.example.history", "History", nil); err != nil {
 		t.Fatal(err)
 	}
-	registry.running = func() []macos.RunningApp {
-		return []macos.RunningApp{
+	registry.running = func() []sourceapp.AppInfo {
+		return []sourceapp.AppInfo{
 			{BundleID: "com.example.apple", Name: "apple"},
 			{BundleID: "com.example.history", Name: "History"},
 		}
@@ -58,7 +57,7 @@ func TestAppRegistryListsRunningAppsAndDropsThemAfterQuit(t *testing.T) {
 		}
 	}
 
-	registry.running = func() []macos.RunningApp { return nil }
+	registry.running = func() []sourceapp.AppInfo { return nil }
 	apps, err = registry.List(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -112,8 +111,8 @@ func TestAppRegistryIncludesConfiguredAppsThatAreNotRunning(t *testing.T) {
 		t.Fatal(err)
 	}
 	registry.pathForID = func(id string) string { return "/Applications/" + id + ".app" }
-	registry.resolve = func(path string) (macos.RunningApp, error) {
-		return macos.RunningApp{BundleID: "com.apple.Passwords", Name: "Passwords", Path: path}, nil
+	registry.resolve = func(path string) (sourceapp.AppInfo, error) {
+		return sourceapp.AppInfo{BundleID: "com.apple.Passwords", Name: "Passwords", Path: path}, nil
 	}
 	registry.icons.loadPath = func(string) []byte { return testPNG(t) }
 
@@ -154,8 +153,8 @@ func TestAppRegistrySkipsBundlePathsForResolvedIcons(t *testing.T) {
 	registry.permissions.Replace([]sourceapp.Permission{
 		{AppID: "com.example.persisted", Mode: sourceapp.ModeBlockCapture, Origin: sourceapp.OriginUser},
 	})
-	registry.running = func() []macos.RunningApp {
-		return []macos.RunningApp{
+	registry.running = func() []sourceapp.AppInfo {
+		return []sourceapp.AppInfo{
 			{BundleID: "com.example.running", Name: "alpha"},
 			{BundleID: "com.example.persisted", Name: "Changed name"},
 		}
@@ -207,9 +206,9 @@ func TestAppRegistryFallsBackToBundleMetadata(t *testing.T) {
 		return "/Applications/" + id + ".app"
 	}
 	resolveCalls := 0
-	registry.resolve = func(path string) (macos.RunningApp, error) {
+	registry.resolve = func(path string) (sourceapp.AppInfo, error) {
 		resolveCalls++
-		return macos.RunningApp{Name: "Beta", Path: path}, nil
+		return sourceapp.AppInfo{Name: "Beta", Path: path}, nil
 	}
 	registry.icons.loadPath = func(string) []byte { return testPNG(t) }
 	apps, err := registry.List(ctx)
@@ -254,8 +253,8 @@ func TestAppRegistryExcludesEcoPasteAndHistoryOnlyApps(t *testing.T) {
 	})
 	registry := newAppRegistry(db, store, icons, policy, "com.example.self")
 	registry.pathForID = func(string) string { return "" }
-	registry.running = func() []macos.RunningApp {
-		return []macos.RunningApp{
+	registry.running = func() []sourceapp.AppInfo {
+		return []sourceapp.AppInfo{
 			{BundleID: storage.ReleaseBundleID, Name: "EcoPaste"},
 			{BundleID: storage.DevelopmentBundleID, Name: "EcoPaste"},
 			{BundleID: "com.example.self", Name: "EcoPaste"},
@@ -380,8 +379,8 @@ func TestAppRegistryResetRestoresSeededDefaults(t *testing.T) {
 func TestAppRegistryAddRefreshesWithoutDuplicates(t *testing.T) {
 	registry, db, store := testAppRegistry(t)
 	ctx := context.Background()
-	registry.resolve = func(path string) (macos.RunningApp, error) {
-		return macos.RunningApp{BundleID: "com.example.editor", Name: path, Path: path}, nil
+	registry.resolve = func(path string) (sourceapp.AppInfo, error) {
+		return sourceapp.AppInfo{BundleID: "com.example.editor", Name: path, Path: path}, nil
 	}
 	registry.iconFromPath = func(string) []byte { return testPNG(t) }
 

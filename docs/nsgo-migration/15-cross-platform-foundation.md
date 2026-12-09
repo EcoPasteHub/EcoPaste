@@ -65,6 +65,7 @@
 | 7 | 快捷键录制规则 | 录音状态机、修饰键顺序、独立功能键、存储键名与 app 校验共用 | 已实施，纯逻辑与原生录制测试通过 |
 | 8 | 面板与分组展示契约 | 复用 `PanelDisplay`/`PanelBehavior`/`GroupOption`，删除 UI 重复结构 | 已实施，UI/app 设置与面板测试通过 |
 | 9 | 历史列表视图模型 | 历史查询/条目/预览/打开行为及行格式化移出 UI 包，app 业务模型不再依赖 UI 数据类型 | 已实施，presentation/app/UI 测试通过 |
+| 10 | 应用元数据契约 | `RunningApp` 从 macOS 桥接移到 `sourceapp.AppInfo`，注册表业务逻辑只依赖公共应用元数据 | 已实施，sourceapp/native/app 测试通过 |
 
 每项完成后先运行 `gofmt`、`go vet ./...`、`go test ./...`；涉及并发追加 `CGO_ENABLED=1 go test -race ./...`；涉及 NSGo/原生 UI 追加 `nsgo check/test/build cmd/ecopaste`，使用与依赖一致的 v0.5.0 CLI。构建使用开发 bundle ID 和独立数据目录。根据涉及路径操作 macOS 实际流程，明确区分自动化测试、原生程序验证与人工/物理验收。
 
@@ -138,3 +139,9 @@
 - 将 `HistoryItem`、`HistoryPage`、`HistoryQuery`、`HistoryPreview`、`HistoryPanelOptions`、`HistoryOpenBehavior` 从 `internal/ui` 移到 `internal/presentation`；`internal/app` 的历史模型与查询测试直接使用公共类型，不再依赖 UI 包的数据定义。
 - 将 `historyRowAt`/`historyRows`、标题预览拆分、相对时间、类型标签、文件标题、打开选择和隐藏判定等纯展示逻辑迁到 `internal/presentation/history_view.go`。UI 包只保留 `HistoryModel` 接口、面板状态与 AppKit/NSGo 视图绑定，行转换可以供未来 renderer 复用。
 - `HistoryModel` 接口仍由消费方 `internal/ui` 定义，app 隐式实现；没有为了跨平台增加平台总接口。新增 presentation 测试覆盖时间桶、标题/预览拆分、类型标签、文件标题、打开选择与隐藏规则；`go test ./internal/presentation ./internal/ui ./internal/app` 与全仓测试通过。
+
+### 10 · 应用元数据契约
+
+- `macos.RunningApp` 改为 `sourceapp.AppInfo`：Bundle ID、名称、路径是应用发现与权限注册表的公共输入，不属于 AppKit 桥接实现。`macos.RunningApps`/`ResolveApp` 返回公共类型，app 的 `appRegistry` 函数字段和测试不再引用 macOS 包的数据定义。
+- 应用枚举、NSWorkspace 图标、bundle 解析仍在 `internal/native/macos`；`sourceapp` 继续只定义权限词汇、默认策略与应用身份数据，不依赖平台包。
+- `go test ./internal/sourceapp ./internal/native/macos ./internal/app` 通过；当前仅验证 macOS，未来平台实现应用发现时返回同一 `AppInfo` 即可复用注册表逻辑。

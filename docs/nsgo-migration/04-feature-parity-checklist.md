@@ -394,6 +394,7 @@
 | A-05 | 快捷键录制规则 | 已通过（公共领域规则） | `internal/shortcut` 集中修饰键、支持键名、独立功能键、比较与录制状态机；app 设置校验和 macOS 录制控件共用。纯逻辑测试与原生 glyph/录制测试通过；键码与显示仍为平台专属，Windows/Linux 接入时补各自事件映射 |
 | A-06 | 面板与分组展示契约 | 已通过（公共契约复用） | 删除 `ui.GroupOption`、`ui.HistoryDisplay` 与三组行为结构，统一使用 `presentation.GroupOption`/`PanelDisplay`/`PanelBehavior`；app 设置快照和 UI props 只传共享契约。UI/app 测试通过，未改变原生布局与事件 |
 | A-07 | 历史列表视图模型 | 已通过（公共视图模型） | 历史查询、条目、预览、面板选项、打开行为及行格式化逻辑移入 `internal/presentation`；app 历史模型不再引用 ui 数据类型，ui 只保留消费方接口与视图状态。presentation/app/UI 与全仓测试通过 |
+| A-08 | 应用元数据契约 | 已通过（公共数据契约） | `RunningApp` 收敛为 `sourceapp.AppInfo`，macOS 应用发现返回公共类型，app 注册表与测试不再依赖 `native/macos` 的应用结构。sourceapp/native/app 测试通过；平台应用枚举与图标仍留在 macOS 桥接 |
 
 ## 14. 验收记录规则
 

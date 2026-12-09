@@ -32,8 +32,8 @@ type appRegistry struct {
 	iconStore    *storage.AppIconStore
 	permissions  *sourceapp.Policy
 	excluded     map[string]struct{}
-	running      func() []macos.RunningApp
-	resolve      func(string) (macos.RunningApp, error)
+	running      func() []sourceapp.AppInfo
+	resolve      func(string) (sourceapp.AppInfo, error)
 	pathForID    func(string) string
 	iconFromPath func(string) []byte
 }
