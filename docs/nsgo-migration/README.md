@@ -26,6 +26,7 @@
 | [11-project-optimization.md](./11-project-optimization.md) | 全项目逐模块检查、优化顺序与本轮验证 |
 | [12-custom-code-replacement-audit.md](./12-custom-code-replacement-audit.md) | 自定义实现与 NSGo/成熟方案的逐模块替换审计、保留理由与验证边界 |
 | [13-missing-file-presentation.md](./13-missing-file-presentation.md) | 文件丢失后的历史图标保留、Kubai 回退与原生删除线 |
+| [14-custom-code-replacement-audit-round2.md](./14-custom-code-replacement-audit-round2.md) | 第二轮自定义实现复核、已替换项、保留理由与验证边界 |
 
 ## 证据来源
 
