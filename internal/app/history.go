@@ -147,6 +147,7 @@ func (m *historyModel) PanelOptions() ui.HistoryPanelOptions {
 		Click: ui.HistoryClickBehavior{
 			SingleClick: mode == settings.AutoPasteSingleClickCopy || mode == settings.AutoPasteSingleClickPaste,
 			DoubleClick: mode == settings.AutoPasteDoubleClickCopy || mode == settings.AutoPasteDoubleClickPaste,
+			Paste:       mode == settings.AutoPasteSingleClickPaste || mode == settings.AutoPasteDoubleClickPaste,
 		},
 		Display: displayOf(cfg),
 	}

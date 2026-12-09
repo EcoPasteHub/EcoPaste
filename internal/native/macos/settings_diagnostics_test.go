@@ -12,7 +12,7 @@ import (
 func TestFormatDiagnosticReport(t *testing.T) {
 	got := formatDiagnosticReport("EcoPaste 2.0.0", "macOS Version 26.1 (Build 25B78)",
 		"/tmp/ecopaste", core.PermissionGranted, core.PermissionDenied)
-	want := "EcoPaste 2.0.0\nmacOS Version 26.1 (Build 25B78)\n数据目录: /tmp/ecopaste\n辅助功能: 已授权\n完全磁盘访问: 未授权"
+	want := "EcoPaste 2.0.0\nmacOS Version 26.1 (Build 25B78)\n数据目录：/tmp/ecopaste\n辅助功能：已授权\n完全磁盘访问：未授权"
 	if got != want {
 		t.Fatalf("report = %q, want %q", got, want)
 	}

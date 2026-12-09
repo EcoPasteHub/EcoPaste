@@ -70,7 +70,7 @@ func (t trayMenu) items() []desktop.MenuItem {
 			if err := macos.OpenURL(macos.SourceURL); err != nil {
 				slog.Error("open source page", "module", "app.tray", "error", err)
 				showNotice(macos.Notice{Kind: macos.NoticeError,
-					Title: i18n.T(i18n.NoticeOperationFailed), Message: err.Error()})
+					Title: i18n.T(i18n.ErrorOpenLink), Message: err.Error()})
 			}
 		}},
 		{Label: i18n.T(i18n.TrayCheckUpdates), OnSelect: func() { update.CheckNow(t.app) }},
@@ -117,7 +117,7 @@ func (t trayMenu) clearHistory() {
 	runProgressAction(t.app, t.runtime.ctx, progressAction{
 		NoticeID: historyClearNoticeID,
 		Loading:  i18n.NoticeHistoryClearing,
-		Failure:  i18n.NoticeOperationFailed,
+		Failure:  i18n.NoticeHistoryClearFailed,
 		Action:   "clear history",
 		Module:   "app.tray",
 		Timeout:  time.Minute,

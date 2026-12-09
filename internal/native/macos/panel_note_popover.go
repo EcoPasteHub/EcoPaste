@@ -117,7 +117,7 @@ func (p *Panel) buildNotePopover() {
 	p.noteArea = area
 
 	p.noteCancel = noteButton(i18n.T(i18n.CommonCancel), "noteCancelPressed:", false)
-	p.noteSave = noteButton(i18n.T(i18n.CommonConfirm), "noteSavePressed:", true)
+	p.noteSave = noteButton(i18n.T(i18n.CommonSave), "noteSavePressed:", true)
 	view.Send(sel("addSubview:"), p.noteCancel)
 	view.Send(sel("addSubview:"), p.noteSave)
 	p.noteCancel.Send(sel("release"))
@@ -180,7 +180,7 @@ func (p *Panel) refreshNotePopoverText() {
 	p.noteTitle.Send(sel("setStringValue:"), nsString(i18n.T(i18n.NoteEditTitle)))
 	p.noteHint.Send(sel("setStringValue:"), nsString(i18n.T(i18n.NoteEditBody)))
 	p.noteCancel.Send(sel("setTitle:"), nsString(i18n.T(i18n.CommonCancel)))
-	p.noteSave.Send(sel("setTitle:"), nsString(i18n.T(i18n.CommonConfirm)))
+	p.noteSave.Send(sel("setTitle:"), nsString(i18n.T(i18n.CommonSave)))
 	p.noteArea.setAccessibilityLabel(i18n.T(i18n.NoteEditTitle))
 }
 

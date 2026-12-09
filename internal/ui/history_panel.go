@@ -84,7 +84,7 @@ func newHistoryPanel(cx *core.Scope, model HistoryModel, hide func()) *historyPa
 			payload, err := model.Drag(p.ctx, id)
 			if err != nil {
 				logHistoryFailure("prepare history drag", err)
-				cx.Post(func() { p.notices.failure(i18n.NoticeOperationFailed, err) })
+				cx.Post(func() { p.notices.failure(i18n.NoticeDragFailed, err) })
 				return presentation.DragPayload{}, false
 			}
 			return payload, true
@@ -183,7 +183,7 @@ func (p *historyPanel) node() core.Node {
 func (p *historyPanel) load(keyword, activeFilter, groupID string, appendRows bool) {
 	p.cancelLoad()
 	if p.model == nil {
-		p.notices.failure(i18n.NoticeOperationFailed, i18n.Error(i18n.DatabaseOpenFailed))
+		p.notices.failure(i18n.NoticeHistoryLoadFailed, i18n.Error(i18n.DatabaseOpenFailed))
 		p.loading.Set(false)
 		return
 	}
@@ -211,7 +211,7 @@ func (p *historyPanel) load(keyword, activeFilter, groupID string, appendRows bo
 			p.cancelRequest = nil
 			if err != nil {
 				logHistoryFailure("load history", err)
-				p.notices.failure(i18n.NoticeOperationFailed, err)
+				p.notices.failure(i18n.NoticeHistoryLoadFailed, err)
 				p.loading.Set(false)
 				return
 			}
@@ -274,7 +274,7 @@ func (p *historyPanel) loadGroups(selectID string, reloadRows bool) {
 			}
 			if err != nil {
 				logHistoryFailure("load history groups", err)
-				p.notices.failure(i18n.NoticeOperationFailed, err)
+				p.notices.failure(i18n.NoticeGroupLoadFailed, err)
 				return
 			}
 			options := make([]presentation.GroupOption, 0, len(nextGroups))

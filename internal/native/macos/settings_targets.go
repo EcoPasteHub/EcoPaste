@@ -169,7 +169,7 @@ func settingsOpenIssuesPressed(_ objc.ID, _ objc.SEL, sender objc.ID) {
 func openSettingsLink(sender objc.ID, url string) {
 	if err := OpenURL(url); err != nil {
 		if view := settingsViews[sender]; view != nil {
-			view.notices.show(Notice{Kind: NoticeError, Title: i18n.T(i18n.NoticeOperationFailed), Message: err.Error()}, time.Now())
+			view.notices.show(Notice{Kind: NoticeError, Title: i18n.T(i18n.ErrorOpenLink), Message: err.Error()}, time.Now())
 		}
 	}
 }

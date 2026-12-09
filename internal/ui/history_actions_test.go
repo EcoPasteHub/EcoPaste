@@ -25,6 +25,7 @@ type stubHistoryModel struct {
 	pasteErr    error
 	pastes      int
 	accessError bool
+	clickPaste  bool
 }
 
 func (s *stubHistoryModel) Copy(context.Context, string) (bool, error) {
@@ -45,6 +46,10 @@ func (s *stubHistoryModel) SendPaste() error {
 }
 
 func (s *stubHistoryModel) NeedsAccessibility(error) bool { return s.accessError }
+
+func (s *stubHistoryModel) PanelOptions() HistoryPanelOptions {
+	return HistoryPanelOptions{Click: HistoryClickBehavior{Paste: s.clickPaste}}
+}
 
 func (s *stubHistoryModel) Preview(context.Context, string) (HistoryPreview, error) {
 	return s.preview, s.previewErr
@@ -211,9 +216,30 @@ func TestItemActionsCopyReportsFailureWithoutReloading(t *testing.T) {
 	h := newActionsHarness(t, model)
 	h.actions.copy("1", false)
 	h.waitError(t, "copy failed")
+	if got := h.notices.notices[len(h.notices.notices)-1].Title; got != i18n.T(i18n.NoticeCopyFailed) {
+		t.Fatalf("copy failure title = %q", got)
+	}
 	h.expectNoReload(t)
 	if h.hides != 0 {
 		t.Errorf("hide calls = %d", h.hides)
+	}
+}
+
+func TestItemActionsClickFailureTitleMatchesConfiguredAction(t *testing.T) {
+	for _, test := range []struct {
+		name  string
+		paste bool
+		want  i18n.Key
+	}{
+		{name: "copy", want: i18n.NoticeCopyFailed},
+		{name: "paste", paste: true, want: i18n.NoticePasteFailed},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			h := newActionsHarness(t, &stubHistoryModel{clickPaste: test.paste})
+			if got := h.actions.clickFailureTitle(); got != test.want {
+				t.Fatalf("click failure title = %q, want %q", got, test.want)
+			}
+		})
 	}
 }
 
@@ -245,7 +271,7 @@ func TestItemActionsActivateReportsPermissionFailure(t *testing.T) {
 		t.Fatalf("permission errors emitted extra feedback: %+v", h.notices.notices)
 	}
 	for _, notice := range h.notices.notices {
-		if notice.ID != "accessibility-permission" || notice.Action == nil || notice.Title != i18n.T(i18n.NoticeOperationFailed) {
+		if notice.ID != "accessibility-permission" || notice.Action == nil || notice.Title != i18n.T(i18n.NoticePasteFailed) {
 			t.Errorf("permission failure lacks reusable, replaceable recovery: %+v", notice)
 		}
 	}
@@ -258,10 +284,10 @@ func TestItemActionsActivateReportsPermissionFailure(t *testing.T) {
 func TestItemActionsPermissionRecoveryIgnoresCanceledAndDisposedWork(t *testing.T) {
 	h := newActionsHarness(t, &stubHistoryModel{accessError: true})
 	h.actions.ref = nil
-	h.actions.reportError(nil)
-	h.actions.reportError(fmt.Errorf("permission lookup canceled: %w", context.Canceled))
+	h.actions.reportError(i18n.NoticePasteFailed, nil)
+	h.actions.reportError(i18n.NoticePasteFailed, fmt.Errorf("permission lookup canceled: %w", context.Canceled))
 	h.actions.cx.Dispose()
-	h.actions.reportError(errors.New("permission"))
+	h.actions.reportError(i18n.NoticePasteFailed, errors.New("permission"))
 	if len(h.notices.notices) != 0 || !h.loading.GetUntracked() {
 		t.Fatalf("ignored permission failure changed feedback: notices=%+v, loading=%t", h.notices.notices, h.loading.GetUntracked())
 	}

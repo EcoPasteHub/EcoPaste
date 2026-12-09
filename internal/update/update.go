@@ -66,7 +66,7 @@ func CheckNow(cx *core.Scope) {
 			}
 			if err := openUpdateURL(result.URL); err != nil && parent.Err() == nil && updateCheckSequence.Load() == invocation {
 				showNotice(macos.Notice{ID: checkUpdatesNoticeID, Kind: macos.NoticeError,
-					Title: i18n.T(i18n.UpdateCheckFailedTitle), Message: err.Error()})
+					Title: i18n.T(i18n.ErrorOpenLink), Message: err.Error()})
 			}
 			return
 		}

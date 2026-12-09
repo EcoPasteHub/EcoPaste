@@ -3,9 +3,9 @@
 package macos
 
 import (
-	"fmt"
 	"net/url"
 
+	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ebitengine/purego/objc"
 	"github.com/nsgo-dev/nsgo/apple"
 )
@@ -117,7 +117,7 @@ func writePasteboard(p objc.ID, content WriteContent) error {
 			urls.Send(sel("addObject:"), u)
 		}
 		if p.Send(sel("writeObjects:"), urls) == 0 {
-			return fmt.Errorf("write file URLs to pasteboard")
+			return i18n.Error(i18n.ErrorPasteboardFilesWrite)
 		}
 		return nil
 	}
@@ -149,7 +149,7 @@ func writePasteboard(p objc.ID, content WriteContent) error {
 	items := objc.ID(class("NSMutableArray")).Send(sel("array"))
 	items.Send(sel("addObject:"), item)
 	if p.Send(sel("writeObjects:"), items) == 0 {
-		return fmt.Errorf("write text representations to pasteboard")
+		return i18n.Error(i18n.ErrorPasteboardTextWrite)
 	}
 	return nil
 }

@@ -112,7 +112,7 @@ func BenchmarkHistoryRowTitlePreview(b *testing.B) {
 
 func TestFileTitleLimitsNames(t *testing.T) {
 	got := FileTitle([]string{"/tmp/a.txt", "/tmp/b.txt", "/tmp/c.txt"}, 2)
-	if got != "a.txt、b.txt 等 3 个" {
+	if got != "a.txt、b.txt 等 3 项" {
 		t.Errorf("title = %q", got)
 	}
 }
@@ -167,7 +167,7 @@ func TestHistoryPresentationFollowsLanguage(t *testing.T) {
 	if row.Detail != "Text · Just now" {
 		t.Errorf("detail = %q", row.Detail)
 	}
-	if got := FileTitle([]string{"/tmp/a.txt", "/tmp/b.txt", "/tmp/c.txt"}, 2); got != "a.txt, b.txt and 3 more" {
+	if got := FileTitle([]string{"/tmp/a.txt", "/tmp/b.txt", "/tmp/c.txt"}, 2); got != "a.txt, b.txt … (3 total)" {
 		t.Errorf("file title = %q", got)
 	}
 }

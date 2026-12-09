@@ -121,12 +121,12 @@ func TestEmptyStateFollowsLanguage(t *testing.T) {
 	t.Cleanup(func() { i18n.SetLanguage(previous) })
 	i18n.SetLanguage("en-US")
 
-	if state := emptyStateFor(0, "", "", ""); state.Title != "No clipboard history yet" ||
-		state.Detail != "Copy something and it will show up here" {
+	if state := emptyStateFor(0, "", "", ""); state.Title != "No clipboard items yet" ||
+		state.Detail != "Copied items appear here." {
 		t.Fatalf("english empty state = %+v", state)
 	}
 	if state := emptyStateFor(0, "", "text", ""); state.Title != "No text yet" ||
-		state.Detail != "Copy some text and it will show up here" {
+		state.Detail != "Copied text appears here." {
 		t.Fatalf("english text empty state = %+v", state)
 	}
 	if state := emptyStateFor(0, "", "", "group-1"); state.Title != "This group is empty" {

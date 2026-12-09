@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/ayangweb/EcoPaste/internal/database"
+	"github.com/ayangweb/EcoPaste/internal/i18n"
 )
 
 // WritePayload is the content handed to the platform pasteboard.
@@ -47,7 +48,7 @@ func (s *Service) BuildWrite(item *database.Item, plainText bool) (WritePayload,
 	case database.KindImage:
 		png, err := s.Images.Read(item.Content)
 		if err != nil {
-			return WritePayload{}, fmt.Errorf("read image: %w", err)
+			return WritePayload{}, fmt.Errorf(i18n.T(i18n.ErrorReadImage), err)
 		}
 		return WritePayload{PNG: png}, nil
 	case database.KindFiles:
@@ -71,13 +72,10 @@ func (s *Service) WriteItem(ctx context.Context, item *database.Item, plainText 
 	}
 	write := func() (int, bool, error) { return s.Writer.Write(payload) }
 	if s.Guard != nil {
-		if err := s.Guard.Write(write); err != nil {
-			return fmt.Errorf("write pasteboard: %w", err)
-		}
-		return nil
+		return s.Guard.Write(write)
 	}
 	if _, _, err := write(); err != nil {
-		return fmt.Errorf("write pasteboard: %w", err)
+		return err
 	}
 	return nil
 }

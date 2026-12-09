@@ -29,14 +29,14 @@ var historyGroupEvents = map[string]func(*historyPanel, any){
 }
 
 func toggleRowFavorite(p *historyPanel, data any) {
-	p.actions.run(p.actionID(data), true, func(ctx context.Context, id string) error {
+	p.actions.run(p.actionID(data), true, i18n.NoticeFavoriteFailed, func(ctx context.Context, id string) error {
 		_, err := p.model.ToggleFavorite(ctx, id)
 		return err
 	})
 }
 
 func toggleRowPinned(p *historyPanel, data any) {
-	p.actions.run(p.actionID(data), true, func(ctx context.Context, id string) error {
+	p.actions.run(p.actionID(data), true, i18n.NoticePinFailed, func(ctx context.Context, id string) error {
 		_, err := p.model.TogglePinned(ctx, id)
 		return err
 	})
@@ -47,7 +47,7 @@ func deleteRow(p *historyPanel, data any) {
 	if id == "" {
 		return
 	}
-	p.runTask("delete history item", func(ctx context.Context) error {
+	p.runTask("delete history item", i18n.NoticeDeleteFailed, func(ctx context.Context) error {
 		return p.model.Delete(ctx, id)
 	}, func() {
 		if p.selectedID == id {
@@ -77,19 +77,19 @@ func hideRowPreview(p *historyPanel, _ any) {
 
 func openRow(p *historyPanel, data any) {
 	if p.model != nil {
-		p.actions.run(p.actionID(data), false, p.model.Open)
+		p.actions.run(p.actionID(data), false, i18n.NoticeOpenFailed, p.model.Open)
 	}
 }
 
 func revealRow(p *historyPanel, data any) {
 	if p.model != nil {
-		p.actions.run(p.actionID(data), false, p.model.Reveal)
+		p.actions.run(p.actionID(data), false, i18n.NoticeRevealFailed, p.model.Reveal)
 	}
 }
 
 func saveRowImage(p *historyPanel, data any) {
 	if p.model != nil {
-		p.actions.run(p.actionID(data), false, p.model.SaveImage)
+		p.actions.run(p.actionID(data), false, i18n.NoticeImageSaveFailed, p.model.SaveImage)
 	}
 }
 
@@ -98,7 +98,7 @@ func saveRowNote(p *historyPanel, data any) {
 	if !ok || payload.ID == "" {
 		return
 	}
-	p.runTask("save history note", func(ctx context.Context) error {
+	p.runTask("save history note", i18n.NoticeNoteSaveFailed, func(ctx context.Context) error {
 		return p.model.SaveNote(ctx, payload.ID, payload.Text)
 	}, func() {
 		p.reload()
@@ -108,7 +108,7 @@ func saveRowNote(p *historyPanel, data any) {
 
 func moveRowGroup(p *historyPanel, data any) {
 	groupID, _ := data.(string)
-	p.actions.run(p.selectedID, true, func(ctx context.Context, id string) error {
+	p.actions.run(p.selectedID, true, i18n.NoticeGroupMoveFailed, func(ctx context.Context, id string) error {
 		return p.model.MoveToGroup(ctx, id, groupID)
 	})
 }
@@ -119,7 +119,7 @@ func createGroup(p *historyPanel, data any) {
 		return
 	}
 	created := false
-	p.runTask("create group", func(ctx context.Context) error {
+	p.runTask("create group", i18n.NoticeGroupCreateFailed, func(ctx context.Context) error {
 		group, err := p.model.CreateGroup(ctx, name)
 		created = group != nil
 		return err
@@ -140,7 +140,7 @@ func renameGroup(p *historyPanel, _ any) {
 		return
 	}
 	renamed := false
-	p.runTask("rename group", func(ctx context.Context) error {
+	p.runTask("rename group", i18n.NoticeGroupRenameFailed, func(ctx context.Context) error {
 		result, err := p.model.RenameGroup(ctx, id)
 		renamed = result
 		return err
@@ -158,7 +158,7 @@ func deleteGroup(p *historyPanel, _ any) {
 		return
 	}
 	deleted := false
-	p.runTask("delete group", func(ctx context.Context) error {
+	p.runTask("delete group", i18n.NoticeGroupDeleteFailed, func(ctx context.Context) error {
 		result, err := p.model.DeleteGroup(ctx, id)
 		deleted = result
 		return err
@@ -173,7 +173,7 @@ func deleteGroup(p *historyPanel, _ any) {
 }
 
 func clearHistory(p *historyPanel, _ any) {
-	p.runTask("clear history", func(ctx context.Context) error {
+	p.runTask("clear history", i18n.NoticeHistoryClearFailed, func(ctx context.Context) error {
 		return p.model.ClearHistory(ctx)
 	}, func() {
 		p.selectedID = ""
@@ -184,7 +184,7 @@ func clearHistory(p *historyPanel, _ any) {
 // runTask performs one history mutation off the main thread and applies its
 // success callback on the graph goroutine. Cancellation is dropped without
 // feedback, and failures share the same logging and notice path.
-func (p *historyPanel) runTask(action string, run func(context.Context) error, done func()) {
+func (p *historyPanel) runTask(action string, failure i18n.Key, run func(context.Context) error, done func()) {
 	if p.model == nil {
 		return
 	}
@@ -197,7 +197,7 @@ func (p *historyPanel) runTask(action string, run func(context.Context) error, d
 			}
 			if err != nil {
 				logHistoryFailure(action, err)
-				p.notices.failure(i18n.NoticeOperationFailed, err)
+				p.notices.failure(failure, err)
 				return
 			}
 			done()

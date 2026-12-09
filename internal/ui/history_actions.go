@@ -46,7 +46,7 @@ func (a *itemActions) copy(id string, forcePlain bool) {
 				return
 			}
 			if err != nil {
-				a.reportError(err)
+				a.reportError(i18n.NoticeCopyFailed, err)
 				return
 			}
 			if hideAfterAction(*a.pinned, hideAfter) && a.hide != nil {
@@ -62,24 +62,31 @@ func (a *itemActions) activate(id string) {
 	if a.model == nil {
 		return
 	}
-	a.activateWith(id, a.model.Activate)
+	a.activateWith(id, i18n.NoticePasteFailed, a.model.Activate)
 }
 
 func (a *itemActions) activateSingleClick(id string) {
 	if a.model == nil {
 		return
 	}
-	a.activateWith(id, a.model.ActivateSingleClick)
+	a.activateWith(id, a.clickFailureTitle(), a.model.ActivateSingleClick)
 }
 
 func (a *itemActions) activateDoubleClick(id string) {
 	if a.model == nil {
 		return
 	}
-	a.activateWith(id, a.model.ActivateDoubleClick)
+	a.activateWith(id, a.clickFailureTitle(), a.model.ActivateDoubleClick)
 }
 
-func (a *itemActions) activateWith(id string, action func(context.Context, string) (bool, bool, error)) {
+func (a *itemActions) clickFailureTitle() i18n.Key {
+	if a.model.PanelOptions().Click.Paste {
+		return i18n.NoticePasteFailed
+	}
+	return i18n.NoticeCopyFailed
+}
+
+func (a *itemActions) activateWith(id string, failure i18n.Key, action func(context.Context, string) (bool, bool, error)) {
 	if id == "" || a.model == nil {
 		return
 	}
@@ -91,7 +98,7 @@ func (a *itemActions) activateWith(id string, action func(context.Context, strin
 				return
 			}
 			if err != nil {
-				a.reportError(err)
+				a.reportError(failure, err)
 				return
 			}
 			if hideAfterAction(*a.pinned, hideAfter) && a.hide != nil {
@@ -106,7 +113,7 @@ func (a *itemActions) activateWith(id string, action func(context.Context, strin
 						return
 					}
 					if err := a.model.SendPaste(); err != nil {
-						a.reportError(err)
+						a.reportError(i18n.NoticePasteFailed, err)
 						return
 					}
 					if *a.pinned {
@@ -131,7 +138,7 @@ func (a *itemActions) after(delay time.Duration, fn func()) {
 
 // run performs one item action. Actions that change the list ask for a
 // reload once they succeed.
-func (a *itemActions) run(id string, reloadAfter bool, run func(context.Context, string) error) {
+func (a *itemActions) run(id string, reloadAfter bool, failure i18n.Key, run func(context.Context, string) error) {
 	if id == "" || a.model == nil {
 		return
 	}
@@ -143,7 +150,7 @@ func (a *itemActions) run(id string, reloadAfter bool, run func(context.Context,
 				return
 			}
 			if err != nil {
-				a.reportError(err)
+				a.reportError(failure, err)
 				return
 			}
 			if reloadAfter {
@@ -171,7 +178,7 @@ func (a *itemActions) showPreview(id string) {
 			}
 			a.previewCancel = nil
 			if err != nil {
-				a.reportError(err)
+				a.reportError(i18n.NoticePreviewFailed, err)
 				return
 			}
 			if !content.Enabled {
@@ -210,7 +217,7 @@ func (a *itemActions) cancelPreviewRequest() {
 }
 
 // reportError keeps permission recovery beside the failure that requires it.
-func (a *itemActions) reportError(err error) {
+func (a *itemActions) reportError(title i18n.Key, err error) {
 	if err == nil || a.ctx.Err() != nil || errors.Is(err, context.Canceled) {
 		return
 	}
@@ -218,11 +225,11 @@ func (a *itemActions) reportError(err error) {
 	a.loading.Set(false)
 	if a.model.NeedsAccessibility(err) {
 		a.notices.permissions = a.model
-		a.notices.failureWithAction("accessibility-permission", i18n.NoticeOperationFailed, err,
+		a.notices.failureWithAction("accessibility-permission", i18n.NoticePasteFailed, err,
 			a.notices.permissionAction(core.PermissionAccessibility))
 		return
 	}
-	a.notices.failure(i18n.NoticeOperationFailed, err)
+	a.notices.failure(title, err)
 }
 
 func logHistoryFailure(action string, err error) {

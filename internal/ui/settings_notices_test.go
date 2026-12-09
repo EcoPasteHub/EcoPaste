@@ -63,6 +63,23 @@ func TestSettingsFailureRestoresControlsAndPreservesRepeatedNotices(t *testing.T
 	}
 }
 
+func TestSettingsFailureTitlesDescribeTheFailedAction(t *testing.T) {
+	for path, want := range map[string]i18n.Key{
+		"settings.reset":          i18n.NoticeSettingsResetFailed,
+		"general.dataDir":         i18n.NoticeDataDirMoveFailed,
+		"general.defaultDataDir":  i18n.NoticeDataDirRestoreFailed,
+		"backup.export":           i18n.BackupExportFailed,
+		"backup.import":           i18n.BackupImportFailed,
+		"update.check":            i18n.UpdateCheckFailedTitle,
+		"logs.open":               i18n.OpenLogsFailed,
+		"shortcuts.openClipboard": i18n.NoticeSettingsFailed,
+	} {
+		if got := settingsFailureTitle(path); got != want {
+			t.Errorf("settings failure title for %q = %q, want %q", path, got, want)
+		}
+	}
+}
+
 func TestSettingsCanceledChangeShowsNoError(t *testing.T) {
 	posts := make(chan func(), 8)
 	cx := core.NewRoot(core.RootOptions{Post: func(fn func()) { posts <- fn }})

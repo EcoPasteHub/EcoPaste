@@ -80,6 +80,7 @@ type HistoryPreviewBehavior struct {
 type HistoryClickBehavior struct {
 	SingleClick bool
 	DoubleClick bool
+	Paste       bool
 }
 
 // HistoryPanelOptions contains the settings read whenever the panel props are

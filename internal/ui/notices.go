@@ -48,7 +48,7 @@ func (n *windowNotices) success(title i18n.Key) {
 }
 
 func (n *windowNotices) fullDiskAccessRequired() {
-	n.failureWithAction("full-disk-access-permission", i18n.NoticeOperationFailed,
+	n.failureWithAction("full-disk-access-permission", i18n.NoticePreviewFailed,
 		i18n.Error(i18n.ErrorFullDiskAccessPermission),
 		n.permissionAction(core.PermissionFullDiskAccess))
 }
@@ -63,7 +63,7 @@ func requestPermission(model PermissionRequests, permission core.Permission, not
 		return
 	}
 	model.RequestPermission(permission, func(err error) {
-		notices.failure(i18n.NoticeOperationFailed, err)
+		notices.failure(i18n.NoticePermissionFailed, err)
 	})
 }
 

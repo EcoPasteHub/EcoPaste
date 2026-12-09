@@ -53,7 +53,7 @@ func TestPanelOptionsReadSettings(t *testing.T) {
 	if options.Search.ClearOnHide || options.Preview.SpaceEnabled {
 		t.Errorf("panel search/preview options = %+v, %+v", options.Search, options.Preview)
 	}
-	if !options.Click.SingleClick || options.Click.DoubleClick {
+	if !options.Click.SingleClick || options.Click.DoubleClick || options.Click.Paste {
 		t.Errorf("panel click options = %+v", options.Click)
 	}
 	if options.Display != (ui.HistoryDisplay{
@@ -113,7 +113,7 @@ func TestHistoryItemHonorsFileMaxCount(t *testing.T) {
 		Content: "/tmp/a.txt\n/tmp/b.txt\n/tmp/c.txt\n/tmp/d.txt",
 	}
 	row := model.historyItem(context.Background(), item, model.clipboardConfig())
-	if row.Title != "a.txt、b.txt 等 4 个" {
+	if row.Title != "a.txt、b.txt 等 4 项" {
 		t.Errorf("title = %q", row.Title)
 	}
 }

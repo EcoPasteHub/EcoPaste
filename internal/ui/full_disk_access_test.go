@@ -11,7 +11,7 @@ import (
 func assertFullDiskAccessNotice(t *testing.T, notice macos.Notice) {
 	t.Helper()
 	if notice.ID != "full-disk-access-permission" || notice.Kind != macos.NoticeError ||
-		notice.Title != i18n.T(i18n.NoticeOperationFailed) ||
+		notice.Title != i18n.T(i18n.NoticePreviewFailed) ||
 		notice.Message != i18n.T(i18n.ErrorFullDiskAccessPermission) || notice.Action == nil {
 		t.Fatalf("full disk access notice = %+v", notice)
 	}

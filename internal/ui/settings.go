@@ -120,7 +120,7 @@ func SettingsWindow(model SettingsModel) func(*core.Scope) core.Node {
 									values.Set(model.Load())
 									if err != nil {
 										nativeRef.Command("settingsRejected", nil)
-										notices.failure(i18n.NoticeSettingsFailed, err)
+										notices.failure(settingsFailureTitle(change.Path), err)
 										if shortcutChange {
 											nativeRef.Command("shortcutRejected", change.Path)
 										}
@@ -145,6 +145,27 @@ func SettingsWindow(model SettingsModel) func(*core.Scope) core.Node {
 
 func isShortcutPath(path string) bool {
 	return path == "shortcuts.openClipboard" || path == "shortcuts.openPreference"
+}
+
+func settingsFailureTitle(path string) i18n.Key {
+	switch path {
+	case "settings.reset":
+		return i18n.NoticeSettingsResetFailed
+	case "general.dataDir":
+		return i18n.NoticeDataDirMoveFailed
+	case "general.defaultDataDir":
+		return i18n.NoticeDataDirRestoreFailed
+	case "backup.export":
+		return i18n.BackupExportFailed
+	case "backup.import":
+		return i18n.BackupImportFailed
+	case "update.check":
+		return i18n.UpdateCheckFailedTitle
+	case "logs.open":
+		return i18n.OpenLogsFailed
+	default:
+		return i18n.NoticeSettingsFailed
+	}
 }
 
 func settingsTabBar(cx *core.Scope, selected *core.Signal[string]) core.Node {
