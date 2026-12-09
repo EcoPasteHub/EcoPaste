@@ -6,6 +6,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/ayangweb/EcoPaste/internal/capture"
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
@@ -120,22 +121,22 @@ func (m *settingsModel) applyCaptureOrder(value any) error {
 	if !ok {
 		return i18n.Error(i18n.ErrorInvalidCaptureOrder)
 	}
-	order := make([]settings.CaptureKind, 0, len(values))
+	order := make([]capture.Kind, 0, len(values))
 	for _, text := range values {
-		kind := settings.CaptureKind(text)
-		if !settings.IsCaptureKind(kind) {
+		kind := capture.Kind(text)
+		if !capture.IsKind(kind) {
 			return fmt.Errorf(i18n.T(i18n.ErrorUnknownCaptureKind), text)
 		}
 		order = append(order, kind)
 	}
-	order = settings.NormalizeCaptureOrder(order)
+	order = capture.NormalizeOrder(order)
 	return m.update(map[string]any{"clipboard": map[string]any{
 		"capture": map[string]any{"order": order},
 	}})
 }
 
-func captureOrderValues(order []settings.CaptureKind) []string {
-	normalized := settings.NormalizeCaptureOrder(order)
+func captureOrderValues(order []capture.Kind) []string {
+	normalized := capture.NormalizeOrder(order)
 	values := make([]string, 0, len(normalized))
 	for _, kind := range normalized {
 		values = append(values, string(kind))

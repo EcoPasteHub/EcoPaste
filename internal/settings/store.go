@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/ayangweb/EcoPaste/internal/capture"
 	"github.com/google/renameio/v2"
 )
 
@@ -247,7 +248,7 @@ func validateAppearance(s Settings) error {
 func validateCapture(s Settings) error {
 	for _, kind := range s.Clipboard.Capture.Order {
 		if err := validateOneOf("clipboard.capture.order", kind,
-			CaptureFiles, CaptureImage, CaptureHTML, CaptureRTF, CaptureText); err != nil {
+			capture.Files, capture.Image, capture.HTML, capture.RTF, capture.Text); err != nil {
 			return err
 		}
 	}

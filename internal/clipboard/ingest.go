@@ -6,6 +6,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/ayangweb/EcoPaste/internal/capture"
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ayangweb/EcoPaste/internal/sourceapp"
@@ -65,42 +66,42 @@ func (s *Service) CaptureDetailed(ctx context.Context, payload Payload, source S
 }
 
 func (s *Service) buildItem(payload Payload, source SourceApp, cfg settings.Clipboard) (*database.Item, error) {
-	capture := cfg.Capture
+	captureConfig := cfg.Capture
 	collectSecrets := cfg.Sensitive.CollectSecrets
 	plain := strings.TrimSpace(payload.Text)
 	// Block the whole snapshot before writing images or choosing a representation.
 	if !collectSecrets && ContainsSecret(plain) {
 		return nil, nil
 	}
-	for _, kind := range settings.NormalizeCaptureOrder(capture.Order) {
+	for _, kind := range capture.NormalizeOrder(captureConfig.Order) {
 		switch kind {
-		case settings.CaptureFiles:
+		case capture.Files:
 			if item := filesItem(payload); item != nil {
 				return s.withSource(item, source), nil
 			}
-		case settings.CaptureImage:
-			item, err := s.imageItem(payload, capture)
+		case capture.Image:
+			item, err := s.imageItem(payload, captureConfig)
 			if err != nil {
 				return nil, err
 			}
 			if item != nil {
 				return s.withSource(item, source), nil
 			}
-		case settings.CaptureHTML:
+		case capture.HTML:
 			if plain == "" || strings.TrimSpace(payload.HTML) == "" {
 				continue
 			}
-			return s.textItem(payload.HTML, plain, database.SubHTML, capture.MaxTextMB, source, collectSecrets), nil
-		case settings.CaptureRTF:
+			return s.textItem(payload.HTML, plain, database.SubHTML, captureConfig.MaxTextMB, source, collectSecrets), nil
+		case capture.RTF:
 			if plain == "" || strings.TrimSpace(payload.RTF) == "" {
 				continue
 			}
-			return s.textItem(payload.RTF, plain, database.SubRTF, capture.MaxTextMB, source, collectSecrets), nil
-		case settings.CaptureText:
+			return s.textItem(payload.RTF, plain, database.SubRTF, captureConfig.MaxTextMB, source, collectSecrets), nil
+		case capture.Text:
 			if plain == "" {
 				continue
 			}
-			return s.textItem(plain, plain, "", capture.MaxTextMB, source, collectSecrets), nil
+			return s.textItem(plain, plain, "", captureConfig.MaxTextMB, source, collectSecrets), nil
 		}
 	}
 	return nil, nil
@@ -119,8 +120,8 @@ func filesItem(payload Payload) *database.Item {
 	}
 }
 
-func (s *Service) imageItem(payload Payload, capture settings.Capture) (*database.Item, error) {
-	if len(payload.PNG) == 0 || exceeds(len(payload.PNG), capture.MaxImageMB) {
+func (s *Service) imageItem(payload Payload, captureConfig settings.Capture) (*database.Item, error) {
+	if len(payload.PNG) == 0 || exceeds(len(payload.PNG), captureConfig.MaxImageMB) {
 		return nil, nil
 	}
 	stored, err := s.Images.StorePNG(payload.PNG)

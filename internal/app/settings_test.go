@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/ayangweb/EcoPaste/internal/capture"
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/settings"
 )
@@ -197,12 +198,12 @@ func TestSettingsModelAppliesCaptureOrder(t *testing.T) {
 	if err := model.Apply("capture.updateOrder", []string{"text", "files", "text"}); err != nil {
 		t.Fatal(err)
 	}
-	want := []settings.CaptureKind{
-		settings.CaptureText,
-		settings.CaptureFiles,
-		settings.CaptureImage,
-		settings.CaptureHTML,
-		settings.CaptureRTF,
+	want := []capture.Kind{
+		capture.Text,
+		capture.Files,
+		capture.Image,
+		capture.HTML,
+		capture.RTF,
 	}
 	got := store.Snapshot().Clipboard.Capture.Order
 	if len(got) != len(want) {

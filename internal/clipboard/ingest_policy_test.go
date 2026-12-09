@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/ayangweb/EcoPaste/internal/capture"
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ayangweb/EcoPaste/internal/storage"
@@ -25,7 +26,7 @@ func TestBuildItemSecretPolicyAcrossRepresentations(t *testing.T) {
 	for _, representation := range []struct {
 		name    string
 		payload Payload
-		order   []settings.CaptureKind
+		order   []capture.Kind
 		kind    database.Kind
 		subKind database.SubKind
 	}{
@@ -35,9 +36,9 @@ func TestBuildItemSecretPolicyAcrossRepresentations(t *testing.T) {
 		{name: "files", payload: Payload{Files: []string{file}, HTML: "<b>content</b>", PNG: pngBytes}, kind: database.KindFiles},
 		{name: "image", payload: Payload{PNG: pngBytes, HTML: "<b>content</b>"}, kind: database.KindImage},
 		{name: "text first", payload: Payload{Files: []string{file}, PNG: pngBytes, HTML: "<b>content</b>"},
-			order: []settings.CaptureKind{settings.CaptureText}, kind: database.KindText},
+			order: []capture.Kind{capture.Text}, kind: database.KindText},
 		{name: "rtf first", payload: Payload{HTML: "<b>content</b>", RTF: "{\\rtf1 content}", PNG: pngBytes},
-			order: []settings.CaptureKind{settings.CaptureRTF}, kind: database.KindText, subKind: database.SubRTF},
+			order: []capture.Kind{capture.RTF}, kind: database.KindText, subKind: database.SubRTF},
 	} {
 		for _, collect := range []bool{false, true} {
 			for _, sensitive := range []bool{false, true} {

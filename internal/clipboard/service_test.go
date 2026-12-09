@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ayangweb/EcoPaste/internal/capture"
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ayangweb/EcoPaste/internal/sourceapp"
@@ -215,7 +216,7 @@ func TestSecretCapturePolicy(t *testing.T) {
 
 func TestCaptureOrder(t *testing.T) {
 	cfg := settings.Default().Clipboard
-	cfg.Capture.Order = []settings.CaptureKind{settings.CaptureRTF, settings.CaptureHTML, settings.CaptureText}
+	cfg.Capture.Order = []capture.Kind{capture.RTF, capture.HTML, capture.Text}
 	svc, db, _ := testService(t, cfg)
 	ctx := context.Background()
 	payload := Payload{Text: "plain", HTML: "<b>html</b>", RTF: "{\\rtf1 rtf}"}
@@ -286,13 +287,13 @@ func TestCaptureFiles(t *testing.T) {
 func TestCaptureCachesIconsOnlyForAcceptedFileRepresentation(t *testing.T) {
 	for _, test := range []struct {
 		name    string
-		order   []settings.CaptureKind
+		order   []capture.Kind
 		blocked bool
 		kind    database.Kind
 	}{
 		{name: "files", kind: database.KindFiles},
-		{name: "text preferred", order: []settings.CaptureKind{settings.CaptureText}, kind: database.KindText},
-		{name: "image preferred", order: []settings.CaptureKind{settings.CaptureImage}, kind: database.KindImage},
+		{name: "text preferred", order: []capture.Kind{capture.Text}, kind: database.KindText},
+		{name: "image preferred", order: []capture.Kind{capture.Image}, kind: database.KindImage},
 		{name: "capture blocked", blocked: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {

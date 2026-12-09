@@ -1,8 +1,6 @@
 package settings
 
-import (
-	"slices"
-)
+import "github.com/ayangweb/EcoPaste/internal/capture"
 
 // Settings mirrors config/settings.json. Omitted fields take their defaults.
 type Settings struct {
@@ -71,55 +69,9 @@ type Clipboard struct {
 }
 
 type Capture struct {
-	MaxTextMB  uint32        `json:"maxTextMb"`
-	MaxImageMB uint32        `json:"maxImageMb"`
-	Order      []CaptureKind `json:"order"`
-}
-
-type CaptureKind string
-
-const (
-	CaptureFiles CaptureKind = "files"
-	CaptureImage CaptureKind = "image"
-	CaptureHTML  CaptureKind = "html"
-	CaptureRTF   CaptureKind = "rtf"
-	CaptureText  CaptureKind = "text"
-)
-
-// DefaultCaptureOrder ranks representations from most specific to plain text.
-func DefaultCaptureOrder() []CaptureKind {
-	return []CaptureKind{CaptureFiles, CaptureImage, CaptureHTML, CaptureRTF, CaptureText}
-}
-
-// IsCaptureKind reports whether value names a supported pasteboard
-// representation.
-func IsCaptureKind(value CaptureKind) bool {
-	switch value {
-	case CaptureFiles, CaptureImage, CaptureHTML, CaptureRTF, CaptureText:
-		return true
-	}
-	return false
-}
-
-// NormalizeCaptureOrder keeps valid kinds once in their configured order,
-// then appends any missing defaults so every supported kind remains
-// reachable.
-func NormalizeCaptureOrder(order []CaptureKind) []CaptureKind {
-	defaults := DefaultCaptureOrder()
-	normalized := make([]CaptureKind, 0, len(defaults))
-	for _, kind := range order {
-		if !IsCaptureKind(kind) || slices.Contains(normalized, kind) {
-			continue
-		}
-		normalized = append(normalized, kind)
-	}
-	for _, kind := range defaults {
-		if slices.Contains(normalized, kind) {
-			continue
-		}
-		normalized = append(normalized, kind)
-	}
-	return normalized
+	MaxTextMB  uint32         `json:"maxTextMb"`
+	MaxImageMB uint32         `json:"maxImageMb"`
+	Order      []capture.Kind `json:"order"`
 }
 
 type Content struct {
@@ -250,7 +202,7 @@ func Default() Settings {
 		Clipboard: Clipboard{
 			Capture: Capture{
 				MaxTextMB: 4, MaxImageMB: 100,
-				Order: DefaultCaptureOrder(),
+				Order: capture.DefaultOrder(),
 			},
 			Content: Content{
 				AutoPaste:           AutoPasteDoubleClickPaste,

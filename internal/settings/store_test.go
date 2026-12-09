@@ -9,6 +9,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/ayangweb/EcoPaste/internal/capture"
 )
 
 func TestOpenCreatesDefaults(t *testing.T) {
@@ -178,7 +180,7 @@ func TestUpdateDeepMergesObjectsAndReplacesArrays(t *testing.T) {
 	if !next.General.AutoStart || !next.General.TrayIcon {
 		t.Errorf("general = %+v", next.General)
 	}
-	if len(next.Clipboard.Capture.Order) != 1 || next.Clipboard.Capture.Order[0] != CaptureText {
+	if len(next.Clipboard.Capture.Order) != 1 || next.Clipboard.Capture.Order[0] != capture.Text {
 		t.Errorf("capture order = %v", next.Clipboard.Capture.Order)
 	}
 }
@@ -239,8 +241,8 @@ func TestSnapshotAndUpdateResultsDoNotAliasStore(t *testing.T) {
 		t.Fatal(err)
 	}
 	snapshot := store.Snapshot()
-	snapshot.Clipboard.Capture.Order[0] = CaptureText
-	if got := store.Snapshot().Clipboard.Capture.Order[0]; got != CaptureFiles {
+	snapshot.Clipboard.Capture.Order[0] = capture.Text
+	if got := store.Snapshot().Clipboard.Capture.Order[0]; got != capture.Files {
 		t.Errorf("capture order aliased store: %q", got)
 	}
 
@@ -248,8 +250,8 @@ func TestSnapshotAndUpdateResultsDoNotAliasStore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	updated.Clipboard.Capture.Order[0] = CaptureHTML
-	if got := store.Snapshot().Clipboard.Capture.Order[0]; got != CaptureFiles {
+	updated.Clipboard.Capture.Order[0] = capture.HTML
+	if got := store.Snapshot().Clipboard.Capture.Order[0]; got != capture.Files {
 		t.Errorf("update result aliased store: %q", got)
 	}
 }

@@ -7,6 +7,7 @@ import (
 
 	"sync"
 
+	"github.com/ayangweb/EcoPaste/internal/capture"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ebitengine/purego/objc"
@@ -26,16 +27,16 @@ var (
 )
 
 func settingsCaptureTitle(key string) (string, bool) {
-	switch key {
-	case "files":
+	switch capture.Kind(key) {
+	case capture.Files:
 		return i18n.T(i18n.KindFiles), true
-	case "image":
+	case capture.Image:
 		return i18n.T(i18n.KindImage), true
-	case "html":
+	case capture.HTML:
 		return i18n.T(i18n.SettingsCaptureHTML), true
-	case "rtf":
+	case capture.RTF:
 		return i18n.T(i18n.SettingsCaptureRTF), true
-	case "text":
+	case capture.Text:
 		return i18n.T(i18n.SettingsCaptureText), true
 	}
 	return "", false
@@ -44,25 +45,16 @@ func settingsCaptureTitle(key string) (string, bool) {
 // normalizedCaptureOrder resolves the persisted capture order into a complete,
 // duplicate-free key list.
 func normalizedCaptureOrder(values presentation.SettingsValues) []string {
-	order := make([]string, 0, 5)
-	seen := map[string]struct{}{}
-	for _, key := range values.CaptureOrder {
-		if _, ok := settingsCaptureTitle(key); !ok {
-			continue
-		}
-		if _, ok := seen[key]; ok {
-			continue
-		}
-		seen[key] = struct{}{}
-		order = append(order, key)
+	kinds := make([]capture.Kind, len(values.CaptureOrder))
+	for i, value := range values.CaptureOrder {
+		kinds[i] = capture.Kind(value)
 	}
-	for _, key := range []string{"files", "image", "html", "rtf", "text"} {
-		if _, ok := seen[key]; ok {
-			continue
-		}
-		order = append(order, key)
+	order := capture.NormalizeOrder(kinds)
+	result := make([]string, len(order))
+	for i, kind := range order {
+		result[i] = string(kind)
 	}
-	return order
+	return result
 }
 
 func (v *SettingsView) selectedCaptureKey() string {

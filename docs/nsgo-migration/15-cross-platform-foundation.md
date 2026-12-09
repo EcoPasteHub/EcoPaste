@@ -60,7 +60,7 @@
 | 2 | NSGo 登录启动 | 查询/设置/复核顺序、无变化跳过、未生效/取消、设置持久化与启动/备份入口 | 已实施，签名安装包重新登录待验收 |
 | 3 | 历史与拖拽展示契约 | 所有 props/事件类型同步改名、历史/文件/预览/拖拽回归、纯数据依赖图 | 已实施，原生像素基线一致 |
 | 4 | 设置展示契约 | 设置值、来源应用选择、快捷键接受/拒绝事件、原生控件 reconciliation | 已实施，隔离设置交互通过 |
-| 5 | 采集格式与优先级 | 空/部分/重复/未知值/幂等、业务采集选择、原生设置排序、叶子依赖 | 待实施 |
+| 5 | 采集格式与优先级 | 空/部分/重复/未知值/幂等、业务采集选择、原生设置排序、叶子依赖 | 已实施，自动验证通过 |
 
 每项完成后先运行 `gofmt`、`go vet ./...`、`go test ./...`；涉及并发追加 `CGO_ENABLED=1 go test -race ./...`；涉及 NSGo/原生 UI 追加 `nsgo check/test/build cmd/ecopaste`，使用与依赖一致的 v0.5.0 CLI。构建使用开发 bundle ID 和独立数据目录。根据涉及路径操作 macOS 实际流程，明确区分自动化测试、原生程序验证与人工/物理验收。
 
@@ -103,3 +103,10 @@
 - `SettingsValues`、`SettingsApp`、`SettingsAppSelection`、`SettingsGroup`、`SettingsChange` 归属 `internal/presentation`。设置服务和 UI 直接使用公共类型，AppKit 负责控件、调度和原生窗口；新包仍无 imports。
 - 五个结构体字段与基线一致，23 个现有文件的归一化 AST 除类型归属/imports 外一致；没有改变数据格式、事件名或控件行为。`shortcutAccepted`、`sourceApps.mode` 和捕获优先级事件的发送端/断言端同步使用公共类型，没有 macOS 别名。
 - 全仓 Go vet/test/race、gofmt/diff 检查、NSGo check/test/build 通过。原生测试覆盖控件路径/加载值、来源应用选择与增删重排、重复值 reconciliation、快捷键录制与确认。隔离开发包实际完成 `Alt+J` 接受、重复 `Alt+X` 拒绝及失焦恢复、文本大小 4→5、优先级文件下移、来源应用模式变更和页面切换后状态保留；独立 settings 文件确认成功值已持久化、被拒快捷键未写入。退出成功，无测试进程残留。
+
+### 5 · 采集格式与优先级
+
+- 将采集表示类型、默认顺序、有效类型判断与去重/补全规则从 `settings` 移到无平台依赖的 `internal/capture`；设置配置、剪贴板采集、app 设置模型与 macOS 设置控件共用同一词汇和规范化逻辑。没有新增平台实现或依赖。
+- `settings.json` 仍以相同字符串值保存顺序；Store 对传入的当前格式仍逐项校验，规范化仍在采集和 UI 使用边界执行，保留原有部分值、重复值及未知值处理语义。原生控件继续使用字符串事件值，仅把共享领域类型用于排序规则与标签判定。
+- 迁入的测试覆盖空/默认/自定义/部分/重复/未知输入、幂等性、不修改输入、独立默认存储；AppKit 测试覆盖原生列表排序、选中项保持和事件回传。`gofmt`（仓库中实际存在的 Go 文件）、`git diff --check`、全仓 `CGO_ENABLED=0 go vet ./...`、`CGO_ENABLED=0 go test ./...`、`CGO_ENABLED=1 go test -race ./...`、NSGo v0.5.0 `check/test` 与开发身份 build 均通过。`nsgo test` 没有场景；本次未单独做物理键盘/鼠标验收。
+- 配置字段类型从本地字符串别名改为 `capture.Kind`，其底层仍是字符串，JSON 值和结构不变；应用仍只支持并验证 macOS，不据此宣称 Windows/Linux 构建或验收通过。
