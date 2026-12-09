@@ -1,0 +1,76 @@
+# 15 · 跨平台架构准备
+
+## 目标与检查基线
+
+2026-12-09 从 `27bcc947` 检查当前全部 Go 包、入口、构建配置和两轮自定义代码审计。当前仍只构建、运行和验收 macOS；准备跨平台意味着减少可避免的平台耦合，不代表 Windows/Linux 已可构建或功能通过。
+
+本轮用户明确授权按功能模块修改、验证、提交并推送到 `refactor/nsgo-migration`。此授权只覆盖本文的架构准备，不改变仓库默认保留工作区供审阅的 Git 规则。
+
+判断依据：
+
+- 业务模块继续通过消费方定义的窄接口使用平台能力，不增加全应用 `Platform` 总接口或空后端。
+- 官方服务可通过生命周期与异步状态合理接入时，优先调整调用流程，而非因签名不同继续重复实现。
+- 只有已被 app、UI、原生层共同消费的纯数据和规则提前公共化；原生绘制、线程和交互语义留在 AppKit 层。
+- 不升级依赖、不改变数据格式、不增加 Windows/Linux 实现，也不引入跨平台 UI 框架。
+
+## 当前能力与边界
+
+| 模块/能力 | 当前实现与性质 | 本轮决定 |
+| --- | --- | --- |
+| 剪贴板业务 | `internal/clipboard`：格式选择、去重、敏感检测、回环保护、清理，无 AppKit 导入 | 保留通用核心；现有 `Source` / `Writer` 已是合适扩展点 |
+| 剪贴板系统访问 | `native/macos/pasteboard.go`：同步多表示读取、文件对象、写回与 changeCount | 保留。NSGo 的异步快照/写入不能直接接入当前“写回后注入粘贴”时序；未来平台实现现有接口 |
+| 来源应用 | `sourceapp` 权限词汇和策略通用；`NSWorkspace` 抓取瞬间前台应用、运行中应用观察属于 macOS | 保留。Passwords/Keychain 默认规则继续作为 macOS 策略，不制作通用应用发现接口 |
+| 全局快捷键 | EcoPaste 自建 Carbon 注册、回调与解绑；NSGo v0.5.0 已有注册状态和 owner 生命周期 | 采用 NSGo。按 owner 释放/重建实现录制暂停，观察每个注册状态保留错误反馈与失败回滚 |
+| 快捷键录制与显示 | NSEvent 键码、本地监听、Command glyph 和统一输入框 | 保留原生控件。仅在注册边界把存储键名转换为 NSGo 支持的键名 |
+| 登录启动 | EcoPaste 自建 `SMAppService`；NSGo 已有平台服务 | 采用 `desktop.SetLaunchAtLogin` / `LaunchAtLogin`，读后校验，失败不持久化开关 |
+| 采集格式优先级 | `settings` 定义五类表示与规范化，原生设置页重复维护相同规则 | 抽成无依赖领域叶子包，settings、clipboard、app、native 共用 |
+| 历史/预览/拖拽数据 | app/UI 的纯数据接口借用了 darwin-only `macos.HistoryFile` / `DragPayload` 等类型 | 移到纯 Go 展示契约包；原生视图直接消费，不留 macos 类型别名 |
+| 设置展示数据与事件 | `SettingsValues` 等纯数据位于 macOS 渲染包，app/UI 直接使用 | 转移到同一展示契约包；控件、事件调度和设置持久化各留原层 |
+| 数据库 | `database/sql` + `modernc.org/sqlite`；schema、FTS5、单写 worker、元数据规则通用 | 保留，无需重新封装数据库接口 |
+| 设置与存储 | 当前格式、patch/merge、哈希资源路径、图片缩放和清理通用 | 保留；构建身份、系统根目录和文件原子替换另有平台边界，见下文 |
+| 备份 | 标准库 ZIP、x/crypto 加密与应用容器契约，无原生 UI 依赖 | 保留通用格式和流程，文件选择器/密码输入留原生层 |
+| 日志与缓存 | slog/lumberjack、异步队列、保留策略、有界缓存 | 已复用成熟库；其余为产品策略和资源所有权，不为减少行数替换 |
+| 国际化 | go-i18n 消息目录 + NSGo locale/catalog | 已复用成熟方案，保留 |
+| 菜单/托盘/主题/更新 | 已接入 NSGo desktop/core 服务，macOS 更新由 Sparkle 负责 | 保留当前接入；平台自己的菜单角色、图标与更新 UI 不提前泛化 |
+| 面板/预览/设置 UI | NSGo 窗口壳 + NSPanel、NSTableView、NSPopover、原生控件、统一 Transition | 保留 macOS 原生渲染；未来 renderer 复用业务和数据契约，不共享 AppKit 视图 |
+| 权限、粘贴注入、音效 | AX/FDA/TCC、CGEvent Command-V、NSSound | 保留 macOS 特性；即时权限复核与输入注入之间不插入异步查询 |
+| 单实例/窗口状态 | flock + SIGUSR1，AppKit screen points | 保留当前实现，未来平台有实际需要时再定义消费方接口与坐标约定 |
+
+## NSGo 官方能力复核
+
+固定依赖仍是 **NSGo v0.5.0**。依据该 tag 的 `desktop/app.go`、`core/window.go`、`core/reactive.go`、`internal/platform/macos/hotkey.go`、`internal/platform/macos/login.go`、`nsgotest/nsgotest.go` 和对应测试：
+
+- `desktop.RegisterHotKey` 返回 `HotKey`，`State()` 可观察 `Pending`、`Registered`、`Taken`、`Unsupported`。状态足以区分逐键占用和不支持；不需要复制 Carbon 错误码和处理器。
+- 注册跟随当前 owner；`Scope.Child` + `child.Run` 使绑定归属明确，`Dispose` 自动解绑。录制时释放 owner、结束时创建新 owner，即可复用官方生命周期。动作本来就在 NSGo 图 goroutine，不需要自定义 Carbon → `Post` 回调桥接。
+- 设置编辑目前已在 worker 中执行，可以把操作投递到图线程并等待注册状态；启动等图线程调用必须直接异步启动，不能阻塞图线程。需要取消、超时和过期回复防护。
+- NSGo 的键名归一化不覆盖 `ArrowUp/Down/Left/Right`、`Esc`；当前存储名继续有效，在注册边界映射为 `up/down/left/right/escape`。这是当前两种 API 的适配，不是旧数据兼容层。
+- `SetLaunchAtLogin` 和随后的 `LaunchAtLogin` 在平台队列中顺序处理；查询实际状态可检测未能生效，避免静默保存成功。先查询可跳过无变化的注册操作。
+- macOS `SMAppService` 的“需要用户批准”原实现视为成功，NSGo 查询只把已启用视为 true。本轮采用“实际未启用则提示去系统登录项处理，保留原开关”的语义，不能声称直接 bool API 仍能区分所有系统失败原因。
+
+此前 [12](./12-custom-code-replacement-audit.md) / [14](./14-custom-code-replacement-audit-round2.md) 以同步 API 与全部细节不变为替换前提，故保留热键和自启。本轮通过调整编排满足实际行为，相关保留结论以本文的实施记录为准；其他能力仍按具体语义评估。
+
+官方源码入口：<https://github.com/nsgo-dev/nsgo/tree/v0.5.0>。本轮不修改 NSGo 内部代码，也不访问其未公开 API。
+
+## 实施顺序
+
+| 顺序 | 独立模块 | 验证重点 | 状态 |
+| --- | --- | --- | --- |
+| 1 | NSGo 全局快捷键 | 动作图线程归属、逐键失败、修改回滚、清空、暂停/恢复、退出取消、别名映射 | 待实施 |
+| 2 | NSGo 登录启动 | 查询/设置/复核顺序、无变化跳过、未生效/取消、设置持久化与启动/备份入口 | 待实施 |
+| 3 | 历史与拖拽展示契约 | 所有 props/事件类型同步改名、历史/文件/预览/拖拽回归、纯数据依赖图 | 待实施 |
+| 4 | 设置展示契约 | 设置值、来源应用选择、快捷键接受/拒绝事件、原生控件 reconciliation | 待实施 |
+| 5 | 采集格式与优先级 | 空/部分/重复/未知值/幂等、业务采集选择、原生设置排序、叶子依赖 | 待实施 |
+
+每项完成后先运行 `gofmt`、`go vet ./...`、`go test ./...`；涉及并发追加 `CGO_ENABLED=1 go test -race ./...`；涉及 NSGo/原生 UI 追加 `nsgo check/test/build cmd/ecopaste`，使用与依赖一致的 v0.5.0 CLI。构建使用开发 bundle ID 和独立数据目录。根据涉及路径操作 macOS 实际流程，明确区分自动化测试、原生程序验证与人工/物理验收。
+
+## 后续平台接入时才处理的事项
+
+- `renameio/v2 v2.0.2` 的 README 明确不在 Windows 导出功能。当前设置、备份和存储虽然没有 AppKit 依赖，仍不能据此宣称可直接在 Windows 构建；届时评估成熟原子替换实现，保留当前 macOS 的写入可靠性。
+- `storage.Mode` 当前根据 `.app/Contents/MacOS`、bundle ID 和开发构建标记隔离 dev/prod。未来平台的打包事实由启动装配层提供，不能提前删除开发数据保护或改动数据根契约。
+- 历史中的外部文件路径、来源应用 ID 和窗口坐标分别属于来源主机、平台应用标识、AppKit 坐标；备份格式可复用不等于外部资源与窗口状态可跨系统直接使用。当前不新增路径格式探测、旧数据转换或迁移。
+- 原生通告的 `NoticeAction` 明确在 AppKit 主线程执行，`NoticeHandle` 又持有 host/epoch 生命周期；本轮不把它们假装成纯数据合同。未来如果其他 UI 真正需要，再划分通知状态与 renderer 所有权。
+- 不追加 Windows/Linux 构建目标、平台依赖或空 stub；实际引入平台时再按核心、系统服务、原生 UI、发布链路逐层验收。
+
+## 实施与验证记录
+
+本节随每个模块完成更新。尚未执行的检查和人工验收不标记通过。

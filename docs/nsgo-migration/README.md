@@ -9,7 +9,7 @@
 - 现有 Rust 侧约 22,580 行、前端约 20,687 行。剪贴板、数据库、设置、备份、窗口和系统集成等核心能力都在 Rust，不能直接复用为 NSGo 组件。
 - 推荐路线是 **Go 重写核心 + NSGo 负责应用结构/状态/布局 + AppKit 原生控件负责 macOS UI**，而不是把 Rust 作为 sidecar 或 cgo 静态库长期保留。
 - 迁移必须分阶段进行。旧实现统一查阅 [pre-refactor-tauri-v2](https://github.com/ayangweb/EcoPaste/tree/pre-refactor-tauri-v2)，当前分支不再保留旧栈副本。
-- 当前阶段只保证 macOS。Windows/Linux 旧代码不保留在仓库，需要时从上述历史分支或 git history 查看；新架构不新增跨平台抽象。
+- 当前阶段只保证 macOS，同时按 [跨平台架构准备](./15-cross-platform-foundation.md) 复用 NSGo 系统能力、分离通用规则与数据契约。Windows/Linux 具体适配暂不实现；旧代码需要时从上述历史分支或 git history 查看。
 
 ## 文档索引
 
@@ -27,6 +27,7 @@
 | [12-custom-code-replacement-audit.md](./12-custom-code-replacement-audit.md) | 自定义实现与 NSGo/成熟方案的逐模块替换审计、保留理由与验证边界 |
 | [13-missing-file-presentation.md](./13-missing-file-presentation.md) | 文件丢失后的历史图标保留、Kubai 回退与原生删除线 |
 | [14-custom-code-replacement-audit-round2.md](./14-custom-code-replacement-audit-round2.md) | 第二轮自定义实现复核、已替换项、保留理由与验证边界 |
+| [15-cross-platform-foundation.md](./15-cross-platform-foundation.md) | 当前模块的平台边界、NSGo 复用评估、公共契约与分模块调整验证 |
 
 ## 证据来源
 
