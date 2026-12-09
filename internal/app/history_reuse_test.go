@@ -9,8 +9,8 @@ import (
 
 	"github.com/ayangweb/EcoPaste/internal/clipboard"
 	"github.com/ayangweb/EcoPaste/internal/database"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
-	"github.com/ayangweb/EcoPaste/internal/ui"
 )
 
 func TestInternalReuseDoesNotUpdateUsageOrOrder(t *testing.T) {
@@ -64,7 +64,7 @@ func TestInternalReuseDoesNotUpdateUsageOrOrder(t *testing.T) {
 			if after.UseCount != before.UseCount || !after.UpdatedAt.Equal(before.UpdatedAt) || !after.CreatedAt.Equal(before.CreatedAt) {
 				t.Fatalf("usage before=%+v after=%+v", before, after)
 			}
-			page, err := model.List(ctx, ui.HistoryQuery{Limit: 10})
+			page, err := model.List(ctx, presentation.HistoryQuery{Limit: 10})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -136,7 +136,7 @@ func TestExternalDuplicateMovesOnlyForUsageBasedSorts(t *testing.T) {
 			if id, changed, err := service.Capture(ctx, clipboard.Payload{Text: "older"}, clipboard.SourceApp{}); err != nil || !changed || id != olderID {
 				t.Fatalf("duplicate capture id=%q changed=%t err=%v", id, changed, err)
 			}
-			page, err := model.List(ctx, ui.HistoryQuery{Limit: 10})
+			page, err := model.List(ctx, presentation.HistoryQuery{Limit: 10})
 			if err != nil {
 				t.Fatal(err)
 			}

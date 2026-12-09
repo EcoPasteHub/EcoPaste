@@ -20,7 +20,7 @@ type stubHistoryModel struct {
 	HistoryModel
 	hideAfter   bool
 	err         error
-	preview     HistoryPreview
+	preview     presentation.HistoryPreview
 	previewErr  error
 	pasteErr    error
 	pastes      int
@@ -47,11 +47,11 @@ func (s *stubHistoryModel) SendPaste() error {
 
 func (s *stubHistoryModel) NeedsAccessibility(error) bool { return s.accessError }
 
-func (s *stubHistoryModel) PanelOptions() HistoryPanelOptions {
-	return HistoryPanelOptions{Behavior: presentation.PanelBehavior{Paste: s.clickPaste}}
+func (s *stubHistoryModel) PanelOptions() presentation.HistoryPanelOptions {
+	return presentation.HistoryPanelOptions{Behavior: presentation.PanelBehavior{Paste: s.clickPaste}}
 }
 
-func (s *stubHistoryModel) Preview(context.Context, string) (HistoryPreview, error) {
+func (s *stubHistoryModel) Preview(context.Context, string) (presentation.HistoryPreview, error) {
 	return s.preview, s.previewErr
 }
 
@@ -313,7 +313,7 @@ func TestItemActionsPastePermissionFailureOffersRecovery(t *testing.T) {
 }
 
 func TestItemActionsPreviewPublishesEnabledContent(t *testing.T) {
-	model := &stubHistoryModel{preview: HistoryPreview{Enabled: true, Title: "hello", Text: "body"}}
+	model := &stubHistoryModel{preview: presentation.HistoryPreview{Enabled: true, Title: "hello", Text: "body"}}
 	h := newActionsHarness(t, model)
 	h.actions.showPreview("1")
 	h.waitSettled(t)

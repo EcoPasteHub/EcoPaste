@@ -12,7 +12,6 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/native/macos"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
-	"github.com/ayangweb/EcoPaste/internal/ui"
 )
 
 type historyModel struct {
@@ -60,7 +59,7 @@ func (m *historyModel) item(ctx context.Context, id string) (*database.Item, err
 	return item, nil
 }
 
-func (m *historyModel) List(ctx context.Context, q ui.HistoryQuery) (ui.HistoryPage, error) {
+func (m *historyModel) List(ctx context.Context, q presentation.HistoryQuery) (presentation.HistoryPage, error) {
 	cfg := m.clipboardConfig()
 	var groupID *string
 	if q.GroupID != "" {
@@ -75,18 +74,18 @@ func (m *historyModel) List(ctx context.Context, q ui.HistoryQuery) (ui.HistoryP
 		Offset:  q.Offset,
 	})
 	if err != nil {
-		return ui.HistoryPage{}, err
+		return presentation.HistoryPage{}, err
 	}
-	items := make([]ui.HistoryItem, 0, len(page.Items))
+	items := make([]presentation.HistoryItem, 0, len(page.Items))
 	for _, item := range page.Items {
 		if err := ctx.Err(); err != nil {
-			return ui.HistoryPage{}, err
+			return presentation.HistoryPage{}, err
 		}
 		row := m.historyItem(ctx, item, cfg)
 		row.CanDelete, row.DeleteConfirm = deletePolicy(item, cfg.Content)
 		items = append(items, row)
 	}
-	return ui.HistoryPage{Items: items, Total: page.Total, HasMore: page.HasMore}, nil
+	return presentation.HistoryPage{Items: items, Total: page.Total, HasMore: page.HasMore}, nil
 }
 
 // deletePolicy maps one row to its published category policy: normal,
@@ -138,10 +137,10 @@ func (m *historyModel) copyItem(ctx context.Context, id string, forcePlain bool)
 
 func (m *historyModel) Updates() <-chan struct{} { return m.runtime.changed }
 
-func (m *historyModel) PanelOptions() ui.HistoryPanelOptions {
+func (m *historyModel) PanelOptions() presentation.HistoryPanelOptions {
 	cfg := m.clipboardConfig()
 	mode := cfg.Content.AutoPaste
-	return ui.HistoryPanelOptions{
+	return presentation.HistoryPanelOptions{
 		Behavior: presentation.PanelBehavior{
 			ClearOnHide:  cfg.Search.ClearOnHide,
 			SpacePreview: cfg.Preview.SpaceEnabled,
@@ -164,7 +163,7 @@ func displayOf(cfg settings.Clipboard) presentation.PanelDisplay {
 
 // OpenBehavior resolves the configured panel-open selections into the
 // list's initial filter and group.
-func (m *historyModel) OpenBehavior() ui.HistoryOpenBehavior {
+func (m *historyModel) OpenBehavior() presentation.HistoryOpenBehavior {
 	window := m.clipboardConfig().Window
 	filter := "preserve"
 	switch window.SelectCategoryOnOpen {
@@ -195,7 +194,7 @@ func (m *historyModel) OpenBehavior() ui.HistoryOpenBehavior {
 	case strings.HasPrefix(window.SelectGroupOnOpen, "group:"):
 		group = strings.TrimPrefix(window.SelectGroupOnOpen, "group:")
 	}
-	return ui.HistoryOpenBehavior{
+	return presentation.HistoryOpenBehavior{
 		ScrollTop: window.ScrollToTopOnOpen,
 		Filter:    filter,
 		GroupID:   group,

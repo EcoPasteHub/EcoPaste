@@ -13,8 +13,8 @@ import (
 
 type historyListCall struct {
 	ctx    context.Context
-	query  HistoryQuery
-	result chan HistoryPage
+	query  presentation.HistoryQuery
+	result chan presentation.HistoryPage
 }
 
 type loadingModel struct {
@@ -25,14 +25,14 @@ type loadingModel struct {
 func (m *loadingModel) Groups(context.Context) ([]presentation.GroupOption, error) { return nil, nil }
 func (m *loadingModel) Updates() <-chan struct{}                                   { return nil }
 
-func (m *loadingModel) List(ctx context.Context, query HistoryQuery) (HistoryPage, error) {
-	call := historyListCall{ctx: ctx, query: query, result: make(chan HistoryPage, 1)}
+func (m *loadingModel) List(ctx context.Context, query presentation.HistoryQuery) (presentation.HistoryPage, error) {
+	call := historyListCall{ctx: ctx, query: query, result: make(chan presentation.HistoryPage, 1)}
 	m.calls <- call
 	select {
 	case page := <-call.result:
 		return page, nil
 	case <-ctx.Done():
-		return HistoryPage{}, ctx.Err()
+		return presentation.HistoryPage{}, ctx.Err()
 	}
 }
 
@@ -79,7 +79,7 @@ func TestHiddenHistoryDefersRefreshUntilOpen(t *testing.T) {
 	}
 	p.setVisible(true)
 	call := nextListCall(t, calls)
-	call.result <- HistoryPage{Items: []HistoryItem{{ID: "first", Title: "first"}}, Total: 1}
+	call.result <- presentation.HistoryPage{Items: []presentation.HistoryItem{{ID: "first", Title: "first"}}, Total: 1}
 	runHistoryPost(t, posts)
 	if got := p.items.GetUntracked(); len(got) != 1 || got[0].ID != "first" {
 		t.Fatalf("loaded items = %+v", got)
@@ -94,7 +94,7 @@ func TestHiddenHistoryDefersRefreshUntilOpen(t *testing.T) {
 	}
 	p.setVisible(true)
 	call = nextListCall(t, calls)
-	call.result <- HistoryPage{Items: []HistoryItem{{ID: "latest"}}, Total: 1}
+	call.result <- presentation.HistoryPage{Items: []presentation.HistoryItem{{ID: "latest"}}, Total: 1}
 	runHistoryPost(t, posts)
 	if got := p.items.GetUntracked(); len(got) != 1 || got[0].ID != "latest" {
 		t.Fatalf("reopened items = %+v", got)
@@ -188,7 +188,7 @@ func TestSearchCancelsOldQueryAndKeepsLatestTextOnHide(t *testing.T) {
 	if latest.query.Keyword != "new search" {
 		t.Fatalf("reopened keyword = %q", latest.query.Keyword)
 	}
-	latest.result <- HistoryPage{}
+	latest.result <- presentation.HistoryPage{}
 	runHistoryPost(t, posts)
 }
 
@@ -196,7 +196,7 @@ func TestFilterConsumesPendingSearchWithoutDuplicateOrMixedPages(t *testing.T) {
 	p, calls, posts, clock := newLoadingPanel(t)
 	p.setVisible(true)
 	first := nextListCall(t, calls)
-	first.result <- HistoryPage{Items: []HistoryItem{{ID: "old"}}, Total: 100, HasMore: true}
+	first.result <- presentation.HistoryPage{Items: []presentation.HistoryItem{{ID: "old"}}, Total: 100, HasMore: true}
 	runHistoryPost(t, posts)
 	p.handleListEvent("query", "latest")
 	serial := p.request.Load()
@@ -218,7 +218,7 @@ func TestFilterConsumesPendingSearchWithoutDuplicateOrMixedPages(t *testing.T) {
 	if p.request.Load() != serial {
 		t.Fatal("selecting the current filter repeated its query")
 	}
-	filtered.result <- HistoryPage{}
+	filtered.result <- presentation.HistoryPage{}
 	runHistoryPost(t, posts)
 }
 
@@ -244,7 +244,7 @@ func TestNewLoadCancelsPreviousRequestAndDisposeCancelsLast(t *testing.T) {
 
 func TestHistoryRowsAreMemoizedAcrossUnrelatedProps(t *testing.T) {
 	p, _, _, _ := newLoadingPanel(t)
-	p.items.Set([]HistoryItem{{ID: "first", Kind: "text", Title: "content"}})
+	p.items.Set([]presentation.HistoryItem{{ID: "first", Kind: "text", Title: "content"}})
 	node := p.node().(core.Native)
 	first := node.PropsFunc()["rows"].([]presentation.HistoryRow)
 	p.loading.Set(false)
@@ -257,7 +257,7 @@ func TestHistoryRowsAreMemoizedAcrossUnrelatedProps(t *testing.T) {
 	t.Cleanup(func() { i18n.SetLanguage("zh-CN") })
 	// The test root is not bound to the global language signal; a new item
 	// snapshot still has to invalidate the presentation memo.
-	p.items.Set([]HistoryItem{{ID: "second", Kind: "text", Title: "new"}})
+	p.items.Set([]presentation.HistoryItem{{ID: "second", Kind: "text", Title: "new"}})
 	third := node.PropsFunc()["rows"].([]presentation.HistoryRow)
 	if third[0].ID != "second" || third[0].Detail != "Text" {
 		t.Fatalf("updated presentation = %+v", third)

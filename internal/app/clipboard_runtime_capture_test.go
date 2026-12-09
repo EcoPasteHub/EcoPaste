@@ -8,9 +8,9 @@ import (
 
 	"github.com/ayangweb/EcoPaste/internal/clipboard"
 	"github.com/ayangweb/EcoPaste/internal/database"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ayangweb/EcoPaste/internal/storage"
-	"github.com/ayangweb/EcoPaste/internal/ui"
 )
 
 func TestCaptureKeepsFileIconsBeforeFirstHistoryList(t *testing.T) {
@@ -69,7 +69,7 @@ func TestCaptureKeepsFileIconsBeforeFirstHistoryList(t *testing.T) {
 				return nil
 			}
 			model := &historyModel{runtime: &clipboardRuntime{db: db, fileIconCache: reopened}}
-			page, err := model.List(ctx, ui.HistoryQuery{Limit: 10})
+			page, err := model.List(ctx, presentation.HistoryQuery{Limit: 10})
 			if err != nil || len(page.Items) != 1 || page.Items[0].ID != id {
 				t.Fatalf("first history list = %+v, err=%v", page, err)
 			}

@@ -64,6 +64,7 @@
 | 6 | 图像文件元数据 | 标准解码器注册、缺失/损坏/目录回退、列表与预览尺寸复用 | 已实施，存储与 app 回归通过 |
 | 7 | 快捷键录制规则 | 录音状态机、修饰键顺序、独立功能键、存储键名与 app 校验共用 | 已实施，纯逻辑与原生录制测试通过 |
 | 8 | 面板与分组展示契约 | 复用 `PanelDisplay`/`PanelBehavior`/`GroupOption`，删除 UI 重复结构 | 已实施，UI/app 设置与面板测试通过 |
+| 9 | 历史列表视图模型 | 历史查询/条目/预览/打开行为及行格式化移出 UI 包，app 业务模型不再依赖 UI 数据类型 | 已实施，presentation/app/UI 测试通过 |
 
 每项完成后先运行 `gofmt`、`go vet ./...`、`go test ./...`；涉及并发追加 `CGO_ENABLED=1 go test -race ./...`；涉及 NSGo/原生 UI 追加 `nsgo check/test/build cmd/ecopaste`，使用与依赖一致的 v0.5.0 CLI。构建使用开发 bundle ID 和独立数据目录。根据涉及路径操作 macOS 实际流程，明确区分自动化测试、原生程序验证与人工/物理验收。
 
@@ -131,3 +132,9 @@
 - 删除 `internal/ui` 中与 `internal/presentation` 重复的 `GroupOption`、`HistoryDisplay`、`HistorySearchBehavior`、`HistoryPreviewBehavior`、`HistoryClickBehavior`。分组结果直接使用 `presentation.GroupOption`，面板密度直接使用 `presentation.PanelDisplay`，点击/搜索/预览行为合并到 `presentation.PanelBehavior`（新增 `Paste` 字段供 UI 决定是否粘贴；原生面板忽略该字段）。
 - `HistoryPanelOptions` 只保留 `Behavior presentation.PanelBehavior` 与 `Display presentation.PanelDisplay`，app 的设置快照与 UI props 不再在两层间逐字段搬运。数据字段值与事件名保持不变。
 - `go test ./internal/ui ./internal/app ./internal/native/macos` 通过；面板行为测试覆盖每次 props 刷新都跟随设置，设置显示测试覆盖密度钳制和点击模式。未改变原生绘制或布局。
+
+### 9 · 历史列表视图模型
+
+- 将 `HistoryItem`、`HistoryPage`、`HistoryQuery`、`HistoryPreview`、`HistoryPanelOptions`、`HistoryOpenBehavior` 从 `internal/ui` 移到 `internal/presentation`；`internal/app` 的历史模型与查询测试直接使用公共类型，不再依赖 UI 包的数据定义。
+- 将 `historyRowAt`/`historyRows`、标题预览拆分、相对时间、类型标签、文件标题、打开选择和隐藏判定等纯展示逻辑迁到 `internal/presentation/history_view.go`。UI 包只保留 `HistoryModel` 接口、面板状态与 AppKit/NSGo 视图绑定，行转换可以供未来 renderer 复用。
+- `HistoryModel` 接口仍由消费方 `internal/ui` 定义，app 隐式实现；没有为了跨平台增加平台总接口。新增 presentation 测试覆盖时间桶、标题/预览拆分、类型标签、文件标题、打开选择与隐藏规则；`go test ./internal/presentation ./internal/ui ./internal/app` 与全仓测试通过。

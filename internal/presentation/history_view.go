@@ -1,4 +1,4 @@
-package ui
+package presentation
 
 import (
 	"path/filepath"
@@ -6,16 +6,16 @@ import (
 	"time"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
-	"github.com/ayangweb/EcoPaste/internal/presentation"
 )
 
-// hideAfterAction keeps a pinned panel visible even when an action asks
+// HideAfterAction keeps a pinned panel visible even when an action asks
 // to close the window after copy or paste.
-func hideAfterAction(pinned, requested bool) bool {
+func HideAfterAction(pinned, requested bool) bool {
 	return requested && !pinned
 }
 
-func groupExists(groups []presentation.GroupOption, id string) bool {
+// GroupExists reports whether groups contains id.
+func GroupExists(groups []GroupOption, id string) bool {
 	for _, group := range groups {
 		if group.ID == id {
 			return true
@@ -24,10 +24,10 @@ func groupExists(groups []presentation.GroupOption, id string) bool {
 	return false
 }
 
-// openSelection resolves the category and group the panel selects when it
+// OpenSelection resolves the category and group the panel selects when it
 // opens. A configured group wins over a category; "all groups" clears only
 // the group so a category setting still applies.
-func openSelection(opening HistoryOpenBehavior, filter, group string) (string, string) {
+func OpenSelection(opening HistoryOpenBehavior, filter, group string) (string, string) {
 	nextFilter, nextGroup := filter, group
 	if opening.Filter != "preserve" {
 		nextFilter = opening.Filter
@@ -43,8 +43,9 @@ func openSelection(opening HistoryOpenBehavior, filter, group string) (string, s
 	return nextFilter, nextGroup
 }
 
-func historyRowAt(item HistoryItem, now time.Time) presentation.HistoryRow {
-	title, preview := historyRowTitlePreview(item)
+// HistoryRowAt builds one row at now.
+func HistoryRowAt(item HistoryItem, now time.Time) HistoryRow {
+	title, preview := HistoryRowTitlePreview(item)
 	if title == "" {
 		title = kindName(item.Kind)
 	}
@@ -52,9 +53,9 @@ func historyRowAt(item HistoryItem, now time.Time) presentation.HistoryRow {
 	// timestamp; everything else stays out of the row.
 	detail := TypeName(item.Kind, item.SubKind)
 	if !item.CreatedAt.IsZero() {
-		detail += " · " + relativeTime(now, item.CreatedAt)
+		detail += " · " + RelativeTime(now, item.CreatedAt)
 	}
-	return presentation.HistoryRow{
+	return HistoryRow{
 		ID:             item.ID,
 		GroupID:        item.GroupID,
 		Kind:           item.Kind,
@@ -75,19 +76,20 @@ func historyRowAt(item HistoryItem, now time.Time) presentation.HistoryRow {
 	}
 }
 
-func historyRows(items []HistoryItem) []presentation.HistoryRow {
-	rows := make([]presentation.HistoryRow, len(items))
+// HistoryRows builds one page of rows with a single clock.
+func HistoryRows(items []HistoryItem) []HistoryRow {
+	rows := make([]HistoryRow, len(items))
 	now := time.Now()
 	for i, item := range items {
-		rows[i] = historyRowAt(item, now)
+		rows[i] = HistoryRowAt(item, now)
 	}
 	return rows
 }
 
-// historyRowTitlePreview splits a text summary into a headline and the
+// HistoryRowTitlePreview splits a text summary into a headline and the
 // remaining body, so cards show a clear hierarchy instead of one dense
 // block of copied text.
-func historyRowTitlePreview(item HistoryItem) (string, string) {
+func HistoryRowTitlePreview(item HistoryItem) (string, string) {
 	title := strings.TrimSpace(item.Title)
 	if item.Kind != "text" || title == "" || strings.TrimSpace(item.Note) != "" {
 		return title, ""
@@ -138,7 +140,8 @@ func TypeName(kind, subKind string) string {
 	return kindName(kind)
 }
 
-func relativeTime(now, then time.Time) string {
+// RelativeTime formats then relative to now for a list metadata line.
+func RelativeTime(now, then time.Time) string {
 	if then.IsZero() {
 		return ""
 	}

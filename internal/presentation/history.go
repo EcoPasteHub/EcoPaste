@@ -1,6 +1,8 @@
 // Package presentation defines data shared by app models and native views.
 package presentation
 
+import "time"
+
 // HistoryFile is one file entry a files card lists on its own line.
 type HistoryFile struct {
 	Name     string
@@ -83,4 +85,73 @@ type PanelDisplay struct {
 	ImageMaxHeight int
 	FileMaxCount   int
 	ShowOriginal   bool
+}
+
+// HistoryItem is one row the history list can show without knowing how
+// history is stored.
+type HistoryItem struct {
+	ID                  string
+	GroupID             string
+	Kind                string
+	SubKind             string
+	Title               string
+	SourceApp           string
+	SourceAppIcon       string
+	FileSummary         string
+	Note                string
+	ImagePath           string
+	ImageWidth          int
+	ImageHeight         int
+	Files               []HistoryFile
+	CreatedAt           time.Time
+	Favorite            bool
+	Pinned              bool
+	CanDelete           bool
+	DeleteConfirm       bool
+	NeedsFullDiskAccess bool
+}
+
+// HistoryPage is one page of history rows.
+type HistoryPage struct {
+	Items   []HistoryItem
+	Total   int64
+	HasMore bool
+}
+
+// HistoryQuery selects a page of history.
+type HistoryQuery struct {
+	Keyword string
+	Filter  string
+	GroupID string
+	Limit   int
+	Offset  int
+}
+
+// HistoryPreview is the full content behind one list row.
+type HistoryPreview struct {
+	Enabled             bool
+	Kind                string
+	Title               string
+	Meta                string
+	Text                string
+	RichText            string
+	RichFormat          string
+	ImagePath           string
+	NeedsFullDiskAccess bool
+}
+
+// HistoryPanelOptions contains the settings read whenever the panel props are
+// refreshed, so the app model can return them from one settings snapshot.
+type HistoryPanelOptions struct {
+	Behavior PanelBehavior
+	Display  PanelDisplay
+}
+
+// HistoryOpenBehavior selects the initial list state when the panel opens.
+// Filter is "preserve", "" (all), "favorite", "text", "image" or "files";
+// GroupID is "preserve", "" (all groups) or a group id.
+type HistoryOpenBehavior struct {
+	ScrollTop bool
+	Filter    string
+	GroupID   string
 }

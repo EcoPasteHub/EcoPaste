@@ -9,23 +9,23 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/native/macos"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/storage"
-	"github.com/ayangweb/EcoPaste/internal/ui"
 )
 
 var fullDiskAccessGranted = macos.FullDiskAccessGranted
 
-func (m *historyModel) Preview(ctx context.Context, id string) (ui.HistoryPreview, error) {
+func (m *historyModel) Preview(ctx context.Context, id string) (presentation.HistoryPreview, error) {
 	cfg := m.clipboardConfig()
 	if !cfg.Preview.SpaceEnabled {
-		return ui.HistoryPreview{}, nil
+		return presentation.HistoryPreview{}, nil
 	}
 	item, err := m.item(ctx, id)
 	if err != nil {
-		return ui.HistoryPreview{}, err
+		return presentation.HistoryPreview{}, err
 	}
 	redact := item.IsSensitive && cfg.Sensitive.RedactSecrets
-	preview := ui.HistoryPreview{Enabled: true, Kind: string(item.Kind)}
+	preview := presentation.HistoryPreview{Enabled: true, Kind: string(item.Kind)}
 	switch item.Kind {
 	case database.KindImage:
 		m.fillImagePreview(&preview, item)
@@ -38,7 +38,7 @@ func (m *historyModel) Preview(ctx context.Context, id string) (ui.HistoryPrevie
 	return preview, nil
 }
 
-func (m *historyModel) fillImagePreview(preview *ui.HistoryPreview, item *database.Item) {
+func (m *historyModel) fillImagePreview(preview *presentation.HistoryPreview, item *database.Item) {
 	preview.Title = i18n.T(i18n.PreviewTitleImage)
 	leading := ""
 	if item.Width != nil && item.Height != nil {
@@ -48,7 +48,7 @@ func (m *historyModel) fillImagePreview(preview *ui.HistoryPreview, item *databa
 	preview.ImagePath = m.runtime.images.OriginPath(item.Content)
 }
 
-func fillFilesPreview(preview *ui.HistoryPreview, item *database.Item) {
+func fillFilesPreview(preview *presentation.HistoryPreview, item *database.Item) {
 	files := clipboard.DecodeFiles(item.Content)
 	entries := describeFileEntries(files, item.FileTypes, filePreviewEntryLimit)
 	preview.Title = i18n.T(i18n.PreviewTitleFiles)
@@ -66,7 +66,7 @@ func fillFilesPreview(preview *ui.HistoryPreview, item *database.Item) {
 	}
 }
 
-func fillTextPreview(preview *ui.HistoryPreview, item *database.Item, redact bool) {
+func fillTextPreview(preview *presentation.HistoryPreview, item *database.Item, redact bool) {
 	preview.Title = i18n.T(i18n.PreviewTitleText)
 	preview.Text = previewText(item)
 	if item.SubKind != nil && !redact {
@@ -95,7 +95,7 @@ func previewMeta(item *database.Item, leading string) string {
 	}
 	label := leading
 	if label == "" || subKind != "" {
-		label = ui.TypeName(string(item.Kind), subKind)
+		label = presentation.TypeName(string(item.Kind), subKind)
 	}
 	parts := []string{label}
 	if item.Size != nil && item.Kind != database.KindImage {

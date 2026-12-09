@@ -20,7 +20,7 @@ type historyPanel struct {
 	ref     *core.Ref
 	notices *windowNotices
 
-	items   *core.Signal[[]HistoryItem]
+	items   *core.Signal[[]presentation.HistoryItem]
 	rows    *core.Memo[[]presentation.HistoryRow]
 	total   *core.Signal[int64]
 	loading *core.Signal[bool]
@@ -52,7 +52,7 @@ type historyPanel struct {
 func newHistoryPanel(cx *core.Scope, model HistoryModel, hide func()) *historyPanel {
 	p := &historyPanel{
 		cx: cx, ctx: cx.Context(), model: model, hide: hide, ref: &core.Ref{},
-		items:    core.NewSignalFunc(cx, []HistoryItem(nil), nil),
+		items:    core.NewSignalFunc(cx, []presentation.HistoryItem(nil), nil),
 		total:    core.NewSignal(cx, int64(0)),
 		loading:  core.NewSignal(cx, true),
 		hasMore:  core.NewSignal(cx, false),
@@ -67,13 +67,13 @@ func newHistoryPanel(cx *core.Scope, model HistoryModel, hide func()) *historyPa
 	p.notices.permissions = model
 	p.rows = core.NewMemoFunc(cx, func() []presentation.HistoryRow {
 		i18n.Watch(cx)
-		return historyRows(p.items.Get())
+		return presentation.HistoryRows(p.items.Get())
 	}, nil)
-	opening := HistoryOpenBehavior{Filter: "preserve", GroupID: "preserve"}
+	opening := presentation.HistoryOpenBehavior{Filter: "preserve", GroupID: "preserve"}
 	if model != nil {
 		opening = model.OpenBehavior()
 	}
-	p.filterValue, p.groupID = openSelection(opening, "", "")
+	p.filterValue, p.groupID = presentation.OpenSelection(opening, "", "")
 	p.actions = &itemActions{
 		cx: cx, ctx: p.ctx, model: model, ref: p.ref,
 		notices: p.notices, loading: p.loading, preview: p.preview,
@@ -183,7 +183,7 @@ func (p *historyPanel) load(keyword, activeFilter, groupID string, appendRows bo
 	p.cancelRequest = cancel
 	go func() {
 		defer cancel()
-		page, err := p.model.List(ctx, HistoryQuery{
+		page, err := p.model.List(ctx, presentation.HistoryQuery{
 			Keyword: keyword,
 			Filter:  activeFilter,
 			GroupID: groupID,
@@ -201,7 +201,7 @@ func (p *historyPanel) load(keyword, activeFilter, groupID string, appendRows bo
 				p.loading.Set(false)
 				return
 			}
-			next := make([]HistoryItem, 0, len(page.Items)+offset)
+			next := make([]presentation.HistoryItem, 0, len(page.Items)+offset)
 			if appendRows {
 				next = append(next, p.items.GetUntracked()...)
 			}
@@ -275,7 +275,7 @@ func (p *historyPanel) loadGroups(selectID string, reloadRows bool) {
 				p.filterValue = ""
 				p.group.Set(p.groupID)
 				p.filter.Set("")
-			} else if p.groupID != "" && !groupExists(nextGroups, p.groupID) {
+			} else if p.groupID != "" && !presentation.GroupExists(nextGroups, p.groupID) {
 				p.groupID = ""
 				p.group.Set("")
 			}
@@ -396,7 +396,7 @@ func (p *historyPanel) setVisible(visible bool) {
 		return
 	}
 	opening := p.model.OpenBehavior()
-	nextFilter, nextGroup := openSelection(opening, p.filterValue, p.groupID)
+	nextFilter, nextGroup := presentation.OpenSelection(opening, p.filterValue, p.groupID)
 	if nextFilter != p.filterValue {
 		p.filterValue = nextFilter
 		p.filter.Set(nextFilter)

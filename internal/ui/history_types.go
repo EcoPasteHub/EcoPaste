@@ -2,85 +2,15 @@ package ui
 
 import (
 	"context"
-	"time"
 
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 )
-
-// HistoryItem is one row the list can show without knowing how history
-// is stored.
-type HistoryItem struct {
-	ID                  string
-	GroupID             string
-	Kind                string
-	SubKind             string
-	Title               string
-	SourceApp           string
-	SourceAppIcon       string
-	FileSummary         string
-	Note                string
-	ImagePath           string
-	ImageWidth          int
-	ImageHeight         int
-	Files               []presentation.HistoryFile
-	CreatedAt           time.Time
-	Favorite            bool
-	Pinned              bool
-	CanDelete           bool
-	DeleteConfirm       bool
-	NeedsFullDiskAccess bool
-}
-
-// HistoryPage is one page of history rows.
-type HistoryPage struct {
-	Items   []HistoryItem
-	Total   int64
-	HasMore bool
-}
-
-// HistoryQuery selects a page of history.
-type HistoryQuery struct {
-	Keyword string
-	Filter  string
-	GroupID string
-	Limit   int
-	Offset  int
-}
-
-// HistoryPreview is the full content behind one list row.
-type HistoryPreview struct {
-	Enabled             bool
-	Kind                string
-	Title               string
-	Meta                string
-	Text                string
-	RichText            string
-	RichFormat          string
-	ImagePath           string
-	NeedsFullDiskAccess bool
-}
-
-// HistoryPanelOptions contains the settings read whenever the panel props are
-// refreshed, so the app model can return them from one settings snapshot.
-type HistoryPanelOptions struct {
-	Behavior presentation.PanelBehavior
-	Display  presentation.PanelDisplay
-}
-
-// HistoryOpenBehavior selects the initial list state when the panel opens.
-// Filter is "preserve", "" (all), "favorite", "text", "image" or "files";
-// GroupID is "preserve", "" (all groups) or a group id.
-type HistoryOpenBehavior struct {
-	ScrollTop bool
-	Filter    string
-	GroupID   string
-}
 
 // HistoryModel is the app service the history panel consumes. Copy
 // reports whether the panel should close after copying.
 type HistoryModel interface {
 	PermissionRequests
-	List(context.Context, HistoryQuery) (HistoryPage, error)
+	List(context.Context, presentation.HistoryQuery) (presentation.HistoryPage, error)
 	Copy(context.Context, string) (hide bool, err error)
 	CopyPlain(context.Context, string) (hide bool, err error)
 	Activate(context.Context, string) (paste bool, hide bool, err error)
@@ -96,15 +26,15 @@ type HistoryModel interface {
 	SaveImage(context.Context, string) error
 	Drag(context.Context, string) (presentation.DragPayload, error)
 	SaveNote(context.Context, string, string) error
-	Preview(context.Context, string) (HistoryPreview, error)
+	Preview(context.Context, string) (presentation.HistoryPreview, error)
 	Groups(context.Context) ([]presentation.GroupOption, error)
 	CreateGroup(context.Context, string) (*presentation.GroupOption, error)
 	RenameGroup(context.Context, string) (bool, error)
 	DeleteGroup(context.Context, string) (bool, error)
 	MoveToGroup(context.Context, string, string) error
 	ClearHistory(context.Context) error
-	PanelOptions() HistoryPanelOptions
-	OpenBehavior() HistoryOpenBehavior
+	PanelOptions() presentation.HistoryPanelOptions
+	OpenBehavior() presentation.HistoryOpenBehavior
 	OpenSettings(tab string)
 	Updates() <-chan struct{}
 }

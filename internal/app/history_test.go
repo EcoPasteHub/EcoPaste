@@ -14,9 +14,9 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/keystroke"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ayangweb/EcoPaste/internal/storage"
-	"github.com/ayangweb/EcoPaste/internal/ui"
 )
 
 func TestNeedsAccessibility(t *testing.T) {
@@ -55,11 +55,11 @@ func TestDeletePolicyHonorsProtectionSettings(t *testing.T) {
 	}
 	model := &historyModel{runtime: &clipboardRuntime{db: db}, store: store}
 
-	page, err := model.List(ctx, ui.HistoryQuery{Limit: 10})
+	page, err := model.List(ctx, presentation.HistoryQuery{Limit: 10})
 	if err != nil {
 		t.Fatal(err)
 	}
-	rows := map[string]ui.HistoryItem{}
+	rows := map[string]presentation.HistoryItem{}
 	for _, row := range page.Items {
 		rows[row.ID] = row
 	}
@@ -82,7 +82,7 @@ func TestDeletePolicyHonorsProtectionSettings(t *testing.T) {
 	}}}); err != nil {
 		t.Fatal(err)
 	}
-	page, err = model.List(ctx, ui.HistoryQuery{Limit: 10})
+	page, err = model.List(ctx, presentation.HistoryQuery{Limit: 10})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -11,9 +11,9 @@ import (
 
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ayangweb/EcoPaste/internal/storage"
-	"github.com/ayangweb/EcoPaste/internal/ui"
 )
 
 func TestDescribeFileEntries(t *testing.T) {
@@ -264,7 +264,7 @@ func TestFileImageFollowsFullDiskAccessChanges(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			setGranted(test.granted)
-			page, err := model.List(ctx, ui.HistoryQuery{Limit: 10})
+			page, err := model.List(ctx, presentation.HistoryQuery{Limit: 10})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -333,7 +333,7 @@ func TestFilePermissionRecoveryMatchesImagePaths(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			model, id := filePreviewModel(t, test.paths, test.types)
-			page, err := model.List(context.Background(), ui.HistoryQuery{Limit: 10})
+			page, err := model.List(context.Background(), presentation.HistoryQuery{Limit: 10})
 			if err != nil {
 				t.Fatal(err)
 			}

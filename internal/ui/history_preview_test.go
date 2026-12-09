@@ -10,7 +10,7 @@ import (
 )
 
 type previewResult struct {
-	content HistoryPreview
+	content presentation.HistoryPreview
 	err     error
 }
 
@@ -27,7 +27,7 @@ type previewModel struct {
 	ignoreCancellation bool
 }
 
-func (m *previewModel) Preview(ctx context.Context, id string) (HistoryPreview, error) {
+func (m *previewModel) Preview(ctx context.Context, id string) (presentation.HistoryPreview, error) {
 	call := previewCall{ctx: ctx, id: id, result: make(chan previewResult, 1)}
 	m.calls <- call
 	canceled := ctx.Done()
@@ -38,9 +38,9 @@ func (m *previewModel) Preview(ctx context.Context, id string) (HistoryPreview, 
 	case result := <-call.result:
 		return result.content, result.err
 	case <-canceled:
-		return HistoryPreview{}, ctx.Err()
+		return presentation.HistoryPreview{}, ctx.Err()
 	case <-m.stop:
-		return HistoryPreview{}, context.Canceled
+		return presentation.HistoryPreview{}, context.Canceled
 	}
 }
 
@@ -114,7 +114,7 @@ func TestPreviewSelectionCancelsSupersededRequest(t *testing.T) {
 	}
 	h.post(t)
 	h.assertUnchangedState(t)
-	second.result <- previewResult{content: HistoryPreview{Enabled: true, Title: "second"}}
+	second.result <- previewResult{content: presentation.HistoryPreview{Enabled: true, Title: "second"}}
 	h.post(t)
 	if got := h.panel.preview.GetUntracked(); !got.Active || got.Title != "second" {
 		t.Fatalf("latest preview = %+v", got)
@@ -188,7 +188,7 @@ func TestHiddenPanelDiscardsLatePreview(t *testing.T) {
 			if got := h.panel.preview.GetUntracked(); got.Active {
 				t.Error("hiding the panel kept its preview active")
 			}
-			call.result <- previewResult{content: HistoryPreview{Enabled: true, Title: "late"}}
+			call.result <- previewResult{content: presentation.HistoryPreview{Enabled: true, Title: "late"}}
 			h.post(t)
 			if got := h.panel.preview.GetUntracked(); got.Active {
 				t.Fatalf("late result activated hidden preview: %+v", got)
@@ -203,9 +203,9 @@ func TestCanceledPreviewLateResultCannotReplaceLatest(t *testing.T) {
 	first := h.next(t)
 	h.panel.actions.showPreview("second")
 	second := h.next(t)
-	second.result <- previewResult{content: HistoryPreview{Enabled: true, Title: "second"}}
+	second.result <- previewResult{content: presentation.HistoryPreview{Enabled: true, Title: "second"}}
 	h.post(t)
-	first.result <- previewResult{content: HistoryPreview{Enabled: true, Title: "first"}}
+	first.result <- previewResult{content: presentation.HistoryPreview{Enabled: true, Title: "first"}}
 	h.post(t)
 	h.assertUnchangedState(t)
 	if got := h.panel.preview.GetUntracked(); !got.Active || got.Title != "second" {
@@ -219,13 +219,13 @@ func TestStalePreviewResultKeepsLatestCancellation(t *testing.T) {
 	first := h.next(t)
 	h.panel.actions.showPreview("second")
 	second := h.next(t)
-	first.result <- previewResult{content: HistoryPreview{Enabled: true, Title: "first"}}
+	first.result <- previewResult{content: presentation.HistoryPreview{Enabled: true, Title: "first"}}
 	h.post(t)
 	h.panel.actions.clearPreview()
 	if second.ctx.Err() != context.Canceled {
 		t.Fatal("stale callback removed the latest request's cancellation")
 	}
-	second.result <- previewResult{content: HistoryPreview{Enabled: true, Title: "second"}}
+	second.result <- previewResult{content: presentation.HistoryPreview{Enabled: true, Title: "second"}}
 	h.post(t)
 	h.assertUnchangedState(t)
 	if got := h.panel.preview.GetUntracked(); got.Active {
@@ -237,7 +237,7 @@ func TestCompletedPreviewPublishesAfterContextReleased(t *testing.T) {
 	h := newPreviewHarness(t, false)
 	h.panel.actions.showPreview("completed")
 	call := h.next(t)
-	call.result <- previewResult{content: HistoryPreview{Enabled: true, Title: "completed", Text: "body"}}
+	call.result <- previewResult{content: presentation.HistoryPreview{Enabled: true, Title: "completed", Text: "body"}}
 	select {
 	case <-call.ctx.Done():
 	case <-time.After(2 * time.Second):

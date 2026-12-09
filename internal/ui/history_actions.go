@@ -49,7 +49,7 @@ func (a *itemActions) copy(id string, forcePlain bool) {
 				a.reportError(i18n.NoticeCopyFailed, err)
 				return
 			}
-			if hideAfterAction(*a.pinned, hideAfter) && a.hide != nil {
+			if presentation.HideAfterAction(*a.pinned, hideAfter) && a.hide != nil {
 				a.hide()
 				return
 			}
@@ -101,7 +101,7 @@ func (a *itemActions) activateWith(id string, failure i18n.Key, action func(cont
 				a.reportError(failure, err)
 				return
 			}
-			if hideAfterAction(*a.pinned, hideAfter) && a.hide != nil {
+			if presentation.HideAfterAction(*a.pinned, hideAfter) && a.hide != nil {
 				a.hide()
 			}
 			if paste {

@@ -4,11 +4,11 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
-	"github.com/ayangweb/EcoPaste/internal/ui"
 )
 
-func openBehaviorWith(t *testing.T, window map[string]any) ui.HistoryOpenBehavior {
+func openBehaviorWith(t *testing.T, window map[string]any) presentation.HistoryOpenBehavior {
 	t.Helper()
 	store, err := settings.Open(filepath.Join(t.TempDir(), settings.FileName))
 	if err != nil {

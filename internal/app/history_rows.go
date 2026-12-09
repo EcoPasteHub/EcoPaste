@@ -10,10 +10,9 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ayangweb/EcoPaste/internal/storage"
-	"github.com/ayangweb/EcoPaste/internal/ui"
 )
 
-func (m *historyModel) historyItem(ctx context.Context, item database.Item, cfg settings.Clipboard) ui.HistoryItem {
+func (m *historyModel) historyItem(ctx context.Context, item database.Item, cfg settings.Clipboard) presentation.HistoryItem {
 	row := m.historyItemBase(item)
 	switch item.Kind {
 	case database.KindText:
@@ -26,8 +25,8 @@ func (m *historyModel) historyItem(ctx context.Context, item database.Item, cfg 
 	return row
 }
 
-func (m *historyModel) historyItemBase(item database.Item) ui.HistoryItem {
-	row := ui.HistoryItem{
+func (m *historyModel) historyItemBase(item database.Item) presentation.HistoryItem {
+	row := presentation.HistoryItem{
 		ID:        item.ID,
 		Kind:      string(item.Kind),
 		CreatedAt: item.CreatedAt,
@@ -54,7 +53,7 @@ func (m *historyModel) historyItemBase(item database.Item) ui.HistoryItem {
 	return row
 }
 
-func fillTextRow(row *ui.HistoryItem, item database.Item, cfg settings.Clipboard) {
+func fillTextRow(row *presentation.HistoryItem, item database.Item, cfg settings.Clipboard) {
 	if item.Summary != nil {
 		row.Title = *item.Summary
 	}
@@ -63,7 +62,7 @@ func fillTextRow(row *ui.HistoryItem, item database.Item, cfg settings.Clipboard
 	}
 }
 
-func (m *historyModel) fillImageRow(row *ui.HistoryItem, item database.Item) {
+func (m *historyModel) fillImageRow(row *presentation.HistoryItem, item database.Item) {
 	if item.Width != nil && item.Height != nil {
 		row.Title = i18n.Tf(i18n.ImageSizeTitle, *item.Width, *item.Height)
 		row.ImageWidth = int(*item.Width)
@@ -77,10 +76,10 @@ func (m *historyModel) fillImageRow(row *ui.HistoryItem, item database.Item) {
 	}
 }
 
-func (m *historyModel) fillFilesRow(ctx context.Context, row *ui.HistoryItem, item database.Item, cfg settings.Clipboard) {
+func (m *historyModel) fillFilesRow(ctx context.Context, row *presentation.HistoryItem, item database.Item, cfg settings.Clipboard) {
 	files := clipboard.DecodeFiles(item.Content)
 	display := displayOf(cfg)
-	row.Title = ui.FileTitle(files, display.FileMaxCount)
+	row.Title = presentation.FileTitle(files, display.FileMaxCount)
 	entries := describeFileEntries(files, item.FileTypes, display.FileMaxCount)
 	row.FileSummary = fileSummary(entries, len(files))
 	// Keep the fallback metadata even for image previews: the source can

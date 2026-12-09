@@ -6,6 +6,7 @@ import (
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/native/macos"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 )
 
 func assertFullDiskAccessNotice(t *testing.T, notice macos.Notice) {
@@ -20,11 +21,11 @@ func assertFullDiskAccessNotice(t *testing.T, notice macos.Notice) {
 func TestFullDiskAccessListNoticeFollowsRequirementAndVisibility(t *testing.T) {
 	p, calls, posts, _ := newLoadingPanel(t)
 	recorder := p.notices.target.(*noticeRecorder)
-	denied := HistoryPage{
-		Items: []HistoryItem{{ID: "image", Kind: "files", NeedsFullDiskAccess: true}},
+	denied := presentation.HistoryPage{
+		Items: []presentation.HistoryItem{{ID: "image", Kind: "files", NeedsFullDiskAccess: true}},
 		Total: 3, HasMore: true,
 	}
-	complete := func(page HistoryPage) {
+	complete := func(page presentation.HistoryPage) {
 		t.Helper()
 		call := nextListCall(t, calls)
 		call.result <- page
@@ -48,7 +49,7 @@ func TestFullDiskAccessListNoticeFollowsRequirementAndVisibility(t *testing.T) {
 	complete(denied)
 	assertCount(1)
 	p.handleListEvent("loadMore", nil)
-	complete(HistoryPage{Items: []HistoryItem{{ID: "text", Kind: "text"}}, Total: 3})
+	complete(presentation.HistoryPage{Items: []presentation.HistoryItem{{ID: "text", Kind: "text"}}, Total: 3})
 	assertCount(1)
 	if !p.fullDiskAccessNotified {
 		t.Fatal("text-only appended page reset an earlier image's permission hint")
@@ -58,7 +59,7 @@ func TestFullDiskAccessListNoticeFollowsRequirementAndVisibility(t *testing.T) {
 	assertCount(1)
 
 	p.reload()
-	complete(HistoryPage{Items: []HistoryItem{{ID: "image", Kind: "files", ImagePath: "/tmp/image.png"}}, Total: 1})
+	complete(presentation.HistoryPage{Items: []presentation.HistoryItem{{ID: "image", Kind: "files", ImagePath: "/tmp/image.png"}}, Total: 1})
 	assertCount(1)
 	p.reload()
 	complete(denied)
@@ -73,7 +74,7 @@ func TestFullDiskAccessListNoticeFollowsRequirementAndVisibility(t *testing.T) {
 }
 
 func TestFullDiskAccessPreviewNoticeKeepsTextFallbackAndAllowsRetry(t *testing.T) {
-	model := &stubHistoryModel{preview: HistoryPreview{
+	model := &stubHistoryModel{preview: presentation.HistoryPreview{
 		Enabled: true, Kind: "files", Title: "file preview", Text: "/tmp/image.png",
 		NeedsFullDiskAccess: true,
 	}}
@@ -106,10 +107,10 @@ func TestFullDiskAccessPreviewDoesNotPublishCanceledOrSupersededHints(t *testing
 			case "supersede":
 				h.panel.actions.showPreview("text")
 				second := h.next(t)
-				second.result <- previewResult{content: HistoryPreview{Enabled: true, Title: "latest"}}
+				second.result <- previewResult{content: presentation.HistoryPreview{Enabled: true, Title: "latest"}}
 				h.post(t)
 			}
-			first.result <- previewResult{content: HistoryPreview{Enabled: true, NeedsFullDiskAccess: true}}
+			first.result <- previewResult{content: presentation.HistoryPreview{Enabled: true, NeedsFullDiskAccess: true}}
 			h.post(t)
 			if got := h.panel.notices.target.(*noticeRecorder).notices; len(got) != 0 {
 				t.Fatalf("late preview displayed permission hint: %+v", got)
@@ -132,7 +133,7 @@ func TestFullDiskAccessListDoesNotPublishCanceledOrSupersededHints(t *testing.T)
 			p, calls, posts, _ := newLoadingPanel(t)
 			p.setVisible(true)
 			first := nextListCall(t, calls)
-			first.result <- HistoryPage{Items: []HistoryItem{{ID: "image", NeedsFullDiskAccess: true}}, Total: 1}
+			first.result <- presentation.HistoryPage{Items: []presentation.HistoryItem{{ID: "image", NeedsFullDiskAccess: true}}, Total: 1}
 			// Wait until the successful result is queued, then invalidate it.
 			select {
 			case <-first.ctx.Done():
@@ -144,7 +145,7 @@ func TestFullDiskAccessListDoesNotPublishCanceledOrSupersededHints(t *testing.T)
 			} else {
 				p.reload()
 				second := nextListCall(t, calls)
-				second.result <- HistoryPage{Items: []HistoryItem{{ID: "latest"}}, Total: 1}
+				second.result <- presentation.HistoryPage{Items: []presentation.HistoryItem{{ID: "latest"}}, Total: 1}
 			}
 			runHistoryPost(t, posts)
 			if action == "supersede" {
