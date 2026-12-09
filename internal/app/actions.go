@@ -79,7 +79,7 @@ func (m *historyModel) SaveImage(ctx context.Context, id string) error {
 	if err != nil {
 		return fmt.Errorf(i18n.T(i18n.ErrorReadImage), err)
 	}
-	if err := writeAtomic(path, data); err != nil {
+	if err := renameio.WriteFile(path, data, 0o644); err != nil {
 		return fmt.Errorf(i18n.T(i18n.ErrorSaveImage), err)
 	}
 	return nil
@@ -108,8 +108,4 @@ func (m *historyModel) SaveNote(ctx context.Context, id, value string) error {
 		}
 	}
 	return nil
-}
-
-func writeAtomic(path string, data []byte) error {
-	return renameio.WriteFile(path, data, 0o644)
 }
