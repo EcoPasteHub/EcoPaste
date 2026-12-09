@@ -13,6 +13,7 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/logging"
 	"github.com/ayangweb/EcoPaste/internal/native/macos"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/desktop"
@@ -93,7 +94,7 @@ func runBackupExport(app *core.Scope, runtime *clipboardRuntime, path string, mo
 		},
 		Finish: func(notice progressNotice, result backup.ExportResult) {
 			notice.Update(macos.Notice{Kind: macos.NoticeSuccess, Title: i18n.T(i18n.BackupExportedTitle),
-				Message: i18n.Tf(i18n.BackupExportedBody, result.Path, result.Items, formatBytes(result.TotalBytes))})
+				Message: i18n.Tf(i18n.BackupExportedBody, result.Path, result.Items, presentation.FormatBytes(result.TotalBytes))})
 		},
 	})
 }

@@ -66,6 +66,7 @@
 | 8 | 面板与分组展示契约 | 复用 `PanelDisplay`/`PanelBehavior`/`GroupOption`，删除 UI 重复结构 | 已实施，UI/app 设置与面板测试通过 |
 | 9 | 历史列表视图模型 | 历史查询/条目/预览/打开行为及行格式化移出 UI 包，app 业务模型不再依赖 UI 数据类型 | 已实施，presentation/app/UI 测试通过 |
 | 10 | 应用元数据契约 | `RunningApp` 从 macOS 桥接移到 `sourceapp.AppInfo`，注册表业务逻辑只依赖公共应用元数据 | 已实施，sourceapp/native/app 测试通过 |
+| 11 | 字节大小展示 | `formatBytes` 移到 `presentation.FormatBytes`，文件行、预览、备份与托盘共用 | 已实施，presentation/app 测试通过 |
 
 每项完成后先运行 `gofmt`、`go vet ./...`、`go test ./...`；涉及并发追加 `CGO_ENABLED=1 go test -race ./...`；涉及 NSGo/原生 UI 追加 `nsgo check/test/build cmd/ecopaste`，使用与依赖一致的 v0.5.0 CLI。构建使用开发 bundle ID 和独立数据目录。根据涉及路径操作 macOS 实际流程，明确区分自动化测试、原生程序验证与人工/物理验收。
 
@@ -145,3 +146,8 @@
 - `macos.RunningApp` 改为 `sourceapp.AppInfo`：Bundle ID、名称、路径是应用发现与权限注册表的公共输入，不属于 AppKit 桥接实现。`macos.RunningApps`/`ResolveApp` 返回公共类型，app 的 `appRegistry` 函数字段和测试不再引用 macOS 包的数据定义。
 - 应用枚举、NSWorkspace 图标、bundle 解析仍在 `internal/native/macos`；`sourceapp` 继续只定义权限词汇、默认策略与应用身份数据，不依赖平台包。
 - `go test ./internal/sourceapp ./internal/native/macos ./internal/app` 通过；当前仅验证 macOS，未来平台实现应用发现时返回同一 `AppInfo` 即可复用注册表逻辑。
+
+### 11 · 字节大小展示
+
+- `formatBytes` 只是 1024 进制、`KB/MB/GB` 大写单位的展示规则，已从 `internal/app` 移到 `presentation.FormatBytes`；文件条目、历史预览、备份结果和托盘存储提示共用同一实现，未来平台 renderer 不需要再复制格式化逻辑。
+- 输出格式和边界值保持不变（小于 1024 用 `B`，其余保留一位小数）；测试随实现迁到 `internal/presentation`，`go test ./internal/presentation ./internal/app` 通过。

@@ -7,6 +7,7 @@ import (
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/native/macos"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ayangweb/EcoPaste/internal/storage"
 	"github.com/ayangweb/EcoPaste/internal/update"
@@ -144,8 +145,8 @@ func (t trayMenu) showStorageUsage() {
 		Finish: func(notice progressNotice, usage storage.Usage) {
 			notice.Update(macos.Notice{Kind: macos.NoticeInfo, Title: i18n.T(i18n.StorageUsageTitle),
 				Message: i18n.Tf(i18n.StorageUsageBody,
-					formatBytes(usage.Database), formatBytes(usage.Resource),
-					formatBytes(usage.Config), formatBytes(usage.Total)), Duration: 8 * time.Second})
+					presentation.FormatBytes(usage.Database), presentation.FormatBytes(usage.Resource),
+					presentation.FormatBytes(usage.Config), presentation.FormatBytes(usage.Total)), Duration: 8 * time.Second})
 		},
 	})
 }
@@ -178,7 +179,7 @@ func (t trayMenu) cleanCache() {
 				return
 			}
 			notice.Update(macos.Notice{Kind: macos.NoticeSuccess, Title: i18n.T(i18n.CleanCacheDoneTitle),
-				Message: i18n.Tf(i18n.CleanCacheDoneBody, result.files, formatBytes(result.freed))})
+				Message: i18n.Tf(i18n.CleanCacheDoneBody, result.files, presentation.FormatBytes(result.freed))})
 		},
 	})
 }

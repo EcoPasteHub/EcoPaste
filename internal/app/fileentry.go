@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 )
 
 const (
@@ -82,7 +83,7 @@ func fileEntryLabel(entry fileEntry) string {
 func fileEntryDetail(entry fileEntry) string {
 	label := fileEntryLabel(entry)
 	if entry.Exists && !entry.IsDir {
-		return label + " · " + formatBytes(entry.Size)
+		return label + " · " + presentation.FormatBytes(entry.Size)
 	}
 	return label
 }

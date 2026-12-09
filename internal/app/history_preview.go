@@ -99,7 +99,7 @@ func previewMeta(item *database.Item, leading string) string {
 	}
 	parts := []string{label}
 	if item.Size != nil && item.Kind != database.KindImage {
-		parts = append(parts, formatBytes(*item.Size))
+		parts = append(parts, presentation.FormatBytes(*item.Size))
 	}
 	if item.SourceAppName != nil && *item.SourceAppName != "" {
 		parts = append(parts, *item.SourceAppName)
