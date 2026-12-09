@@ -92,7 +92,7 @@ NSGo 的重启辅助进程在 Run 返回前启动，其 [macOS/Unix 实现](http
 
 先把全部 `Key(...)` 常量与 `zh-CN`/`en-US` 目录逐项比对，发现 `i18n.ErrorDockIcon`（`error.dockIcon`）在两套目录中都不存在，Dock 图标失败路径会直接把键名展示给用户；同时有 22 个常量在全部生产代码和测试中都没有引用。
 
-现在补齐 `error.dockIcon` 的中英翻译；删除 22 个无用常量及两套目录中的对应节点；`deadcode -test ./...` 报告的唯一不可达函数 `OpenApplicationPanel` 也一并移除。新增 `TestCatalogCoversEveryDeclaredKey`，直接解析 `keys.go` 校验“每个声明都有翻译、每个翻译都有声明”，避免再次出现缺失或孤儿键。
+现在补齐 `error.dockIcon` 的中英翻译；删除 22 个无用常量及两套目录中的对应节点；`deadcode -test ./...` 报告的唯一不可达函数 `OpenApplicationPanel` 也一并移除。新增 `TestCatalogCoversEveryDeclaredKey`，直接解析 `keys.go` 校验“每个声明都有翻译、每个翻译都有声明”，避免再次出现缺失或孤儿键。后续 §12 将 Dock 图标切换为 NSGo `desktop.SetDockVisible` 后，`error.dockIcon` 随自研 Dock 失败路径一并删除。
 
 没有改动任何可见文案的触发路径，也没有调整语言回退逻辑。验证：`gofmt`、`go vet ./...`、`staticcheck ./...`、`go test ./...` 通过，`deadcode -test ./...` 无输出。Dock 图标失败提示的真机触发未做人工验收。
 
