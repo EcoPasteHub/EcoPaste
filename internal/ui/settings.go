@@ -7,6 +7,7 @@ import (
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/native/macos"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	kubai "github.com/nsgo-dev/nsgo-icons-kubai"
 	"github.com/nsgo-dev/nsgo/core"
 )
@@ -15,7 +16,7 @@ import (
 // a native control's path and its new value.
 type SettingsModel interface {
 	PermissionRequests
-	Load() macos.SettingsValues
+	Load() presentation.SettingsValues
 	Apply(path string, value any) error
 	SuspendShortcuts(bool)
 }
@@ -102,7 +103,7 @@ func SettingsWindow(model SettingsModel) func(*core.Scope) core.Node {
 								requestPermission(model, permission, notices)
 							}
 						case "change":
-							change, ok := data.(macos.SettingsChange)
+							change, ok := data.(presentation.SettingsChange)
 							if !ok {
 								return
 							}

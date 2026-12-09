@@ -4,6 +4,7 @@ package macos
 
 import (
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 )
 
 func (v *SettingsView) buildInteractionPage() {
@@ -16,15 +17,15 @@ func (v *SettingsView) buildInteractionPage() {
 			{Key: i18n.SettingsPositionFollow, Value: "followCursor"},
 			{Key: i18n.SettingsPositionCenter, Value: "center"},
 			{Key: i18n.SettingsPositionKeep, Value: "remember"},
-		}, func(s SettingsValues) string { return s.WindowPosition })
+		}, func(s presentation.SettingsValues) string { return s.WindowPosition })
 	v.addSwitch(document, settingsRowTop(cardTop, 1), i18n.SettingsScrollTop, "window.scrollToTopOnOpen",
-		func(s SettingsValues) bool { return s.ScrollToTopOnOpen })
+		func(s presentation.SettingsValues) bool { return s.ScrollToTopOnOpen })
 	v.addPopup(document, settingsRowTop(cardTop, 2), i18n.SettingsSelectRange, "window.selectRangeOnOpen",
 		[]settingsOption{
 			{Key: i18n.SettingsPreserve, Value: "preserve"},
 			{Key: i18n.SettingsAll, Value: "all"},
 			{Key: i18n.PanelFavorites, Value: "favorite"},
-		}, func(s SettingsValues) string { return s.RangeOnOpen })
+		}, func(s presentation.SettingsValues) string { return s.RangeOnOpen })
 	v.addPopup(document, settingsRowTop(cardTop, 3), i18n.SettingsSelectCategory, "window.selectCategoryOnOpen",
 		[]settingsOption{
 			{Key: i18n.SettingsPreserve, Value: "preserve"},
@@ -32,17 +33,17 @@ func (v *SettingsView) buildInteractionPage() {
 			{Key: i18n.PanelTextCategory, Value: "text"},
 			{Key: i18n.PanelImageCategory, Value: "image"},
 			{Key: i18n.PanelFilesCategory, Value: "files"},
-		}, func(s SettingsValues) string { return s.CategoryOnOpen })
+		}, func(s presentation.SettingsValues) string { return s.CategoryOnOpen })
 	v.groupField = v.addPopup(document, settingsRowTop(cardTop, 4), i18n.SettingsSelectGroup, "window.selectGroupOnOpen",
 		[]settingsOption{
 			{Key: i18n.SettingsPreserve, Value: "preserve"},
 			{Key: i18n.SettingsAllGroups, Value: "all"},
-		}, func(s SettingsValues) string { return s.GroupOnOpen })
+		}, func(s presentation.SettingsValues) string { return s.GroupOnOpen })
 	top = cardTop + 5*settingsRowHeight + settingsGroupGap
 
 	_, cardTop = v.addSectionCard(document, top, i18n.SettingsWindowSearch, 1)
 	v.addSwitch(document, settingsRowTop(cardTop, 0), i18n.SettingsSearchClear, "search.clearOnHide",
-		func(s SettingsValues) bool { return s.SearchClear })
+		func(s presentation.SettingsValues) bool { return s.SearchClear })
 	top = cardTop + settingsRowHeight + settingsGroupGap
 
 	_, cardTop = v.addSectionCardInfo(document, top, i18n.SettingsInteractionContent, i18n.SettingsInteractionIntro, 6)
@@ -53,22 +54,22 @@ func (v *SettingsView) buildInteractionPage() {
 			{Key: i18n.SettingsDoubleClickPaste, Value: "doubleClickPaste"},
 			{Key: i18n.SettingsSingleClickCopy, Value: "singleClickCopy"},
 			{Key: i18n.SettingsDoubleClickCopy, Value: "doubleClickCopy"},
-		}, func(s SettingsValues) string { return s.AutoPaste })
+		}, func(s presentation.SettingsValues) string { return s.AutoPaste })
 	v.addSwitch(document, settingsRowTop(cardTop, 1), i18n.SettingsAutoFavorite, "content.autoFavorite",
-		func(s SettingsValues) bool { return s.AutoFavorite })
+		func(s presentation.SettingsValues) bool { return s.AutoFavorite })
 	v.addSwitch(document, settingsRowTop(cardTop, 2), i18n.SettingsShowOriginal, "content.showOriginalPreview",
-		func(s SettingsValues) bool { return s.ShowOriginalPreview })
+		func(s presentation.SettingsValues) bool { return s.ShowOriginalPreview })
 	v.addSwitch(document, settingsRowTop(cardTop, 3), i18n.SettingsCopyTextPlain, "copyPlain",
-		func(s SettingsValues) bool { return s.CopyPlain })
+		func(s presentation.SettingsValues) bool { return s.CopyPlain })
 	v.addSwitch(document, settingsRowTop(cardTop, 4), i18n.SettingsCopyThenHide, "copyThenHideWindow",
-		func(s SettingsValues) bool { return s.CopyThenHideWindow })
+		func(s presentation.SettingsValues) bool { return s.CopyThenHideWindow })
 	v.addSwitch(document, settingsRowTop(cardTop, 5), i18n.SettingsCopySound, "feedback.copySound",
-		func(s SettingsValues) bool { return s.CopySound })
+		func(s presentation.SettingsValues) bool { return s.CopySound })
 	top = cardTop + 6*settingsRowHeight + settingsGroupGap
 
 	_, cardTop = v.addSectionCard(document, top, i18n.SettingsInteractionKeyboard, 1)
 	v.addSwitch(document, settingsRowTop(cardTop, 0), i18n.SettingsSpacePreview, "preview.spaceEnabled",
-		func(s SettingsValues) bool { return s.SpacePreview })
+		func(s presentation.SettingsValues) bool { return s.SpacePreview })
 
 	v.finishPage(document)
 }

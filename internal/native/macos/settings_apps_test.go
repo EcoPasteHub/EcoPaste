@@ -5,20 +5,21 @@ package macos
 import (
 	"testing"
 
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ebitengine/purego/objc"
 )
 
 func TestSettingsSourceAppRowShowsModeAndEmitsChange(t *testing.T) {
 	onMain(func() {
-		var changes []SettingsChange
+		var changes []presentation.SettingsChange
 		view := newSettings(settingsEmitterFunc(func(_ string, data any) {
-			if change, ok := data.(SettingsChange); ok {
+			if change, ok := data.(presentation.SettingsChange); ok {
 				changes = append(changes, change)
 			}
 		}))
 		defer view.Close()
 
-		view.SetProp("values", SettingsValues{Apps: []SettingsApp{
+		view.SetProp("values", presentation.SettingsValues{Apps: []presentation.SettingsApp{
 			{ID: "com.example.a", Name: "Alpha", Mode: settingsAppModeBlockWake},
 		}})
 		if len(view.apps) != 1 || view.apps[0].Mode != settingsAppModeBlockWake {
@@ -61,7 +62,7 @@ func TestSettingsSourceAppRowShowsModeAndEmitsChange(t *testing.T) {
 			return
 		}
 		change := changes[0]
-		selection, ok := change.Value.(SettingsAppSelection)
+		selection, ok := change.Value.(presentation.SettingsAppSelection)
 		if !ok || change.Path != "sourceApps.mode" {
 			t.Errorf("change = %+v", change)
 			return

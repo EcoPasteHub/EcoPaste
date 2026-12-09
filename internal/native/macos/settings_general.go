@@ -4,6 +4,7 @@ package macos
 
 import (
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ebitengine/purego/objc"
 )
 
@@ -13,22 +14,22 @@ func (v *SettingsView) buildGeneralPage() {
 
 	_, cardTop := v.addSectionCard(document, top, i18n.SettingsStartup, 1)
 	v.addSwitch(document, settingsRowTop(cardTop, 0), i18n.SettingsAutoStart, "general.autoStart",
-		func(s SettingsValues) bool { return s.AutoStart })
+		func(s presentation.SettingsValues) bool { return s.AutoStart })
 	top = cardTop + settingsRowHeight + settingsGroupGap
 
 	_, cardTop = v.addSectionCard(document, top, i18n.SettingsMenuBarGroup, 1)
 	v.addSwitch(document, settingsRowTop(cardTop, 0), i18n.SettingsTrayIcon, "general.trayIcon",
-		func(s SettingsValues) bool { return s.TrayIcon })
+		func(s presentation.SettingsValues) bool { return s.TrayIcon })
 	top = cardTop + settingsRowHeight + settingsGroupGap
 
 	_, cardTop = v.addSectionCard(document, top, i18n.SettingsShortcutsGroup, 2)
 	v.addShortcutField(document, settingsRowTop(cardTop, 0), i18n.SettingsOpenClipboard, "shortcuts.openClipboard",
-		func(s SettingsValues) string { return s.OpenClipboardShortcut })
+		func(s presentation.SettingsValues) string { return s.OpenClipboardShortcut })
 	v.addInfoAfterText(document, settingsContentX+settingsRowInset,
 		settingsRowTop(cardTop, 0)+settingsRowHeight/2, i18n.SettingsOpenClipboard,
 		systemFont(13), i18n.SettingsShortcutRule)
 	v.addShortcutField(document, settingsRowTop(cardTop, 1), i18n.SettingsOpenPreference, "shortcuts.openPreference",
-		func(s SettingsValues) string { return s.OpenPreferenceShortcut })
+		func(s presentation.SettingsValues) string { return s.OpenPreferenceShortcut })
 	v.addInfoAfterText(document, settingsContentX+settingsRowInset,
 		settingsRowTop(cardTop, 1)+settingsRowHeight/2, i18n.SettingsOpenPreference,
 		systemFont(13), i18n.SettingsShortcutRule)

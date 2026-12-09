@@ -59,7 +59,7 @@
 | 1 | NSGo 全局快捷键 | 动作图线程归属、逐键失败、修改回滚、清空、暂停/恢复、退出取消、别名映射 | 已实施，物理全局触发仍待复验 |
 | 2 | NSGo 登录启动 | 查询/设置/复核顺序、无变化跳过、未生效/取消、设置持久化与启动/备份入口 | 已实施，签名安装包重新登录待验收 |
 | 3 | 历史与拖拽展示契约 | 所有 props/事件类型同步改名、历史/文件/预览/拖拽回归、纯数据依赖图 | 已实施，原生像素基线一致 |
-| 4 | 设置展示契约 | 设置值、来源应用选择、快捷键接受/拒绝事件、原生控件 reconciliation | 待实施 |
+| 4 | 设置展示契约 | 设置值、来源应用选择、快捷键接受/拒绝事件、原生控件 reconciliation | 已实施，隔离设置交互通过 |
 | 5 | 采集格式与优先级 | 空/部分/重复/未知值/幂等、业务采集选择、原生设置排序、叶子依赖 | 待实施 |
 
 每项完成后先运行 `gofmt`、`go vet ./...`、`go test ./...`；涉及并发追加 `CGO_ENABLED=1 go test -race ./...`；涉及 NSGo/原生 UI 追加 `nsgo check/test/build cmd/ecopaste`，使用与依赖一致的 v0.5.0 CLI。构建使用开发 bundle ID 和独立数据目录。根据涉及路径操作 macOS 实际流程，明确区分自动化测试、原生程序验证与人工/物理验收。
@@ -97,3 +97,9 @@
 - 将 `HistoryFile`、`HistoryRow`、`DragPayload`、`PreviewContent`、`NoteSave`、`PanelBehavior`、`GroupOption`、`PanelDisplay` 从 `native/macos` 移到纯 Go `internal/presentation`。app、UI、AppKit 控件直接依赖公共数据包；没有保留 macOS 别名或兼容包装。独立的 `ui.GroupOption` 仍作为 app service 结果类型。
 - 对照基线确认八个结构体字段、字段类型、顺序和 tag 完全一致；控制流、属性/事件名称、渲染保持不变。新包不导入其他包。macOS UI/control 实现仍在 darwin-only 包，数据公共化不代表视图可跨平台构建。
 - app/UI/native 全套测试和全仓 Go vet/test/race、格式检查、NSGo 检查与开发构建通过。`TestHistoryFileRowSnapshots` 在隔离基线与当前源码中生成的深浅色、搜索和文件回退快照共 4 张全部字节一致（840×880），覆盖 AppKit 行绘制与键盘选中。深色夹具已有白卡片与部分文字对比异常，基线同样存在；像素一致只证明本次未改变渲染，不代替完整主题验收。预览、拖拽资源生命周期和命名 pasteboard 回归也通过；app 测试覆盖文本富文本、文件 URL 和图像负载。未操作用户剪贴板或历史数据。
+
+### 4 · 设置展示契约
+
+- `SettingsValues`、`SettingsApp`、`SettingsAppSelection`、`SettingsGroup`、`SettingsChange` 归属 `internal/presentation`。设置服务和 UI 直接使用公共类型，AppKit 负责控件、调度和原生窗口；新包仍无 imports。
+- 五个结构体字段与基线一致，23 个现有文件的归一化 AST 除类型归属/imports 外一致；没有改变数据格式、事件名或控件行为。`shortcutAccepted`、`sourceApps.mode` 和捕获优先级事件的发送端/断言端同步使用公共类型，没有 macOS 别名。
+- 全仓 Go vet/test/race、gofmt/diff 检查、NSGo check/test/build 通过。原生测试覆盖控件路径/加载值、来源应用选择与增删重排、重复值 reconciliation、快捷键录制与确认。隔离开发包实际完成 `Alt+J` 接受、重复 `Alt+X` 拒绝及失焦恢复、文本大小 4→5、优先级文件下移、来源应用模式变更和页面切换后状态保留；独立 settings 文件确认成功值已持久化、被拒快捷键未写入。退出成功，无测试进程残留。

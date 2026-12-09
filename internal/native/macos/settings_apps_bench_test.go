@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ebitengine/purego/objc"
 )
 
@@ -18,14 +19,14 @@ func BenchmarkSettingsAppsUnchanged(b *testing.B) {
 				defer pool.Send(sel("drain"))
 				view := newSettings(settingsEmitterFunc(func(string, any) {}))
 				defer view.Close()
-				apps := make([]SettingsApp, count)
+				apps := make([]presentation.SettingsApp, count)
 				for index := range apps {
-					apps[index] = SettingsApp{
+					apps[index] = presentation.SettingsApp{
 						ID: fmt.Sprintf("com.example.app%d", index), Name: fmt.Sprintf("App %d", index),
 						Mode: settingsAppModeAllowed,
 					}
 				}
-				values := SettingsValues{Apps: apps}
+				values := presentation.SettingsValues{Apps: apps}
 				view.applyApps(values)
 				for b.Loop() {
 					view.applyApps(values)

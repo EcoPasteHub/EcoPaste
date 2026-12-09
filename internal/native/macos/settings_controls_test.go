@@ -5,14 +5,15 @@ package macos
 import (
 	"testing"
 
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ebitengine/purego/objc"
 )
 
-func newTestSettingsView(t *testing.T) (*SettingsView, *[]SettingsChange) {
+func newTestSettingsView(t *testing.T) (*SettingsView, *[]presentation.SettingsChange) {
 	t.Helper()
-	var changes []SettingsChange
+	var changes []presentation.SettingsChange
 	view := newSettings(settingsEmitterFunc(func(_ string, data any) {
-		if change, ok := data.(SettingsChange); ok {
+		if change, ok := data.(presentation.SettingsChange); ok {
 			changes = append(changes, change)
 		}
 	}))
@@ -125,7 +126,7 @@ func testSettingsControlsShowLoadedValues(t *testing.T) {
 	if view == nil {
 		return
 	}
-	view.SetProp("values", SettingsValues{
+	view.SetProp("values", presentation.SettingsValues{
 		LogLevel:              "all",
 		SearchClear:           false,
 		Sort:                  "useCountDesc",
@@ -138,7 +139,7 @@ func testSettingsControlsShowLoadedValues(t *testing.T) {
 		SpacePreview:          true,
 		CollectSecrets:        true,
 		GroupOnOpen:           "group:work",
-		Groups:                []SettingsGroup{{ID: "work", Name: "Work"}},
+		Groups:                []presentation.SettingsGroup{{ID: "work", Name: "Work"}},
 	})
 	for _, field := range view.fields {
 		switch field.path {

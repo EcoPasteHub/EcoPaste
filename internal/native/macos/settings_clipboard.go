@@ -4,6 +4,7 @@ package macos
 
 import (
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ebitengine/purego/objc"
 )
 
@@ -13,9 +14,9 @@ func (v *SettingsView) buildClipboardPage() {
 
 	_, cardTop := v.addSectionCard(document, top, i18n.SettingsCaptureLimits, 2)
 	v.addNumberInput(document, settingsRowTop(cardTop, 0), i18n.SettingsMaxText, "capture.maxTextMb",
-		1, 1024, 1, " MB", func(s SettingsValues) uint32 { return s.MaxTextMB })
+		1, 1024, 1, " MB", func(s presentation.SettingsValues) uint32 { return s.MaxTextMB })
 	v.addNumberInput(document, settingsRowTop(cardTop, 1), i18n.SettingsMaxImage, "capture.maxImageMb",
-		10, 4096, 10, " MB", func(s SettingsValues) uint32 { return s.MaxImageMB })
+		10, 4096, 10, " MB", func(s presentation.SettingsValues) uint32 { return s.MaxImageMB })
 	top = cardTop + 2*settingsRowHeight + settingsGroupGap
 	top = v.buildCapturePriorities(document, top)
 	v.buildSourceAppsSection(document, top)

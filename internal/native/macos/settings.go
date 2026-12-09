@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ebitengine/purego/objc"
 	"github.com/nsgo-dev/nsgo"
 	"github.com/nsgo-dev/nsgo/core"
@@ -15,76 +16,6 @@ import (
 
 // SettingsComponent is the native settings window's content view.
 const SettingsComponent = "ecopaste.settings"
-
-// SettingsValues is the view state of the settings window.
-type SettingsValues struct {
-	TrayIcon               bool
-	AutoStart              bool
-	Theme                  string
-	Language               string
-	DataDir                string
-	CanRestoreDataDir      bool
-	CopyPlain              bool
-	CopyThenHideWindow     bool
-	CopySound              bool
-	AutoPaste              string
-	AutoFavorite           bool
-	ShowOriginalPreview    bool
-	DeleteNormal           string
-	DeleteFavorite         string
-	DeletePinned           string
-	Sort                   string
-	WindowPosition         string
-	CaptureOrder           []string
-	MaxTextMB              uint32
-	MaxImageMB             uint32
-	TextMaxLines           uint32
-	ImageMaxHeight         uint32
-	FileMaxCount           uint32
-	ScrollToTopOnOpen      bool
-	RangeOnOpen            string
-	CategoryOnOpen         string
-	GroupOnOpen            string
-	SearchClear            bool
-	Groups                 []SettingsGroup
-	Retention              string
-	MaxCount               uint32
-	CollectSecrets         bool
-	RedactSecrets          bool
-	Apps                   []SettingsApp
-	OpenClipboardShortcut  string
-	OpenPreferenceShortcut string
-	SpacePreview           bool
-	LogLevel               string
-}
-
-// SettingsApp is one row in the source application list.
-type SettingsApp struct {
-	ID       string
-	Name     string
-	IconPath string
-	Mode     string
-}
-
-// SettingsAppSelection is one application's chosen source-app mode.
-type SettingsAppSelection struct {
-	ID   string
-	Name string
-	Mode string
-}
-
-// SettingsGroup is one clipboard group offered by the open-selection
-// popup.
-type SettingsGroup struct {
-	ID   string
-	Name string
-}
-
-// SettingsChange is one native control's new value.
-type SettingsChange struct {
-	Path  string
-	Value any
-}
 
 // settingsEmitter reports a settings window's events to its element.
 type settingsEmitter interface {
@@ -105,7 +36,7 @@ type SettingsView struct {
 	appsDocument        objc.ID
 	appsTop             float64
 	appsHost            objc.ID
-	apps                []SettingsApp
+	apps                []presentation.SettingsApp
 	appsRowViews        []settingsAppRowView
 	captureTable        objc.ID
 	captureUp           objc.ID
@@ -115,7 +46,7 @@ type SettingsView struct {
 	shortcutRecorders   []*shortcutRecorder
 	numberInputs        []*numberInput
 	infoButtons         []objc.ID
-	lastValues          SettingsValues
+	lastValues          presentation.SettingsValues
 	fields              []*settingsField
 	currentTab          string
 	pageHeights         map[string]float64
@@ -135,7 +66,7 @@ type settingsField struct {
 	options []string
 	choices []settingsOption
 	title   i18n.Key
-	get     func(SettingsValues) any
+	get     func(presentation.SettingsValues) any
 }
 
 const (
@@ -316,7 +247,7 @@ func (v *SettingsView) SetProp(name string, value any) {
 			v.applyLanguage(language)
 		}
 	case "values":
-		if values, ok := value.(SettingsValues); ok {
+		if values, ok := value.(presentation.SettingsValues); ok {
 			v.apply(values)
 		}
 	case "tab":
@@ -336,7 +267,7 @@ func (v *SettingsView) Command(name string, args any) {
 	case "settingsRejected":
 		v.apply(v.lastValues)
 	case "shortcutAccepted":
-		change, ok := args.(SettingsChange)
+		change, ok := args.(presentation.SettingsChange)
 		if !ok {
 			return
 		}
@@ -364,7 +295,7 @@ func (v *SettingsView) shortcutRecorder(path string) *shortcutRecorder {
 // apply reconciles the native controls with the persisted values. Each list and
 // popup updates itself only when its data changed, so changing one setting does
 // not reload or re-scroll unrelated regions.
-func (v *SettingsView) apply(values SettingsValues) {
+func (v *SettingsView) apply(values presentation.SettingsValues) {
 	prev := v.lastValues
 	if v.dataDir != 0 && prev.DataDir != values.DataDir {
 		v.dataDir.Send(sel("setStringValue:"), nsString(values.DataDir))
@@ -400,7 +331,7 @@ func (v *SettingsView) apply(values SettingsValues) {
 
 // applyGroups rebuilds the open-group popup from the current clipboard
 // groups instead of static options.
-func (v *SettingsView) applyGroups(values SettingsValues) {
+func (v *SettingsView) applyGroups(values presentation.SettingsValues) {
 	field := v.groupField
 	if field == nil {
 		return

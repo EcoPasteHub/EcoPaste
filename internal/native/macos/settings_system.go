@@ -4,6 +4,7 @@ package macos
 
 import (
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ebitengine/purego/objc"
 )
 
@@ -66,7 +67,7 @@ func (v *SettingsView) buildPermissionsSection(document objc.ID, top float64) {
 			{Key: i18n.SettingsLogLevelWarn, Value: "warn"},
 			{Key: i18n.SettingsLogLevelInfo, Value: "info"},
 			{Key: i18n.SettingsLogLevelDebug, Value: "debug"},
-		}, func(s SettingsValues) string { return s.LogLevel })
+		}, func(s presentation.SettingsValues) string { return s.LogLevel })
 	logsButton := v.addPageButton(document, settingsContentX+settingsRowInset, settingsRowTop(cardTop, 1)+7,
 		148, 28, i18n.SettingsOpenLogDirectory, "openLogsPressed:", i18n.SettingsOpenLogDirectoryHelp)
 	logsButton.Send(sel("setAccessibilityLabel:"), nsString(i18n.T(i18n.SettingsOpenLogDirectory)))

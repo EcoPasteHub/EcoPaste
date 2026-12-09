@@ -8,7 +8,7 @@ import (
 
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
-	"github.com/ayangweb/EcoPaste/internal/native/macos"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ayangweb/EcoPaste/internal/sourceapp"
 )
@@ -46,11 +46,11 @@ func newSettingsModel(store *settings.Store) *settingsModel {
 	return &settingsModel{store: store}
 }
 
-func (m *settingsModel) Load() macos.SettingsValues {
+func (m *settingsModel) Load() presentation.SettingsValues {
 	snapshot := m.store.Snapshot()
 	cfg := snapshot.Clipboard
 	groups := m.loadGroups()
-	return macos.SettingsValues{
+	return presentation.SettingsValues{
 		TrayIcon:               snapshot.General.TrayIcon,
 		AutoStart:              snapshot.General.AutoStart,
 		Theme:                  string(snapshot.Appearance.Theme),
@@ -225,7 +225,7 @@ func (m *settingsModel) currentDataDir() string {
 	return m.dataDir()
 }
 
-func (m *settingsModel) loadGroups() []macos.SettingsGroup {
+func (m *settingsModel) loadGroups() []presentation.SettingsGroup {
 	if m.listGroups == nil {
 		return nil
 	}
@@ -233,16 +233,16 @@ func (m *settingsModel) loadGroups() []macos.SettingsGroup {
 	if err != nil {
 		return nil
 	}
-	out := make([]macos.SettingsGroup, 0, len(groups))
+	out := make([]presentation.SettingsGroup, 0, len(groups))
 	for _, group := range groups {
-		out = append(out, macos.SettingsGroup{ID: group.ID, Name: group.Name})
+		out = append(out, presentation.SettingsGroup{ID: group.ID, Name: group.Name})
 	}
 	return out
 }
 
 // openGroupValue falls back to "preserve" when the stored group was deleted,
 // so the popup never shows a stale "group:<id>" item.
-func openGroupValue(value string, groups []macos.SettingsGroup) string {
+func openGroupValue(value string, groups []presentation.SettingsGroup) string {
 	if !strings.HasPrefix(value, "group:") {
 		return value
 	}

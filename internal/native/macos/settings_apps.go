@@ -6,6 +6,7 @@ import (
 	"sync"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ebitengine/purego/objc"
 )
 
@@ -69,7 +70,7 @@ func (v *SettingsView) buildSourceAppsSection(document objc.ID, top float64) {
 
 // settingsAppsEqual reports whether two app lists are identical, including
 // each row's mode.
-func settingsAppsEqual(a, b []SettingsApp) bool {
+func settingsAppsEqual(a, b []presentation.SettingsApp) bool {
 	if len(a) != len(b) {
 		return false
 	}
@@ -83,7 +84,7 @@ func settingsAppsEqual(a, b []SettingsApp) bool {
 
 // settingsAppsSameIdentity reports whether two app lists describe the same rows
 // in the same order, ignoring their mode.
-func settingsAppsSameIdentity(a, b []SettingsApp) bool {
+func settingsAppsSameIdentity(a, b []presentation.SettingsApp) bool {
 	if len(a) != len(b) {
 		return false
 	}
@@ -96,7 +97,7 @@ func settingsAppsSameIdentity(a, b []SettingsApp) bool {
 }
 
 // settingsAppChangedRows returns the rows whose mode differs.
-func settingsAppChangedRows(current, next []SettingsApp) []int {
+func settingsAppChangedRows(current, next []presentation.SettingsApp) []int {
 	rows := make([]int, 0, len(current))
 	for i := 0; i < len(current) && i < len(next); i++ {
 		if current[i].Mode != next[i].Mode {
@@ -109,11 +110,11 @@ func settingsAppChangedRows(current, next []SettingsApp) []int {
 // applyApps reconciles the ordinary settings rows with the loaded apps. A mode
 // change only updates that row's popup; an app-list change rebuilds the rows
 // and reflows the page height.
-func (v *SettingsView) applyApps(values SettingsValues) {
+func (v *SettingsView) applyApps(values presentation.SettingsValues) {
 	if v.appsHost != 0 && settingsAppsEqual(v.apps, values.Apps) {
 		return
 	}
-	apps := append([]SettingsApp(nil), values.Apps...)
+	apps := append([]presentation.SettingsApp(nil), values.Apps...)
 	if v.appsHost == 0 {
 		v.apps = apps
 		return
@@ -130,7 +131,7 @@ func (v *SettingsView) applyApps(values SettingsValues) {
 }
 
 // rebuildSourceApps replaces the rows inside the standard settings card.
-func (v *SettingsView) rebuildSourceApps(apps []SettingsApp) {
+func (v *SettingsView) rebuildSourceApps(apps []presentation.SettingsApp) {
 	if v.appsHost == 0 {
 		v.apps = apps
 		return
@@ -274,9 +275,9 @@ func (v *SettingsView) emitSourceAppMode(row int) {
 		return
 	}
 	app := v.apps[row]
-	v.cx.Emit("change", SettingsChange{
+	v.cx.Emit("change", presentation.SettingsChange{
 		Path:  "sourceApps.mode",
-		Value: SettingsAppSelection{ID: app.ID, Name: app.Name, Mode: app.Mode},
+		Value: presentation.SettingsAppSelection{ID: app.ID, Name: app.Name, Mode: app.Mode},
 	})
 }
 

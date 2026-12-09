@@ -8,6 +8,7 @@ import (
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/native/macos"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/nsgo-dev/nsgo/core"
 )
 
@@ -15,7 +16,7 @@ type settingsNoticeModel struct {
 	err error
 }
 
-func (*settingsNoticeModel) Load() macos.SettingsValues                     { return macos.SettingsValues{} }
+func (*settingsNoticeModel) Load() presentation.SettingsValues              { return presentation.SettingsValues{} }
 func (m *settingsNoticeModel) Apply(string, any) error                      { return m.err }
 func (*settingsNoticeModel) SuspendShortcuts(bool)                          {}
 func (*settingsNoticeModel) RequestPermission(core.Permission, func(error)) {}
@@ -38,7 +39,7 @@ func TestSettingsFailureRestoresControlsAndPreservesRepeatedNotices(t *testing.T
 		t.Fatal("settings still renders a separate error prop")
 	}
 	for range 2 {
-		native.OnEvent("change", macos.SettingsChange{Path: "shortcuts.openClipboard", Value: "alt+c"})
+		native.OnEvent("change", presentation.SettingsChange{Path: "shortcuts.openClipboard", Value: "alt+c"})
 		runHistoryPost(t, posts)
 		batch := tree.Commit()
 		if batch == nil {
@@ -75,7 +76,7 @@ func TestSettingsCanceledChangeShowsNoError(t *testing.T) {
 		return root
 	})
 	tree.Commit()
-	native.OnEvent("change", macos.SettingsChange{Path: "general.trayIcon", Value: true})
+	native.OnEvent("change", presentation.SettingsChange{Path: "general.trayIcon", Value: true})
 	runHistoryPost(t, posts)
 	batch := tree.Commit()
 	if batch == nil {

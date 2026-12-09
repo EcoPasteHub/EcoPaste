@@ -6,6 +6,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ebitengine/purego/objc"
 )
 
@@ -14,11 +15,11 @@ func TestSettingsSourceAppsKeepUnchangedRows(t *testing.T) {
 		view := newSettings(settingsEmitterFunc(func(string, any) {}))
 		defer view.Close()
 		apps := settingsAppsReconcileFixture()
-		view.applyApps(SettingsValues{Apps: apps})
+		view.applyApps(presentation.SettingsValues{Apps: apps})
 		stored := &view.apps[0]
 		rows := slices.Clone(view.appsRowViews)
 		for _, clear := range []bool{true, false, true} {
-			view.SetProp("values", SettingsValues{Apps: slices.Clone(apps), SearchClear: clear})
+			view.SetProp("values", presentation.SettingsValues{Apps: slices.Clone(apps), SearchClear: clear})
 			if &view.apps[0] != stored {
 				t.Error("unchanged apps replaced their backing storage")
 			}
@@ -35,13 +36,13 @@ func TestSettingsSourceAppsKeepOwnedCopy(t *testing.T) {
 				view = newSettings(settingsEmitterFunc(func(string, any) {}))
 			}
 			apps := settingsAppsReconcileFixture()
-			view.applyApps(SettingsValues{Apps: apps})
+			view.applyApps(presentation.SettingsValues{Apps: apps})
 			apps[0].Name = "Changed caller input"
 			if view.apps[0].Name != "Alpha" {
 				t.Errorf("host=%v: caller mutation changed stored app", withHost)
 			}
 			if !withHost {
-				view.applyApps(SettingsValues{Apps: apps})
+				view.applyApps(presentation.SettingsValues{Apps: apps})
 				if view.apps[0].Name != "Changed caller input" {
 					t.Error("hostless view did not accept a new snapshot")
 				}
@@ -69,11 +70,11 @@ func TestSettingsSourceAppModeChangeKeepsRows(t *testing.T) {
 	onMain(func() {
 		view := newSettings(settingsEmitterFunc(func(string, any) {}))
 		defer view.Close()
-		view.applyApps(SettingsValues{Apps: settingsAppsReconcileFixture()})
+		view.applyApps(presentation.SettingsValues{Apps: settingsAppsReconcileFixture()})
 		rows := slices.Clone(view.appsRowViews)
 		apps := settingsAppsReconcileFixture()
 		apps[1].Mode = settingsAppModeBlockCapture
-		view.applyApps(SettingsValues{Apps: apps})
+		view.applyApps(presentation.SettingsValues{Apps: apps})
 		assertSettingsAppsRows(t, view, apps, rows)
 		apps[1].Mode = settingsAppModeAllowed
 		if view.apps[1].Mode != settingsAppModeBlockCapture {
@@ -90,26 +91,29 @@ func TestSettingsSourceAppModeChangeKeepsRows(t *testing.T) {
 func TestSettingsSourceAppStructureChangesRebuildRows(t *testing.T) {
 	for _, test := range []struct {
 		name string
-		next func([]SettingsApp) []SettingsApp
+		next func([]presentation.SettingsApp) []presentation.SettingsApp
 	}{
-		{"add", func(apps []SettingsApp) []SettingsApp {
-			return append(apps, SettingsApp{ID: "com.example.c", Name: "Gamma", Mode: settingsAppModeAllowed})
+		{"add", func(apps []presentation.SettingsApp) []presentation.SettingsApp {
+			return append(apps, presentation.SettingsApp{ID: "com.example.c", Name: "Gamma", Mode: settingsAppModeAllowed})
 		}},
-		{"remove", func(apps []SettingsApp) []SettingsApp { return apps[:1] }},
-		{"reorder", func(apps []SettingsApp) []SettingsApp { apps[0], apps[1] = apps[1], apps[0]; return apps }},
+		{"remove", func(apps []presentation.SettingsApp) []presentation.SettingsApp { return apps[:1] }},
+		{"reorder", func(apps []presentation.SettingsApp) []presentation.SettingsApp {
+			apps[0], apps[1] = apps[1], apps[0]
+			return apps
+		}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			onMain(func() {
 				view := newSettings(settingsEmitterFunc(func(string, any) {}))
 				defer view.Close()
-				view.applyApps(SettingsValues{Apps: settingsAppsReconcileFixture()})
+				view.applyApps(presentation.SettingsValues{Apps: settingsAppsReconcileFixture()})
 				previous := slices.Clone(view.appsRowViews)
 				for _, row := range previous {
 					row.view.Send(sel("retain"))
 					defer row.view.Send(sel("release"))
 				}
 				next := test.next(settingsAppsReconcileFixture())
-				view.applyApps(SettingsValues{Apps: next})
+				view.applyApps(presentation.SettingsValues{Apps: next})
 				assertSettingsAppsRows(t, view, next, nil)
 				for _, old := range previous {
 					for _, row := range view.appsRowViews {
@@ -129,14 +133,14 @@ func TestSettingsSourceAppStructureChangesRebuildRows(t *testing.T) {
 	}
 }
 
-func settingsAppsReconcileFixture() []SettingsApp {
-	return []SettingsApp{
+func settingsAppsReconcileFixture() []presentation.SettingsApp {
+	return []presentation.SettingsApp{
 		{ID: "com.example.a", Name: "Alpha", Mode: settingsAppModeAllowed},
 		{ID: "com.example.b", Name: "Beta", Mode: settingsAppModeBlockWake},
 	}
 }
 
-func assertSettingsAppsRows(t *testing.T, view *SettingsView, apps []SettingsApp, previous []settingsAppRowView) {
+func assertSettingsAppsRows(t *testing.T, view *SettingsView, apps []presentation.SettingsApp, previous []settingsAppRowView) {
 	t.Helper()
 	if !settingsAppsEqual(view.apps, apps) {
 		t.Error("stored apps differ from applied values")

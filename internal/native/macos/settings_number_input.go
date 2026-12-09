@@ -10,6 +10,7 @@ import (
 	"unicode/utf16"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ebitengine/purego/objc"
 	"github.com/nsgo-dev/nsgo/apple"
 )
@@ -40,7 +41,7 @@ type numberInput struct {
 	maxValue  int64
 	stepValue int64
 	unit      any
-	get       func(SettingsValues) uint32
+	get       func(presentation.SettingsValues) uint32
 	value     uint32
 	editing   bool
 	monitor   objc.ID
@@ -64,7 +65,7 @@ var (
 	numberStepHovers = map[objc.ID]*transition{}
 )
 
-func (v *SettingsView) addNumberInput(content objc.ID, y float64, title i18n.Key, path string, minValue, maxValue, step float64, unit any, get func(SettingsValues) uint32) {
+func (v *SettingsView) addNumberInput(content objc.ID, y float64, title i18n.Key, path string, minValue, maxValue, step float64, unit any, get func(presentation.SettingsValues) uint32) {
 	registerNumberInputOnce.Do(registerNumberInputTargets)
 	v.addLabelText(content, y, settingsContentWidth-2*settingsRowInset-numberInputWidth-24,
 		func() string { return numberInputTitle(title, unit) })
@@ -144,7 +145,7 @@ func newNumberStepButton(symbol string, target objc.ID, action, accessibility st
 	return button
 }
 
-func (v *SettingsView) applyNumberInputs(values SettingsValues, languageChanged bool) {
+func (v *SettingsView) applyNumberInputs(values presentation.SettingsValues, languageChanged bool) {
 	for _, n := range v.numberInputs {
 		if n.editing {
 			continue
@@ -414,7 +415,7 @@ func (n *numberInput) step(delta int64) {
 }
 
 func (n *numberInput) emit() {
-	n.owner.cx.Emit("change", SettingsChange{Path: n.path, Value: n.value})
+	n.owner.cx.Emit("change", presentation.SettingsChange{Path: n.path, Value: n.value})
 }
 
 func (n *numberInput) setFocusTarget(target float64) {

@@ -8,6 +8,7 @@ import (
 	"sync"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ebitengine/purego/objc"
 )
 
@@ -42,7 +43,7 @@ func settingsCaptureTitle(key string) (string, bool) {
 
 // normalizedCaptureOrder resolves the persisted capture order into a complete,
 // duplicate-free key list.
-func normalizedCaptureOrder(values SettingsValues) []string {
+func normalizedCaptureOrder(values presentation.SettingsValues) []string {
 	order := make([]string, 0, 5)
 	seen := map[string]struct{}{}
 	for _, key := range values.CaptureOrder {
@@ -77,7 +78,7 @@ func (v *SettingsView) selectedCaptureKey() string {
 
 // applyCaptureOrder refreshes the capture-priority list only when its order
 // actually changed, and keeps the scroll position and selection otherwise.
-func (v *SettingsView) applyCaptureOrder(values SettingsValues) {
+func (v *SettingsView) applyCaptureOrder(values presentation.SettingsValues) {
 	order := normalizedCaptureOrder(values)
 	if slices.Equal(order, v.captureOrder) {
 		return
@@ -120,7 +121,7 @@ func (v *SettingsView) moveCaptureOrder(delta int) {
 	v.captureTable.Send(sel("reloadData"))
 	v.selectCaptureOrder(next)
 	order := append([]string(nil), v.captureOrder...)
-	v.cx.Emit("change", SettingsChange{Path: "capture.updateOrder", Value: order})
+	v.cx.Emit("change", presentation.SettingsChange{Path: "capture.updateOrder", Value: order})
 }
 
 func registerSettingsCaptureTargets() {

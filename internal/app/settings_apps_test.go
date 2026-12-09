@@ -4,7 +4,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/ayangweb/EcoPaste/internal/native/macos"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ayangweb/EcoPaste/internal/sourceapp"
 )
@@ -30,12 +30,12 @@ func TestSettingsModelAppliesSourceAppMode(t *testing.T) {
 		return nil
 	}
 
-	if err := model.Apply("sourceApps.mode", macos.SettingsAppSelection{
+	if err := model.Apply("sourceApps.mode", presentation.SettingsAppSelection{
 		ID: "com.example.a", Name: "A", Mode: string(sourceapp.ModeBlockCaptureAndWake),
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := model.Apply("sourceApps.mode", macos.SettingsAppSelection{
+	if err := model.Apply("sourceApps.mode", presentation.SettingsAppSelection{
 		ID: "com.example.b", Name: "B", Mode: string(sourceapp.ModeAllowed),
 	}); err != nil {
 		t.Fatal(err)
@@ -50,7 +50,7 @@ func TestSettingsModelAppliesSourceAppMode(t *testing.T) {
 	if len(values.Apps) != 3 {
 		t.Fatalf("apps = %+v", values.Apps)
 	}
-	byID := map[string]macos.SettingsApp{}
+	byID := map[string]presentation.SettingsApp{}
 	for _, app := range values.Apps {
 		byID[app.ID] = app
 	}
@@ -74,7 +74,7 @@ func TestSettingsModelRejectsUnknownSourceAppMode(t *testing.T) {
 		calls++
 		return nil
 	}
-	if err := model.Apply("sourceApps.mode", macos.SettingsAppSelection{
+	if err := model.Apply("sourceApps.mode", presentation.SettingsAppSelection{
 		ID: "com.example.a", Mode: "silent",
 	}); err == nil {
 		t.Fatal("expected an invalid mode error")

@@ -4,6 +4,7 @@ package macos
 
 import (
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ebitengine/purego/objc"
 )
 
@@ -101,7 +102,7 @@ func (v *SettingsView) addSettingsMoveButton(content objc.ID, frame CGRect, titl
 	return button
 }
 
-func (v *SettingsView) addSwitch(content objc.ID, y float64, title i18n.Key, path string, get func(SettingsValues) bool) {
+func (v *SettingsView) addSwitch(content objc.ID, y float64, title i18n.Key, path string, get func(presentation.SettingsValues) bool) {
 	v.addLabelWidth(content, y, title, settingsContentWidth-2*settingsRowInset-100)
 	control := objc.ID(class("NSSwitch")).Send(sel("new"))
 	control.Send(sel("setControlSize:"), int64(2))
@@ -116,11 +117,11 @@ func (v *SettingsView) addSwitch(content objc.ID, y float64, title i18n.Key, pat
 	control.Send(sel("setAction:"), sel("toggleChanged:"))
 	v.addField(content, control, &settingsField{
 		path: path, kind: "bool", control: control,
-		get: func(s SettingsValues) any { return get(s) },
+		get: func(s presentation.SettingsValues) any { return get(s) },
 	})
 }
 
-func (v *SettingsView) addPopup(content objc.ID, y float64, title i18n.Key, path string, options []settingsOption, get func(SettingsValues) string) *settingsField {
+func (v *SettingsView) addPopup(content objc.ID, y float64, title i18n.Key, path string, options []settingsOption, get func(presentation.SettingsValues) string) *settingsField {
 	v.addLabel(content, y, title)
 	values := make([]string, 0, len(options))
 	control := newSettingsPopup(CGRect{
@@ -141,7 +142,7 @@ func (v *SettingsView) addPopup(content objc.ID, y float64, title i18n.Key, path
 	field := &settingsField{
 		path: path, kind: "popup", control: control, options: values,
 		title: title, choices: options,
-		get: func(s SettingsValues) any { return get(s) },
+		get: func(s presentation.SettingsValues) any { return get(s) },
 	}
 	v.addField(content, control, field)
 	v.bindText(func() {

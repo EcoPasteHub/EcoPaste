@@ -2,12 +2,16 @@
 
 package macos
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/ayangweb/EcoPaste/internal/presentation"
+)
 
 func TestSettingsAppsDiff(t *testing.T) {
-	base := []SettingsApp{{ID: "a", Name: "A", Mode: "allowed"}, {ID: "b", Name: "B", Mode: "allowed"}}
-	toggled := []SettingsApp{{ID: "a", Name: "A", Mode: "blockCapture"}, {ID: "b", Name: "B", Mode: "allowed"}}
-	added := append(append([]SettingsApp(nil), base...), SettingsApp{ID: "c", Name: "C"})
+	base := []presentation.SettingsApp{{ID: "a", Name: "A", Mode: "allowed"}, {ID: "b", Name: "B", Mode: "allowed"}}
+	toggled := []presentation.SettingsApp{{ID: "a", Name: "A", Mode: "blockCapture"}, {ID: "b", Name: "B", Mode: "allowed"}}
+	added := append(append([]presentation.SettingsApp(nil), base...), presentation.SettingsApp{ID: "c", Name: "C"})
 
 	if settingsAppsEqual(base, toggled) {
 		t.Fatal("mode change must not compare equal")

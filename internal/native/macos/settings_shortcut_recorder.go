@@ -6,6 +6,7 @@ import (
 	"sync"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ebitengine/purego/objc"
 	"github.com/nsgo-dev/nsgo/apple"
 )
@@ -25,7 +26,7 @@ type shortcutRecorder struct {
 	title   i18n.Key
 	control objc.ID
 	delete  objc.ID
-	get     func(SettingsValues) string
+	get     func(presentation.SettingsValues) string
 	value   string
 
 	recording  bool
@@ -44,7 +45,7 @@ var (
 	shortcutDeleteButtons        = map[objc.ID]*shortcutRecorder{}
 )
 
-func (v *SettingsView) addShortcutField(content objc.ID, y float64, title i18n.Key, path string, get func(SettingsValues) string) {
+func (v *SettingsView) addShortcutField(content objc.ID, y float64, title i18n.Key, path string, get func(presentation.SettingsValues) string) {
 	registerShortcutRecorderOnce.Do(registerShortcutRecorderTargets)
 	v.addLabel(content, y, title)
 	control := objc.ID(shortcutRecorderClass).Send(sel("alloc")).Send(sel("initWithFrame:"), CGRect{
@@ -100,7 +101,7 @@ func shortcutDeleteSymbol() objc.ID {
 	return image
 }
 
-func (v *SettingsView) applyShortcuts(values SettingsValues) {
+func (v *SettingsView) applyShortcuts(values presentation.SettingsValues) {
 	for _, recorder := range v.shortcutRecorders {
 		if recorder.recording {
 			continue
@@ -187,7 +188,7 @@ func (r *shortcutRecorder) submitRecording(value string) {
 	r.submitting = true
 	r.attempted = true
 	r.refresh()
-	r.owner.cx.Emit("change", SettingsChange{Path: r.path, Value: value})
+	r.owner.cx.Emit("change", presentation.SettingsChange{Path: r.path, Value: value})
 }
 
 func (r *shortcutRecorder) acceptRecording(value string) {
@@ -222,7 +223,7 @@ func (r *shortcutRecorder) clear() {
 	}
 	// The empty value is applied through the settings store so a failed
 	// update cannot leave the field out of sync with the registration.
-	r.owner.cx.Emit("change", SettingsChange{Path: r.path, Value: ""})
+	r.owner.cx.Emit("change", presentation.SettingsChange{Path: r.path, Value: ""})
 }
 
 func (r *shortcutRecorder) capture(event objc.ID) {

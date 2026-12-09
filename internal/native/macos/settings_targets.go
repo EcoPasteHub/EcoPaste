@@ -6,13 +6,14 @@ import (
 	"time"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ebitengine/purego/objc"
 	"github.com/nsgo-dev/nsgo/core"
 )
 
 func emitSettingsChange(sender objc.ID, path string, value any) {
 	if v := settingsViews[sender]; v != nil {
-		v.cx.Emit("change", SettingsChange{Path: path, Value: value})
+		v.cx.Emit("change", presentation.SettingsChange{Path: path, Value: value})
 	}
 }
 
@@ -60,7 +61,7 @@ func settingsToggleChanged(_ objc.ID, _ objc.SEL, sender objc.ID) {
 		return
 	}
 	on := send[int64](sender, sel("state")) == 1
-	v.cx.Emit("change", SettingsChange{Path: field.path, Value: on})
+	v.cx.Emit("change", presentation.SettingsChange{Path: field.path, Value: on})
 }
 
 func settingsPopupChanged(_ objc.ID, _ objc.SEL, sender objc.ID) {
@@ -78,7 +79,7 @@ func settingsPopupChanged(_ objc.ID, _ objc.SEL, sender objc.ID) {
 	}
 	v.layoutPopup(field)
 	suppressSettingsPopupHover(sender)
-	v.cx.Emit("change", SettingsChange{Path: field.path, Value: field.options[index]})
+	v.cx.Emit("change", presentation.SettingsChange{Path: field.path, Value: field.options[index]})
 }
 
 func settingsDataDirPressed(_ objc.ID, _ objc.SEL, sender objc.ID) {
@@ -94,7 +95,7 @@ func settingsDataDirPressed(_ objc.ID, _ objc.SEL, sender objc.ID) {
 		i18n.T(i18n.SettingsChangeDataDirBody), i18n.T(i18n.SettingsMigrateRestart)) {
 		return
 	}
-	v.cx.Emit("change", SettingsChange{Path: "general.dataDir", Value: parent})
+	v.cx.Emit("change", presentation.SettingsChange{Path: "general.dataDir", Value: parent})
 }
 
 func settingsDefaultDataDirPressed(_ objc.ID, _ objc.SEL, sender objc.ID) {
@@ -106,7 +107,7 @@ func settingsDefaultDataDirPressed(_ objc.ID, _ objc.SEL, sender objc.ID) {
 		i18n.T(i18n.SettingsRestoreDirBody), i18n.T(i18n.SettingsMigrateRestart)) {
 		return
 	}
-	v.cx.Emit("change", SettingsChange{Path: "general.defaultDataDir", Value: true})
+	v.cx.Emit("change", presentation.SettingsChange{Path: "general.defaultDataDir", Value: true})
 }
 
 func settingsAccessibilityPermissionPressed(_ objc.ID, _ objc.SEL, sender objc.ID) {
