@@ -133,14 +133,6 @@ func (p *historyPanel) start() {
 	}
 }
 
-func (p *historyPanel) panelBehavior(options HistoryPanelOptions) presentation.PanelBehavior {
-	p.behavior.ClearOnHide = options.Search.ClearOnHide
-	p.behavior.SpacePreview = options.Preview.SpaceEnabled
-	p.behavior.SingleClick = options.Click.SingleClick
-	p.behavior.DoubleClick = options.Click.DoubleClick
-	return p.behavior
-}
-
 func (p *historyPanel) node() core.Node {
 	return core.Native{
 		Component: macos.PanelComponent,
@@ -152,14 +144,8 @@ func (p *historyPanel) node() core.Node {
 			display := presentation.PanelDisplay{TextMaxLines: 1, ImageMaxHeight: 32, FileMaxCount: 3}
 			if p.model != nil {
 				options := p.model.PanelOptions()
-				behavior = p.panelBehavior(options)
-				density := options.Display
-				display = presentation.PanelDisplay{
-					TextMaxLines:   density.TextMaxLines,
-					ImageMaxHeight: density.ImageMaxHeight,
-					FileMaxCount:   density.FileMaxCount,
-					ShowOriginal:   density.ShowOriginal,
-				}
+				behavior = options.Behavior
+				display = options.Display
 			}
 			return map[string]any{
 				"language": string(language),
@@ -277,15 +263,13 @@ func (p *historyPanel) loadGroups(selectID string, reloadRows bool) {
 				p.notices.failure(i18n.NoticeGroupLoadFailed, err)
 				return
 			}
-			options := make([]presentation.GroupOption, 0, len(nextGroups))
 			foundSelected := selectID == ""
 			for _, option := range nextGroups {
-				options = append(options, presentation.GroupOption{ID: option.ID, Name: option.Name})
 				if option.ID == selectID {
 					foundSelected = true
 				}
 			}
-			p.groups.Set(options)
+			p.groups.Set(nextGroups)
 			if selectID != "" && foundSelected {
 				p.groupID = selectID
 				p.filterValue = ""

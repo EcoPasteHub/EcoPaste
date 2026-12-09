@@ -13,7 +13,7 @@ func TestSearchBehaviorReadsSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 	model := &historyModel{store: store}
-	behavior := model.PanelOptions().Search
+	behavior := model.PanelOptions().Behavior
 	if !behavior.ClearOnHide {
 		t.Fatalf("default behavior = %+v", behavior)
 	}
@@ -24,14 +24,14 @@ func TestSearchBehaviorReadsSettings(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	behavior = model.PanelOptions().Search
+	behavior = model.PanelOptions().Behavior
 	if behavior.ClearOnHide {
 		t.Fatalf("updated behavior = %+v", behavior)
 	}
 }
 
 func TestSearchBehaviorFallsBackToDefaults(t *testing.T) {
-	behavior := (&historyModel{}).PanelOptions().Search
+	behavior := (&historyModel{}).PanelOptions().Behavior
 	expected := settings.Default().Clipboard.Search
 	if behavior.ClearOnHide != expected.ClearOnHide {
 		t.Fatalf("fallback behavior = %+v", behavior)

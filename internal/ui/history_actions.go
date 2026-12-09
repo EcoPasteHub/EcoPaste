@@ -80,7 +80,7 @@ func (a *itemActions) activateDoubleClick(id string) {
 }
 
 func (a *itemActions) clickFailureTitle() i18n.Key {
-	if a.model.PanelOptions().Click.Paste {
+	if a.model.PanelOptions().Behavior.Paste {
 		return i18n.NoticePasteFailed
 	}
 	return i18n.NoticeCopyFailed

@@ -142,19 +142,19 @@ func (m *historyModel) PanelOptions() ui.HistoryPanelOptions {
 	cfg := m.clipboardConfig()
 	mode := cfg.Content.AutoPaste
 	return ui.HistoryPanelOptions{
-		Search:  ui.HistorySearchBehavior{ClearOnHide: cfg.Search.ClearOnHide},
-		Preview: ui.HistoryPreviewBehavior{SpaceEnabled: cfg.Preview.SpaceEnabled},
-		Click: ui.HistoryClickBehavior{
-			SingleClick: mode == settings.AutoPasteSingleClickCopy || mode == settings.AutoPasteSingleClickPaste,
-			DoubleClick: mode == settings.AutoPasteDoubleClickCopy || mode == settings.AutoPasteDoubleClickPaste,
-			Paste:       mode == settings.AutoPasteSingleClickPaste || mode == settings.AutoPasteDoubleClickPaste,
+		Behavior: presentation.PanelBehavior{
+			ClearOnHide:  cfg.Search.ClearOnHide,
+			SpacePreview: cfg.Preview.SpaceEnabled,
+			SingleClick:  mode == settings.AutoPasteSingleClickCopy || mode == settings.AutoPasteSingleClickPaste,
+			DoubleClick:  mode == settings.AutoPasteDoubleClickCopy || mode == settings.AutoPasteDoubleClickPaste,
+			Paste:        mode == settings.AutoPasteSingleClickPaste || mode == settings.AutoPasteDoubleClickPaste,
 		},
 		Display: displayOf(cfg),
 	}
 }
 
-func displayOf(cfg settings.Clipboard) ui.HistoryDisplay {
-	return ui.HistoryDisplay{
+func displayOf(cfg settings.Clipboard) presentation.PanelDisplay {
+	return presentation.PanelDisplay{
 		TextMaxLines:   min(max(int(cfg.Display.TextMaxLines), 1), 5),
 		ImageMaxHeight: min(max(int(cfg.Display.ImageMaxHeight), 20), 100),
 		FileMaxCount:   min(max(int(cfg.Display.FileMaxCount), 1), 5),

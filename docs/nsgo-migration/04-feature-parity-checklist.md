@@ -392,6 +392,7 @@
 | A-03 | 采集格式与优先级规则 | 已通过（公共领域规则） | `internal/capture` 集中定义采集类型、默认顺序和规范化；设置、剪贴板、app 与 macOS 控件共用。设置 JSON 字符串保持不变；全仓 Go/vet/race、NSGo check/build 通过，`nsgo test` 为 0 个场景；AppKit 回归覆盖列表排序、选中项与事件回传。未单独做物理输入验收，当前仍仅支持 macOS。详见 `15-cross-platform-foundation.md` |
 | A-04 | 图像文件元数据 | 已通过（公共文件能力） | `storage.ImagePixelSize` 统一承担图片文件尺寸读取与解码器注册，app 历史行和预览复用；空路径、缺失、目录、损坏与未知格式回退保持不变。`TestImagePixelSizeReadsRegisteredFormats`、`TestImagePixelSizeRejectsUnreadableInput` 与相关包测试通过；当前仍仅验证 macOS 构建，平台文件能力待接入时复核 |
 | A-05 | 快捷键录制规则 | 已通过（公共领域规则） | `internal/shortcut` 集中修饰键、支持键名、独立功能键、比较与录制状态机；app 设置校验和 macOS 录制控件共用。纯逻辑测试与原生 glyph/录制测试通过；键码与显示仍为平台专属，Windows/Linux 接入时补各自事件映射 |
+| A-06 | 面板与分组展示契约 | 已通过（公共契约复用） | 删除 `ui.GroupOption`、`ui.HistoryDisplay` 与三组行为结构，统一使用 `presentation.GroupOption`/`PanelDisplay`/`PanelBehavior`；app 设置快照和 UI props 只传共享契约。UI/app 测试通过，未改变原生布局与事件 |
 
 ## 14. 验收记录规则
 

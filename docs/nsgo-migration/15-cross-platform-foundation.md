@@ -63,6 +63,7 @@
 | 5 | 采集格式与优先级 | 空/部分/重复/未知值/幂等、业务采集选择、原生设置排序、叶子依赖 | 已实施，自动验证通过 |
 | 6 | 图像文件元数据 | 标准解码器注册、缺失/损坏/目录回退、列表与预览尺寸复用 | 已实施，存储与 app 回归通过 |
 | 7 | 快捷键录制规则 | 录音状态机、修饰键顺序、独立功能键、存储键名与 app 校验共用 | 已实施，纯逻辑与原生录制测试通过 |
+| 8 | 面板与分组展示契约 | 复用 `PanelDisplay`/`PanelBehavior`/`GroupOption`，删除 UI 重复结构 | 已实施，UI/app 设置与面板测试通过 |
 
 每项完成后先运行 `gofmt`、`go vet ./...`、`go test ./...`；涉及并发追加 `CGO_ENABLED=1 go test -race ./...`；涉及 NSGo/原生 UI 追加 `nsgo check/test/build cmd/ecopaste`，使用与依赖一致的 v0.5.0 CLI。构建使用开发 bundle ID 和独立数据目录。根据涉及路径操作 macOS 实际流程，明确区分自动化测试、原生程序验证与人工/物理验收。
 
@@ -124,3 +125,9 @@
 - 新增无平台依赖的 `internal/shortcut`：集中定义修饰键词汇、支持的键名、独立功能键判定、快捷键文本比较和 `Recording` 录制状态机。`internal/app` 的设置校验与 `internal/native/macos` 的录制控件共用这套规则，不再各自维护 `standaloneFunctionKey`/`standaloneShortcutKey`、修饰键表和存储键名映射。
 - `Recording` 只处理按顺序的按下/释放/修饰键事件并生成存储字符串；macOS 的键码映射、`⌘`/`⌥`/`⇧` 显示和输入框仍留在 `shortcut_session.go`，未来平台只需实现自己的键码与显示层。
 - 迁移测试覆盖修饰键先按/后按、单纯 Shift 拒绝、F1–F12 独立使用、F13–F20 需修饰键、方向键存储名、重复按键与修饰键减少；原生测试继续覆盖 glyph 显示。`go test ./internal/shortcut ./internal/native/macos ./internal/app` 通过。
+
+### 8 · 面板与分组展示契约
+
+- 删除 `internal/ui` 中与 `internal/presentation` 重复的 `GroupOption`、`HistoryDisplay`、`HistorySearchBehavior`、`HistoryPreviewBehavior`、`HistoryClickBehavior`。分组结果直接使用 `presentation.GroupOption`，面板密度直接使用 `presentation.PanelDisplay`，点击/搜索/预览行为合并到 `presentation.PanelBehavior`（新增 `Paste` 字段供 UI 决定是否粘贴；原生面板忽略该字段）。
+- `HistoryPanelOptions` 只保留 `Behavior presentation.PanelBehavior` 与 `Display presentation.PanelDisplay`，app 的设置快照与 UI props 不再在两层间逐字段搬运。数据字段值与事件名保持不变。
+- `go test ./internal/ui ./internal/app ./internal/native/macos` 通过；面板行为测试覆盖每次 props 刷新都跟随设置，设置显示测试覆盖密度钳制和点击模式。未改变原生绘制或布局。

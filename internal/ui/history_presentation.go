@@ -15,7 +15,7 @@ func hideAfterAction(pinned, requested bool) bool {
 	return requested && !pinned
 }
 
-func groupExists(groups []GroupOption, id string) bool {
+func groupExists(groups []presentation.GroupOption, id string) bool {
 	for _, group := range groups {
 		if group.ID == id {
 			return true

@@ -7,7 +7,7 @@ import (
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/native/macos"
-	"github.com/ayangweb/EcoPaste/internal/ui"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 )
 
 var (
@@ -17,21 +17,21 @@ var (
 
 const groupNameMaxChars = 32
 
-func (m *historyModel) Groups(ctx context.Context) ([]ui.GroupOption, error) {
+func (m *historyModel) Groups(ctx context.Context) ([]presentation.GroupOption, error) {
 	groups, err := m.runtime.db.ListGroups(ctx)
 	if err != nil {
 		return nil, err
 	}
-	options := make([]ui.GroupOption, 0, len(groups))
+	options := make([]presentation.GroupOption, 0, len(groups))
 	for _, group := range groups {
-		options = append(options, ui.GroupOption{ID: group.ID, Name: group.Name})
+		options = append(options, presentation.GroupOption{ID: group.ID, Name: group.Name})
 	}
 	return options, nil
 }
 
 // CreateGroup validates a user-supplied name and appends a new group. The
 // name arrives from the panel's inline popover, so no dialog is involved.
-func (m *historyModel) CreateGroup(ctx context.Context, value string) (*ui.GroupOption, error) {
+func (m *historyModel) CreateGroup(ctx context.Context, value string) (*presentation.GroupOption, error) {
 	name, err := normalizeGroupName(value)
 	if err != nil {
 		return nil, err
@@ -43,7 +43,7 @@ func (m *historyModel) CreateGroup(ctx context.Context, value string) (*ui.Group
 	if err != nil {
 		return nil, err
 	}
-	option := ui.GroupOption{ID: group.ID, Name: group.Name}
+	option := presentation.GroupOption{ID: group.ID, Name: group.Name}
 	return &option, nil
 }
 

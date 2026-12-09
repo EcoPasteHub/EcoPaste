@@ -47,12 +47,6 @@ type HistoryQuery struct {
 	Offset  int
 }
 
-// GroupOption is one user-created group shown in the panel.
-type GroupOption struct {
-	ID   string
-	Name string
-}
-
 // HistoryPreview is the full content behind one list row.
 type HistoryPreview struct {
 	Enabled             bool
@@ -66,39 +60,11 @@ type HistoryPreview struct {
 	NeedsFullDiskAccess bool
 }
 
-// HistorySearchBehavior controls whether a hidden panel keeps its query.
-type HistorySearchBehavior struct {
-	ClearOnHide bool
-}
-
-// HistoryPreviewBehavior controls keyboard preview.
-type HistoryPreviewBehavior struct {
-	SpaceEnabled bool
-}
-
-// HistoryClickBehavior lets the native table skip inactive click actions.
-type HistoryClickBehavior struct {
-	SingleClick bool
-	DoubleClick bool
-	Paste       bool
-}
-
 // HistoryPanelOptions contains the settings read whenever the panel props are
 // refreshed, so the app model can return them from one settings snapshot.
 type HistoryPanelOptions struct {
-	Search  HistorySearchBehavior
-	Preview HistoryPreviewBehavior
-	Click   HistoryClickBehavior
-	Display HistoryDisplay
-}
-
-// HistoryDisplay is the list density and note-hover behavior taken from
-// clipboard settings.
-type HistoryDisplay struct {
-	TextMaxLines   int
-	ImageMaxHeight int
-	FileMaxCount   int
-	ShowOriginal   bool
+	Behavior presentation.PanelBehavior
+	Display  presentation.PanelDisplay
 }
 
 // HistoryOpenBehavior selects the initial list state when the panel opens.
@@ -131,8 +97,8 @@ type HistoryModel interface {
 	Drag(context.Context, string) (presentation.DragPayload, error)
 	SaveNote(context.Context, string, string) error
 	Preview(context.Context, string) (HistoryPreview, error)
-	Groups(context.Context) ([]GroupOption, error)
-	CreateGroup(context.Context, string) (*GroupOption, error)
+	Groups(context.Context) ([]presentation.GroupOption, error)
+	CreateGroup(context.Context, string) (*presentation.GroupOption, error)
 	RenameGroup(context.Context, string) (bool, error)
 	DeleteGroup(context.Context, string) (bool, error)
 	MoveToGroup(context.Context, string, string) error

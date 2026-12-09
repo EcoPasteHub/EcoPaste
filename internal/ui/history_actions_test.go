@@ -48,7 +48,7 @@ func (s *stubHistoryModel) SendPaste() error {
 func (s *stubHistoryModel) NeedsAccessibility(error) bool { return s.accessError }
 
 func (s *stubHistoryModel) PanelOptions() HistoryPanelOptions {
-	return HistoryPanelOptions{Click: HistoryClickBehavior{Paste: s.clickPaste}}
+	return HistoryPanelOptions{Behavior: presentation.PanelBehavior{Paste: s.clickPaste}}
 }
 
 func (s *stubHistoryModel) Preview(context.Context, string) (HistoryPreview, error) {

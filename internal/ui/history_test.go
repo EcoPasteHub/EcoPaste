@@ -211,15 +211,13 @@ func TestOpenSelectionAppliesCategoryAndGroup(t *testing.T) {
 
 type behaviorModel struct {
 	HistoryModel
-	search  HistorySearchBehavior
-	preview HistoryPreviewBehavior
+	behavior presentation.PanelBehavior
 }
 
 func (m *behaviorModel) PanelOptions() HistoryPanelOptions {
 	return HistoryPanelOptions{
-		Search:  m.search,
-		Preview: m.preview,
-		Display: HistoryDisplay{},
+		Behavior: m.behavior,
+		Display:  presentation.PanelDisplay{},
 	}
 }
 func (m *behaviorModel) OpenBehavior() HistoryOpenBehavior {
@@ -230,8 +228,7 @@ func TestPanelBehaviorFollowsSettingsOnEveryPropsPass(t *testing.T) {
 	cx := core.NewRoot(core.RootOptions{Post: func(fn func()) { fn() }})
 	t.Cleanup(cx.Dispose)
 	model := &behaviorModel{
-		search:  HistorySearchBehavior{ClearOnHide: true},
-		preview: HistoryPreviewBehavior{SpaceEnabled: false},
+		behavior: presentation.PanelBehavior{ClearOnHide: true, SpacePreview: false},
 	}
 	panel := newHistoryPanel(cx, model, nil)
 	node := panel.node().(core.Native)
@@ -240,8 +237,7 @@ func TestPanelBehaviorFollowsSettingsOnEveryPropsPass(t *testing.T) {
 		t.Fatalf("initial behavior = %+v", behavior)
 	}
 
-	model.search = HistorySearchBehavior{ClearOnHide: false}
-	model.preview = HistoryPreviewBehavior{SpaceEnabled: true}
+	model.behavior = presentation.PanelBehavior{ClearOnHide: false, SpacePreview: true}
 	behavior, _ = node.PropsFunc()["behavior"].(presentation.PanelBehavior)
 	if behavior.ClearOnHide || !behavior.SpacePreview {
 		t.Fatalf("updated behavior = %+v", behavior)

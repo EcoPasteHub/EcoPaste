@@ -22,8 +22,8 @@ type loadingModel struct {
 	calls chan historyListCall
 }
 
-func (m *loadingModel) Groups(context.Context) ([]GroupOption, error) { return nil, nil }
-func (m *loadingModel) Updates() <-chan struct{}                      { return nil }
+func (m *loadingModel) Groups(context.Context) ([]presentation.GroupOption, error) { return nil, nil }
+func (m *loadingModel) Updates() <-chan struct{}                                   { return nil }
 
 func (m *loadingModel) List(ctx context.Context, query HistoryQuery) (HistoryPage, error) {
 	call := historyListCall{ctx: ctx, query: query, result: make(chan HistoryPage, 1)}

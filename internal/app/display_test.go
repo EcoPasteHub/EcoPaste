@@ -6,9 +6,9 @@ import (
 	"testing"
 
 	"github.com/ayangweb/EcoPaste/internal/database"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ayangweb/EcoPaste/internal/storage"
-	"github.com/ayangweb/EcoPaste/internal/ui"
 )
 
 func TestDisplayClampsStoredDensity(t *testing.T) {
@@ -50,13 +50,13 @@ func TestPanelOptionsReadSettings(t *testing.T) {
 	}
 
 	options := (&historyModel{store: store}).PanelOptions()
-	if options.Search.ClearOnHide || options.Preview.SpaceEnabled {
-		t.Errorf("panel search/preview options = %+v, %+v", options.Search, options.Preview)
+	if options.Behavior.ClearOnHide || options.Behavior.SpacePreview {
+		t.Errorf("panel search/preview options = %+v", options.Behavior)
 	}
-	if !options.Click.SingleClick || options.Click.DoubleClick || options.Click.Paste {
-		t.Errorf("panel click options = %+v", options.Click)
+	if !options.Behavior.SingleClick || options.Behavior.DoubleClick || options.Behavior.Paste {
+		t.Errorf("panel click options = %+v", options.Behavior)
 	}
-	if options.Display != (ui.HistoryDisplay{
+	if options.Display != (presentation.PanelDisplay{
 		TextMaxLines: 2, ImageMaxHeight: 48, FileMaxCount: 4, ShowOriginal: false,
 	}) {
 		t.Errorf("panel display options = %+v", options.Display)
