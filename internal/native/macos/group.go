@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ebitengine/purego/objc"
 )
 
@@ -87,7 +88,7 @@ func placeDialogOverPanel(window objc.ID) {
 		return
 	}
 	frame := send[CGRect](window, sel("frame"))
-	frame.Origin = centerDialogOrigin(frame.Size, panel, screensBounds())
+	frame.Origin = cgPoint(presentation.DialogOrigin(panelSize(frame.Size), panel, screensBounds()))
 	window.Send(sel("setFrameOrigin:"), frame.Origin)
 }
 

@@ -28,23 +28,7 @@ func rowContentWidth(width float64) float64 {
 // fitImageSize scales an image's natural size to fit the content column
 // and the configured maximum height without upscaling small images.
 func fitImageSize(natural CGSize, maxWidth, maxHeight float64) CGSize {
-	if maxWidth < 1 {
-		maxWidth = 1
-	}
-	if maxHeight < 20 {
-		maxHeight = 20
-	}
-	if natural.Width <= 0 || natural.Height <= 0 {
-		edge := math.Min(maxHeight, maxWidth)
-		return CGSize{Width: edge, Height: edge}
-	}
-	scale := math.Min(maxWidth/natural.Width, maxHeight/natural.Height)
-	if scale > 1 {
-		scale = 1
-	}
-	width := math.Max(natural.Width*scale, 1)
-	height := math.Max(natural.Height*scale, 1)
-	return CGSize{Width: width, Height: height}
+	return cgSize(presentation.FitSize(panelSize(natural), maxWidth, maxHeight))
 }
 
 // wrappedLines reports how many lines text occupies in a column of width

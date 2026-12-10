@@ -7,21 +7,23 @@ import (
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
+	"github.com/ayangweb/EcoPaste/internal/sourceapp"
 	"github.com/ebitengine/purego/objc"
 )
 
 const (
-	settingsAppRowHeight               = settingsRowHeight
-	settingsAppIconInset               = settingsRowInset
-	settingsAppIconEdge                = 24.0
-	settingsAppTextGap                 = 10.0
-	settingsAppTextInset               = settingsAppIconInset + settingsAppIconEdge + settingsAppTextGap
-	settingsAppPopupInset              = settingsRowInset
-	settingsAppNameTag                 = 202
-	settingsAppModeAllowed             = "allowed"
-	settingsAppModeBlockCapture        = "blockCapture"
-	settingsAppModeBlockWake           = "blockWake"
-	settingsAppModeBlockCaptureAndWake = "blockCaptureAndWake"
+	settingsAppRowHeight  = settingsRowHeight
+	settingsAppIconInset  = settingsRowInset
+	settingsAppIconEdge   = 24.0
+	settingsAppTextGap    = 10.0
+	settingsAppTextInset  = settingsAppIconInset + settingsAppIconEdge + settingsAppTextGap
+	settingsAppPopupInset = settingsRowInset
+	settingsAppNameTag    = 202
+
+	settingsAppModeAllowed             = string(sourceapp.ModeAllowed)
+	settingsAppModeBlockCapture        = string(sourceapp.ModeBlockCapture)
+	settingsAppModeBlockWake           = string(sourceapp.ModeBlockWake)
+	settingsAppModeBlockCaptureAndWake = string(sourceapp.ModeBlockCaptureAndWake)
 )
 
 // settingsAppRowView is one ordinary settings row: an icon, the app name and
@@ -71,40 +73,18 @@ func (v *SettingsView) buildSourceAppsSection(document objc.ID, top float64) {
 // settingsAppsEqual reports whether two app lists are identical, including
 // each row's mode.
 func settingsAppsEqual(a, b []presentation.SettingsApp) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if a[i] != b[i] {
-			return false
-		}
-	}
-	return true
+	return presentation.SettingsAppsEqual(a, b)
 }
 
 // settingsAppsSameIdentity reports whether two app lists describe the same rows
 // in the same order, ignoring their mode.
 func settingsAppsSameIdentity(a, b []presentation.SettingsApp) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if a[i].ID != b[i].ID || a[i].Name != b[i].Name || a[i].IconPath != b[i].IconPath {
-			return false
-		}
-	}
-	return true
+	return presentation.SettingsAppsSameIdentity(a, b)
 }
 
 // settingsAppChangedRows returns the rows whose mode differs.
 func settingsAppChangedRows(current, next []presentation.SettingsApp) []int {
-	rows := make([]int, 0, len(current))
-	for i := 0; i < len(current) && i < len(next); i++ {
-		if current[i].Mode != next[i].Mode {
-			rows = append(rows, i)
-		}
-	}
-	return rows
+	return presentation.SettingsAppChangedRows(current, next)
 }
 
 // applyApps reconciles the ordinary settings rows with the loaded apps. A mode

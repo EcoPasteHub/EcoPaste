@@ -240,11 +240,11 @@ func (p *Panel) notePopoverAnchor(rowID string) (CGRect, uint64) {
 	if window := p.view.Send(sel("window")); window != 0 {
 		win := send[CGRect](window, sel("frame"))
 		rightRoom, leftRoom := 0.0, 0.0
-		if screen, ok := screenForRect(win, screensBounds()); ok {
-			rightRoom = screen.Frame.Origin.X + screen.Frame.Size.Width - (win.Origin.X + win.Size.Width)
-			leftRoom = win.Origin.X - screen.Frame.Origin.X
+		if screen, ok := presentation.ScreenForRect(panelRect(win), screensBounds()); ok {
+			rightRoom = screen.Frame.Right() - (win.Origin.X + win.Size.Width)
+			leftRoom = win.Origin.X - screen.Frame.X
 		}
-		if rightRoom < notePopoverWidth+panelScreenMargin && rightRoom < leftRoom {
+		if rightRoom < notePopoverWidth+presentation.PanelScreenMargin && rightRoom < leftRoom {
 			rect.Origin.X = 0
 			edge = 0 // NSMinXEdge
 		}

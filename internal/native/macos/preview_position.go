@@ -3,8 +3,7 @@
 package macos
 
 import (
-	"math"
-
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ebitengine/purego/objc"
 )
 
@@ -74,12 +73,9 @@ func (p *Panel) previewAnchor() (CGRect, bool) {
 }
 
 func visiblePreviewAnchor(row, viewport CGRect) (CGRect, bool) {
-	x := math.Max(row.Origin.X, viewport.Origin.X)
-	y := math.Max(row.Origin.Y, viewport.Origin.Y)
-	right := math.Min(row.Origin.X+row.Size.Width, viewport.Origin.X+viewport.Size.Width)
-	bottom := math.Min(row.Origin.Y+row.Size.Height, viewport.Origin.Y+viewport.Size.Height)
-	if right <= x || bottom <= y {
+	rect, ok := presentation.IntersectRect(panelRect(row), panelRect(viewport))
+	if !ok {
 		return CGRect{}, false
 	}
-	return CGRect{Origin: CGPoint{X: x, Y: y}, Size: CGSize{Width: right - x, Height: bottom - y}}, true
+	return cgRect(rect), true
 }

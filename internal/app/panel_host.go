@@ -4,6 +4,7 @@ import (
 	"log/slog"
 
 	"github.com/ayangweb/EcoPaste/internal/native/macos"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ayangweb/EcoPaste/internal/sourceapp"
 	"github.com/ayangweb/EcoPaste/internal/storage"
@@ -92,10 +93,10 @@ func (h *panelHost) place() {
 	if h.store != nil {
 		mode = string(h.store.Snapshot().Clipboard.Window.Position)
 	}
-	placement := macos.PanelPlacement{Mode: mode}
+	placement := presentation.PanelPlacement{Mode: mode}
 	if h.windowState != nil {
 		if frame, ok := h.windowState.Frame(); ok {
-			placement.Frame = macos.PanelFrame{
+			placement.Frame = presentation.Rect{
 				X: float64(frame.X), Y: float64(frame.Y),
 				Width: float64(frame.Width), Height: float64(frame.Height),
 			}

@@ -222,15 +222,7 @@ func (p *Panel) setRows(rows []presentation.HistoryRow) {
 // rowsExtend reports whether previous is a prefix of rows by row identity,
 // which is how the panel appends the next history page.
 func rowsExtend(previous, rows []presentation.HistoryRow) bool {
-	if len(rows) < len(previous) {
-		return false
-	}
-	for index := range previous {
-		if previous[index].ID != rows[index].ID {
-			return false
-		}
-	}
-	return true
+	return presentation.RowsExtend(previous, rows)
 }
 
 // canAppendRows reports whether rows only extends the loaded list, so the

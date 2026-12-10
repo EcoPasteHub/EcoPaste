@@ -3,16 +3,13 @@
 package macos
 
 import (
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ebitengine/purego/objc"
 	"github.com/nsgo-dev/nsgo/apple"
 )
 
 const (
 	panelDragThreshold = 3.0
-	// panelDragVisibleMargin is how much of the panel window must remain on
-	// a screen after a drag is dropped. Borderless panels can otherwise be
-	// dragged completely away with no title bar left to grab.
-	panelDragVisibleMargin = 24.0
 
 	eventLeftMouseDown    = 1
 	eventLeftMouseUp      = 2
@@ -64,7 +61,8 @@ func panelDragWindow(p *Panel, window objc.ID, click func()) objc.ID {
 				// Keep part of the panel on a screen after the drop; during
 				// the drag it is free to cross display edges and gaps.
 				settled := send[CGRect](window, sel("frame")).Origin
-				window.Send(sel("setFrameOrigin:"), clampDragOrigin(settled, frame.Size, screens))
+				window.Send(sel("setFrameOrigin:"), cgPoint(presentation.DragOrigin(
+					panelPoint(settled), panelSize(frame.Size), screens)))
 			}
 			endPanelDrag(p)
 			if !moved && click != nil {
@@ -79,58 +77,6 @@ func panelDragWindow(p *Panel, window objc.ID, click func()) objc.ID {
 		uint64(1<<eventLeftMouseDown|1<<eventLeftMouseDragged|1<<eventLeftMouseUp), objc.ID(block))
 	block.Release()
 	return p.dragMonitor
-}
-
-// clampDragOrigin lets a borderless panel cross the menu bar and move to
-// another display, but keeps a grabbable part on some screen. AppKit does
-// this for titled windows; borderless windows need the guard themselves.
-func clampDragOrigin(origin CGPoint, size CGSize, screens []ScreenBounds) CGPoint {
-	if len(screens) == 0 {
-		return origin
-	}
-	rect := CGRect{Origin: origin, Size: size}
-	if rectOnAnyScreen(rect, screens) {
-		return origin
-	}
-	screen, ok := screenForRect(rect, screens)
-	if !ok {
-		center := CGPoint{X: origin.X + size.Width/2, Y: origin.Y + size.Height/2}
-		screen, ok = screenForPoint(center, screens)
-	}
-	if !ok {
-		return origin
-	}
-	bounds := screen.Frame
-	return CGPoint{
-		X: clampAxis(origin.X, size.Width, bounds.Origin.X, bounds.Origin.X+bounds.Size.Width),
-		Y: clampAxis(origin.Y, size.Height, bounds.Origin.Y, bounds.Origin.Y+bounds.Size.Height),
-	}
-}
-
-// rectOnAnyScreen reports whether at least panelDragVisibleMargin of the
-// rect's width and height lies on one screen.
-func rectOnAnyScreen(rect CGRect, screens []ScreenBounds) bool {
-	for _, screen := range screens {
-		frame := screen.Frame
-		width := min(rect.Origin.X+rect.Size.Width, frame.Origin.X+frame.Size.Width) - max(rect.Origin.X, frame.Origin.X)
-		height := min(rect.Origin.Y+rect.Size.Height, frame.Origin.Y+frame.Size.Height) - max(rect.Origin.Y, frame.Origin.Y)
-		if width >= panelDragVisibleMargin && height >= panelDragVisibleMargin {
-			return true
-		}
-	}
-	return false
-}
-
-// clampAxis moves one axis of the rect just enough to leave the visible
-// margin on screen.
-func clampAxis(origin, length, screenMin, screenMax float64) float64 {
-	if origin+length < screenMin+panelDragVisibleMargin {
-		return screenMin + panelDragVisibleMargin - length
-	}
-	if origin > screenMax-panelDragVisibleMargin {
-		return screenMax - panelDragVisibleMargin
-	}
-	return origin
 }
 
 // endPanelDrag stops following a press, whether it moved the window or

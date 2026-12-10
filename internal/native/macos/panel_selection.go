@@ -19,29 +19,9 @@ const (
 	selectionFirst
 )
 
-// selectionIndex chooses the row to select once the list is replaced. rows is
-// the new list, currentID the id selected before the change and previousIndex
-// its old position (-1 when nothing was selected). The list always keeps one
-// row selected when it is not empty.
+// selectionIndex chooses the row to select once the list is replaced.
 func selectionIndex(rows []presentation.HistoryRow, currentID string, previousIndex int, intent selectionIntent) int {
-	if len(rows) == 0 {
-		return -1
-	}
-	if intent == selectionFirst {
-		return 0
-	}
-	for index, row := range rows {
-		if row.ID == currentID {
-			return index
-		}
-	}
-	if previousIndex < 0 {
-		return 0
-	}
-	if previousIndex >= len(rows) {
-		return len(rows) - 1
-	}
-	return previousIndex
+	return presentation.SelectionIndex(rows, currentID, previousIndex, intent == selectionFirst)
 }
 
 // markSelectionFirst asks the next list update to select the top row.
@@ -120,20 +100,7 @@ func (p *Panel) selectRowClamped(index int) {
 // nextRowIndex returns the row reached by moving delta rows from current,
 // clamped to the list bounds. With nothing selected it activates the first row.
 func nextRowIndex(current, delta, count int) int {
-	if count <= 0 {
-		return -1
-	}
-	if current < 0 {
-		return 0
-	}
-	next := current + delta
-	if next < 0 {
-		return 0
-	}
-	if next >= count {
-		return count - 1
-	}
-	return next
+	return presentation.NextRowIndex(current, delta, count)
 }
 
 // moveSelection moves one row, clamping to the list bounds.
