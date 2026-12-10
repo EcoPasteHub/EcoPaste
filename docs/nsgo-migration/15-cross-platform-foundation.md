@@ -67,6 +67,10 @@
 | 9 | 历史列表视图模型 | 历史查询/条目/预览/打开行为及行格式化移出 UI 包，app 业务模型不再依赖 UI 数据类型 | 已实施，presentation/app/UI 测试通过 |
 | 10 | 应用元数据契约 | `RunningApp` 从 macOS 桥接移到 `sourceapp.AppInfo`，注册表业务逻辑只依赖公共应用元数据 | 已实施，sourceapp/native/app 测试通过 |
 | 11 | 字节大小展示 | `formatBytes` 移到 `presentation.FormatBytes`，文件行、预览、备份与托盘共用 | 已实施，presentation/app 测试通过 |
+| 12 | 面板几何 | 面板打开、拖拽落点与对话框居中策略改为 `presentation` 纯函数，AppKit 只负责取屏幕和设置窗口 frame | 已实施，几何单元测试与原生回归通过 |
+| 13 | 预览与图片布局 | 可见区域取交集、图片等比适配改为 `presentation` 纯函数 | 已实施，presentation/native 测试通过 |
+| 14 | 列表选择与分页 | 选择保持/置顶、前后行移动、分页前缀判断改为 `presentation` 纯函数 | 已实施，presentation/native 测试通过 |
+| 15 | 设置来源应用 | 列表相等/身份比较/变更行与模式常量改为共享规则，原生只负责重建行和弹窗 | 已实施，原生协调测试通过 |
 
 每项完成后先运行 `gofmt`、`go vet ./...`、`go test ./...`；涉及并发追加 `CGO_ENABLED=1 go test -race ./...`；涉及 NSGo/原生 UI 追加 `nsgo check/test/build cmd/ecopaste`，使用与依赖一致的 v0.5.0 CLI。构建使用开发 bundle ID 和独立数据目录。根据涉及路径操作 macOS 实际流程，明确区分自动化测试、原生程序验证与人工/物理验收。
 
@@ -76,23 +80,51 @@
 
 - 剪贴板同步读写：`NSPasteboard` 多表示读取、文件 URL、写回后立即发送 Cmd+V 的时序，NSGo 异步剪贴板 API 无法完整替代。
 - 权限与粘贴：AX 同步探针、完全磁盘访问判定、`tccutil` 重置和 CGEvent 按键注入属于 macOS 系统能力，继续留在对应平台层。
-- 面板与窗口：非激活 `NSPanel`、失焦策略、三种打开位置、固定窗口、`NSScreen` 坐标和窗口状态保存都是 AppKit 交互语义。
+- 面板与窗口：非激活 `NSPanel`、失焦策略、固定窗口、`NSScreen` 枚举与窗口 frame 读写都是 AppKit 交互语义；三种打开位置和拖拽落点的纯策略已按第 12 项移入 `presentation`。
 - 通知渲染：`NoticeAction` 的回调在主线程执行，`NoticeHandle` 持有窗口 host/epoch 生命周期；只共享数据会把平台所有权伪装成纯数据，因此继续留在 `internal/native/macos`。
 - 原生对话框与文件面板：`NSAlert` accessory、`NSSecureTextField`、`NSOpenPanel`/`NSSavePanel` 的同步调用和面板层级属于 macOS 原生体验。
 - 应用发现与图标：`NSWorkspace`/`NSRunningApplication` 的枚举、bundle 解析和图标栅格化是平台能力；公共的 `sourceapp.AppInfo` 只是数据契约。
 - 单实例与打包身份：当前 `flock` + `SIGUSR1` 仅 macOS 使用，`.app/Contents/MacOS` 与 bundle ID 决定 dev/prod 数据根；未来平台需要各自的单实例与打包事实，不提前抽象。
 - 托盘、菜单、主题和更新：已使用 NSGo 的跨平台 desktop/core 服务；Sparkle/appcast 和平台菜单角色继续由平台集成负责。
 - 设置值编码（保留时长字符串、排序/删除枚举）与文件条目摘要目前只有 app 一个消费者，且依赖本地化文案；先留在 app 编排层，等 Windows/Linux 设置页或列表真正复用同一套 view model 时再按消费方接口提取，避免为单一消费者预建包。
+- 设置页的 14 组选项文案与取值目录目前只有 macOS 设置页一个消费者，且与 AppKit 控件构建方式绑定；本轮只把可复用的相等/身份/变更行规则移入 `presentation`，不把整张选项表做成无第二消费方的“通用 schema”。等 Windows/Linux 设置页实际出现时，再按 renderer 需要的字段定义共享选项目录。
 
 这些条目不需要为了“架构统一”再包一层接口；只有在新增平台出现实际消费者时，才按消费方需求定义窄接口。
 
 ## 后续平台接入时才处理的事项
 
-- `renameio/v2 v2.0.2` 的 README 明确不在 Windows 导出功能。当前设置、备份和存储虽然没有 AppKit 依赖，仍不能据此宣称可直接在 Windows 构建；届时评估成熟原子替换实现，保留当前 macOS 的写入可靠性。
+- `renameio/v2 v2.0.2` 的 README 明确不在 Windows 导出功能。当前设置、备份和存储虽然没有 AppKit 依赖，仍不能据此宣称可直接在 Windows 构建；届时评估成熟原子替换实现，保留当前 macOS 的写入可靠性。2026-12-10 复核：`GOOS=windows CGO_ENABLED=0 go build ./internal/presentation ./internal/capture ./internal/shortcut ./internal/database ./internal/sourceapp ./internal/i18n ./internal/logging ./internal/menu ./internal/boundedcache` 通过；`internal/settings`、`internal/storage` 以及依赖它们的 `backup`/`clipboard` 只因 `renameio.WriteFile` 在 Windows 未定义而失败，说明这些包的阻塞点是原子写入，不是 AppKit 或业务逻辑。
 - `storage.Mode` 当前根据 `.app/Contents/MacOS`、bundle ID 和开发构建标记隔离 dev/prod。未来平台的打包事实由启动装配层提供，不能提前删除开发数据保护或改动数据根契约。
 - 历史中的外部文件路径、来源应用 ID 和窗口坐标分别属于来源主机、平台应用标识、AppKit 坐标；备份格式可复用不等于外部资源与窗口状态可跨系统直接使用。当前不新增路径格式探测、旧数据转换或迁移。
 - 原生通告的 `NoticeAction` 明确在 AppKit 主线程执行，`NoticeHandle` 又持有 host/epoch 生命周期；本轮不把它们假装成纯数据合同。未来如果其他 UI 真正需要，再划分通知状态与 renderer 所有权。
 - 不追加 Windows/Linux 构建目标、平台依赖或空 stub；实际引入平台时再按核心、系统服务、原生 UI、发布链路逐层验收。
+
+## 第二轮共享 UI 规则抽离（2026-12-10）
+
+基线为 `b25261f8`。前一轮已经把历史、拖拽、设置值和分组等数据契约移出 AppKit；本轮继续检查 `internal/native/macos` 中仍被 `CGPoint`/`CGRect` 包围、但算法本身与平台无关的 UI 规则。只迁移纯函数和纯数据，不迁移窗口、视图、事件、文本测量和 AppKit 对象生命周期。
+
+判断依据仍是消费方的真实需求：这些规则决定“面板开在哪里”“预览锚点指哪一行”“列表刷新后选哪一行”“图片按什么比例显示”，任何平台 renderer 都必须得到相同结果；如果每个平台在原生层各写一份，行为会自然漂移。迁移后 AppKit 层只保留屏幕枚举、`NSScreen`/`NSWindow` 读取和 `setFrame` 这类平台动作，未来 Windows/Linux 只需提供自己的屏幕与窗口事实。
+
+| 顺序 | 模块 | 迁移内容 | 原生层保留 |
+| --- | --- | --- | --- |
+| 12 | 面板几何 | `PanelPlacement`、`PanelOrigin`、`DialogOrigin`、`DragOrigin`、屏幕包含/最近/交叠选择与 8pt/24pt 边距 | `NSScreen.screens`、`NSEvent.mouseLocation`、面板/对话框 frame 读取与设置 |
+| 13 | 预览与图片布局 | `IntersectRect`、`FitSize` | NSPopover 生命周期、`rectOfRow:`/`visibleRect` 读取、`NSImage` 与文本测量 |
+| 14 | 列表选择与分页 | `SelectionIndex`、`NextRowIndex`、`RowsExtend` | `NSTableView` 选中/滚动、cell 复用和动画 |
+| 15 | 设置来源应用 | `SettingsAppsEqual`、`SettingsAppsSameIdentity`、`SettingsAppChangedRows`；模式常量改用 `sourceapp.Mode` | 设置页行视图、图标、`NSPopUpButton` 和回调映射 |
+
+原生包的依赖方向不变：`internal/native/macos` 仍只依赖纯 `presentation`/`sourceapp` 数据与自身 AppKit 桥接；`presentation` 不导入任何 `native` 包。`PanelPlacement`/`Rect` 从 `macos` 移到 `presentation` 后，`internal/app/panel_host.go` 也不再引用 macOS 的窗口几何类型。
+
+本轮也复核了 NSGo v0.5.0 已公开、看似可以替换现有自研代码的能力，结论如下：
+
+| NSGo 能力 | 不替换的原因 |
+| --- | --- |
+| `core.WriteClipboardFiles` | 只支持文件且经图线程异步执行；EcoPaste 需要在同一次 `NSPasteboard` 写入中完成 text/HTML/RTF/PNG/files 多表示，并在写入后立即读取 `changeCount` 再发送 Cmd+V，异步完成时机无法保证粘贴时序 |
+| `core.View.Desktop.DragFiles` | 只支持文件，且依附 NSGo 视图的 pan 手势；项目从 `NSTableView` 自定义 dragging session 拖出文本/HTML/RTF/图片/多文件，需保留现有 pasteboard writer 和拖拽生命周期 |
+| `desktop.SetMainWindowFrame` | 只用于主窗口恢复，剪贴板面板是非激活 `NSPanel`，已有独立的位置策略和窗口状态契约 |
+| `core.ClipboardChangeCount`/`ReadClipboardItems` | 异步图命令；剪贴板 watcher 需要在后台 goroutine 同步轮询并在同一快照内读取全部表示，当前 `NSPasteboard` 桥接更合适 |
+| `desktop.TrashFile` | 项目没有“删除用户文件到废纸篓”的路径，历史删除只清理数据库记录和内部资源，不适用 |
+
+这些能力留给未来平台接入时重新评估；当前保留原生实现是为了保持同步时序和现有 macOS 行为。
 
 ## 实施与验证记录
 
@@ -167,3 +199,36 @@
 
 - `formatBytes` 只是 1024 进制、`KB/MB/GB` 大写单位的展示规则，已从 `internal/app` 移到 `presentation.FormatBytes`；文件条目、历史预览、备份结果和托盘存储提示共用同一实现，未来平台 renderer 不需要再复制格式化逻辑。
 - 输出格式和边界值保持不变（小于 1024 用 `B`，其余保留一位小数）；测试随实现迁到 `internal/presentation`，`go test ./internal/presentation ./internal/app` 通过。
+
+### 12 · 面板、对话框与拖拽几何
+
+- 新增 `internal/presentation/geometry.go` 与 `panel_placement.go`：`Point`/`Size`/`Rect`/`Screen`、`ScreenForPoint`、`ScreenForRect`、`PanelOrigin`、`DialogOrigin`、`DragOrigin`。`PanelPlacement` 与记忆 frame 一并移到 `presentation`，`macos.SetPanelPlacement`/`PanelFrameOf` 只做类型转换和窗口读写。
+- `panel_placement.go`、`panel_drag.go`、`group.go`、`panel_note_popover.go` 不再各自维护屏幕包含、最近屏幕、交叠面积、边距钳制和拖拽可抓取区域算法；AppKit 层只保留 `NSScreen`/`NSEvent`/`NSWindow` 调用。
+- 行为保持不变：跟随指针仍允许覆盖菜单栏/Dock，居中仍按指针所在屏幕，记住位置仍优先取交叠面积最大的屏幕并在失败时回退居中，拖拽仍允许跨屏但至少保留 24pt 可抓取区域。几何测试从原生包迁到 `presentation`，原生保留 placement 状态持久性测试。
+- `go test ./internal/presentation ./internal/native/macos ./internal/app` 通过。
+
+### 13 · 预览锚点与图片适配
+
+- `visiblePreviewAnchor` 改为 `presentation.IntersectRect` 的薄适配：NSPopover 仍直接消费 `CGRect`，但矩形裁剪不再在原生包内重复实现。
+- `fitImageSize` 改用 `presentation.FitSize`：保持“不放大、限制最大宽高、非法尺寸回退最大正方形、最小 1pt”的既有规则；AppKit 只把结果转回 `CGSize`。
+- 新增 `TestIntersectRect` 与 `TestFitSize`；`go test ./internal/presentation ./internal/native/macos` 通过。
+
+### 14 · 列表选择与分页
+
+- `selectionIndex`/`nextRowIndex` 改为 `presentation.SelectionIndex`/`NextRowIndex`，原生 `selectionIntent` 只做布尔映射；`rowsExtend` 改为 `presentation.RowsExtend`。
+- 规则保持不变：非空列表始终有选中行；强制置顶优先；当前行消失时保持旧位置；越界回退最后一行；上/下移动在边界钳制；分页仅在旧列表是新列表前缀时增量插入。
+- 新增 `TestSelectionIndex`、`TestNextRowIndex`、`TestRowsExtend`；现有原生选择测试继续通过。
+
+### 15 · 设置来源应用列表
+
+- `settingsAppsEqual`/`settingsAppsSameIdentity`/`settingsAppChangedRows` 改为 `presentation.SettingsApps*`，未来设置 renderer 可以直接复用“只换模式不重建行、身份变化才重建”的协调规则。
+- 原生模式常量改为绑定 `sourceapp.Mode` 的字符串值，不再在 macOS 设置页重复维护 `allowed`/`blockCapture`/`blockWake`/`blockCaptureAndWake` 字面量。
+- `go test ./internal/presentation ./internal/native/macos ./internal/app` 通过；来源应用选择、模式回调和结构变化重建测试保持原覆盖。
+
+### 第二轮总体验证
+
+- `gofmt -l`（全部跟踪与未跟踪 Go 文件，排除已删除文件）无输出；`git diff --check` 通过。
+- `go vet ./...`、`go test ./... -count=1` 全部包通过；`go test -race ./internal/presentation ./internal/app -count=1` 通过。
+- NSGo v0.5.0：`nsgo check cmd/ecopaste`、`nsgo test cmd/ecopaste`（0 个场景）、`nsgo build -id com.ayangweb.eco-paste.dev -installers=false -output build/dev cmd/ecopaste` 通过，产物 `cmd/ecopaste/build/dev/EcoPaste-2.0.0-macos_arm64`。
+- 跨平台体检：`GOOS=windows CGO_ENABLED=0 go build ./internal/presentation ./internal/capture ./internal/shortcut ./internal/database ./internal/sourceapp ./internal/i18n ./internal/logging ./internal/menu ./internal/boundedcache` 通过；`settings`/`storage`/`backup`/`clipboard` 仍被 `renameio` 的 Windows 缺口阻塞，已记录在后续事项。
+- 未做人工界面回归：本轮只移动纯函数与类型，没有改变 AppKit 绘制、窗口生命周期、事件顺序或数据格式；面板定位、预览和列表交互仍建议在下次真机验收时覆盖多屏/Spaces、拖拽到屏幕边缘和快速翻页。
