@@ -4,33 +4,73 @@ package macos
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ebitengine/purego/objc"
 )
 
+var panelNavTestGroups = []presentation.GroupOption{
+	{ID: "g1", Name: "工作"},
+	{ID: "g2", Name: "常用链接"},
+}
+
 func newPanelNavLayoutFixture() (*panelNav, func()) {
+	return newPanelNavFixture(panelNavTestGroups)
+}
+
+func newPanelNavFixture(groups []presentation.GroupOption) (*panelNav, func()) {
+	registerPanelOnce.Do(registerPanelTargets)
 	nav := &panelNav{
-		effect: objc.ID(class("NSView")).Send(sel("new")),
-		tint:   objc.ID(class("NSView")).Send(sel("new")),
-		plus:   objc.ID(class("NSButton")).Send(sel("new")),
+		panel:   &Panel{groups: groups},
+		surface: objc.ID(class("NSView")).Send(sel("new")),
+		effect:  objc.ID(class("NSView")).Send(sel("new")),
+		tint:    objc.ID(class("NSView")).Send(sel("new")),
+		plus:    objc.ID(class("NSButton")).Send(sel("new")),
+		width:   420,
 	}
-	for range panelNavFilters {
-		nav.capsules = append(nav.capsules, objc.ID(class("NSButton")).Send(sel("new")))
-	}
+	nav.syncItems()
+	nav.applySelection("", "")
 	return nav, func() {
-		for _, capsule := range nav.capsules {
-			capsule.Send(sel("release"))
-		}
+		nav.releaseCapsules()
 		nav.plus.Send(sel("release"))
 		nav.tint.Send(sel("release"))
 		nav.effect.Send(sel("release"))
+		nav.surface.Send(sel("release"))
 	}
 }
 
-func referencePanelNavWidth(label string, pad float64) float64 {
-	return pad*2 + panelNavDotSize + panelNavDotLabelGap + textWidth(label, panelNavTitleSize) + 1
+func itemLabels(items []panelNavItem) []string {
+	labels := make([]string, len(items))
+	for index, item := range items {
+		labels[index] = item.label
+	}
+	return labels
+}
+
+func referencePanelNavLabels() []string {
+	labels := []string{i18n.T(i18n.PanelAll), i18n.T(i18n.PanelFavorites)}
+	for _, group := range panelNavTestGroups {
+		labels = append(labels, group.Name)
+	}
+	return labels
+}
+
+// hiddenCapsules splits the capsules into the ones the bar shows and the ones
+// it drops past its width.
+func hiddenCapsules(nav *panelNav, pad, gap float64) int {
+	limit := nav.width - panelNavPaddingEnd - panelNavActionSize
+	x := panelNavPadding
+	for index := range nav.capsules {
+		width := capsuleWidth(nav.items[index].label, pad)
+		if index >= panelNavFixedCapsules && x+width > limit {
+			return index
+		}
+		x += width + gap
+	}
+	return len(nav.capsules)
 }
 
 func TestPanelNavLayoutMatchesReference(t *testing.T) {
@@ -44,34 +84,40 @@ func TestPanelNavLayoutMatchesReference(t *testing.T) {
 		for _, language := range []i18n.Language{i18n.LanguageZhCN, i18n.LanguageEnUS, i18n.LanguageZhCN} {
 			i18n.SetLanguage(string(language))
 			nav.refreshLanguage()
-			labels := panelNavLabels()
+			labels := itemLabels(nav.items)
 			if want := referencePanelNavLabels(); !slices.Equal(labels, want) {
 				t.Errorf("%s: labels = %v, want %v", language, labels, want)
 			}
-			threshold := panelNavPadding + panelNavPaddingEnd + panelNavActionSize
-			for _, label := range labels {
-				threshold += referencePanelNavWidth(label, panelNavCapsulePad) + panelNavCapsuleGap
-			}
-			for _, width := range []float64{320, 420, 600, threshold - 0.01, threshold, threshold + 0.01} {
+			threshold := nav.usedWidth(panelNavCapsulePad, panelNavCapsuleGap)
+			for _, width := range []float64{200, 320, 420, 600, threshold - 0.01, threshold, threshold + 0.01} {
 				nav.width = width
 				nav.layout()
 				pad, gap := panelNavCapsulePad, panelNavCapsuleGap
 				if threshold > width {
-					pad, gap = 6, 2
+					pad, gap = panelNavCompactPad, panelNavCompactGap
 				}
 				if nav.pad != pad {
 					t.Errorf("%s width %.2f: pad = %.2f, want %.2f", language, width, nav.pad, pad)
 				}
+				visible := hiddenCapsules(nav, pad, gap)
 				x := panelNavPadding
-				for index, capsule := range nav.capsules {
+				for index, capsule := range nav.capsules[:visible] {
 					want := CGRect{
 						Origin: CGPoint{X: x, Y: (panelNavHeight - panelNavCapsuleH) / 2},
-						Size:   CGSize{Width: referencePanelNavWidth(labels[index], pad), Height: panelNavCapsuleH},
+						Size:   CGSize{Width: capsuleWidth(labels[index], pad), Height: panelNavCapsuleH},
 					}
 					if frame := objc.Send[CGRect](capsule, sel("frame")); frame != want {
 						t.Errorf("%s width %.2f capsule %d: frame = %+v, want %+v", language, width, index, frame, want)
 					}
+					if hidden := objc.Send[bool](capsule, sel("isHidden")); hidden {
+						t.Errorf("%s width %.2f capsule %d: visible capsule is hidden", language, width, index)
+					}
 					x += want.Size.Width + gap
+				}
+				for _, capsule := range nav.capsules[visible:] {
+					if hidden := objc.Send[bool](capsule, sel("isHidden")); !hidden {
+						t.Errorf("%s width %.2f: overflowing capsule stays visible", language, width)
+					}
 				}
 				want := CGRect{
 					Origin: CGPoint{X: width - panelNavPaddingEnd - panelNavActionSize, Y: (panelNavHeight - panelNavActionSize) / 2},
@@ -79,18 +125,6 @@ func TestPanelNavLayoutMatchesReference(t *testing.T) {
 				}
 				if frame := objc.Send[CGRect](nav.plus, sel("frame")); frame != want {
 					t.Errorf("%s width %.2f: plus frame = %+v, want %+v", language, width, frame, want)
-				}
-				if width == 420 {
-					if x > want.Origin.X {
-						t.Errorf("%s: capsules and gap end at %.2f, overlapping plus at %.2f", language, x, want.Origin.X)
-					}
-					wantPad := panelNavCapsulePad
-					if language == i18n.LanguageEnUS {
-						wantPad = 6
-					}
-					if nav.pad != wantPad {
-						t.Errorf("%s: 420pt pad = %.2f, want %.2f", language, nav.pad, wantPad)
-					}
 				}
 			}
 			for index, capsule := range nav.capsules {
@@ -105,11 +139,31 @@ func TestPanelNavLayoutMatchesReference(t *testing.T) {
 	})
 }
 
-func referencePanelNavLabels() []string {
-	return []string{
-		i18n.T(i18n.PanelAll), i18n.T(i18n.PanelTextCategory), i18n.T(i18n.PanelImageCategory),
-		i18n.T(i18n.PanelFilesCategory), i18n.T(i18n.PanelFavorites),
-	}
+// TestPanelNavSelectionFollowsCategoryAndGroup guards the capsule highlight:
+// a group capsule wins over the category, and the bar's "all" capsule is only
+// selected when no group is active.
+func TestPanelNavSelectionFollowsCategoryAndGroup(t *testing.T) {
+	onMain(func() {
+		pool := objc.ID(class("NSAutoreleasePool")).Send(sel("new"))
+		defer pool.Send(sel("drain"))
+		nav, close := newPanelNavLayoutFixture()
+		defer close()
+		nav.applySelection("", "")
+		if !nav.isSelected(nav.items[0]) {
+			t.Error("all capsule is not selected without a filter or group")
+		}
+		nav.applySelection("favorite", "")
+		if nav.isSelected(nav.items[0]) || !nav.isSelected(nav.items[1]) {
+			t.Error("favorites capsule is not the only selected capsule")
+		}
+		nav.applySelection("", "g2")
+		if nav.isSelected(nav.items[0]) || nav.isSelected(nav.items[1]) {
+			t.Error("a group capsule should win over the category capsules")
+		}
+		if !nav.isSelected(nav.items[3]) {
+			t.Error("group capsule is not selected for the active group")
+		}
+	})
 }
 
 func TestPanelNavDrawingMatchesReference(t *testing.T) {
@@ -121,28 +175,25 @@ func TestPanelNavDrawingMatchesReference(t *testing.T) {
 		nav, close := newPanelNavLayoutFixture()
 		defer close()
 		nav.width = 420
-		for index, capsule := range nav.capsules {
-			capsule.Send(sel("setTag:"), int64(index))
-			navsByCapsule[capsule] = nav
-			defer delete(navsByCapsule, capsule)
-		}
 		for _, language := range []i18n.Language{i18n.LanguageZhCN, i18n.LanguageEnUS, i18n.LanguageZhCN} {
 			i18n.SetLanguage(string(language))
+			nav.refreshLanguage()
 			nav.layout()
-			for index, capsule := range nav.capsules {
+			for _, item := range nav.items {
 				for _, state := range []string{"idle", "hover", "selected"} {
-					nav.selected = "unselected"
+					nav.applySelection("no-filter", "no-group")
 					hover := &transition{}
 					if state == "hover" {
 						hover.value = 0.5
 					} else if state == "selected" {
-						nav.selected = panelNavFilters[index]
+						nav.applySelection(item.filter, item.groupID)
 					}
+					capsule := nav.capsules[nav.itemIndex(item)]
 					navCapsuleHovers[capsule] = hover
 					actual := renderPanelNavCapsule(capsule, drawNavCapsule)
 					want := renderPanelNavCapsule(capsule, referenceDrawNavCapsule)
 					if !objc.Send[bool](actual, sel("isEqualToData:"), want) {
-						t.Errorf("%s capsule %d %s: rendered output differs from reference", language, index, state)
+						t.Errorf("%s capsule %q %s: rendered output differs from reference", language, item.label, state)
 					}
 					actual.Send(sel("release"))
 					want.Send(sel("release"))
@@ -151,6 +202,46 @@ func TestPanelNavDrawingMatchesReference(t *testing.T) {
 			}
 		}
 	})
+}
+
+// TestPanelNavEllipsizesLongGroupNames keeps one long group name from
+// squeezing the other capsules out of the bar: the drawn label is shortened,
+// the accessibility label keeps the full name.
+func TestPanelNavEllipsizesLongGroupNames(t *testing.T) {
+	onMain(func() {
+		pool := objc.ID(class("NSAutoreleasePool")).Send(sel("new"))
+		defer pool.Send(sel("drain"))
+		const name = "一个非常非常非常非常非常非常非常长的分组名称"
+		nav, close := newPanelNavFixture([]presentation.GroupOption{{ID: "g1", Name: name}})
+		defer close()
+		nav.width = 420
+		nav.layout()
+
+		if got := goString(nav.capsules[2].Send(sel("accessibilityLabel"))); got != name {
+			t.Errorf("accessibility label = %q, want the full name %q", got, name)
+		}
+		label := capsuleLabel(name)
+		if !strings.HasSuffix(label, "…") {
+			t.Errorf("capsule label %q is not ellipsized", label)
+		}
+		if width := textWidth(label, panelNavTitleSize); width > panelNavCapsuleTextMax {
+			t.Errorf("capsule label width = %.2f, want at most %.2f", width, panelNavCapsuleTextMax)
+		}
+		if hidden := objc.Send[bool](nav.capsules[2], sel("isHidden")); hidden {
+			t.Error("long group capsule is hidden instead of shortened")
+		}
+	})
+}
+
+// itemIndex finds the capsule index of an item; items and capsules stay in
+// the same order.
+func (n *panelNav) itemIndex(item panelNavItem) int {
+	for index, candidate := range n.items {
+		if candidate == item {
+			return index
+		}
+	}
+	return -1
 }
 
 func renderPanelNavCapsule(capsule objc.ID, draw func(objc.ID, objc.SEL, CGRect)) objc.ID {
@@ -165,9 +256,9 @@ func renderPanelNavCapsule(capsule objc.ID, draw func(objc.ID, objc.SEL, CGRect)
 func referenceDrawNavCapsule(self objc.ID, _ objc.SEL, _ CGRect) {
 	nav := navsByCapsule[self]
 	index := int(objc.Send[int64](self, sel("tag")))
+	item := nav.items[index]
 	capsuleRect := bounds(self)
-	labels := referencePanelNavLabels()
-	selected := panelNavFilters[index] == nav.selected
+	selected := nav.isSelected(item)
 	hover := navCapsuleHovers[self].value
 	if selected {
 		fillRoundedRect(capsuleRect, panelNavCapsuleH/2, navCapsuleFill(self, true))
@@ -178,11 +269,11 @@ func referenceDrawNavCapsule(self objc.ID, _ objc.SEL, _ CGRect) {
 		Origin: CGPoint{X: nav.pad, Y: (capsuleRect.Size.Height - panelNavDotSize) / 2},
 		Size:   CGSize{Width: panelNavDotSize, Height: panelNavDotSize},
 	}
-	dotColor := objc.ID(classNSColor).Send(sel(panelNavDots[index]))
+	dotColor := objc.ID(classNSColor).Send(sel(item.dot))
 	path := objc.ID(class("NSBezierPath")).Send(sel("bezierPathWithOvalInRect:"), dotRect)
 	dotColor.Send(sel("setFill"))
 	path.Send(sel("fill"))
-	label := labels[index]
+	label := capsuleLabel(item.label)
 	textColor := objc.ID(classNSColor).Send(sel("labelColor"))
 	if !selected {
 		textColor = textColor.Send(sel("colorWithAlphaComponent:"), panelNavLabelAlpha)

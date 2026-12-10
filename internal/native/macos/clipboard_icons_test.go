@@ -15,7 +15,8 @@ var testClipboardIcons = []clipboardIcon{
 	clipboardIconPlus, clipboardIconStar, clipboardIconStarFilled,
 	clipboardIconCopy, clipboardIconClipboard, clipboardIconFileText,
 	clipboardIconFolder, clipboardIconFolderOpen, clipboardIconExternalLink, clipboardIconMail,
-	clipboardIconPhotoDown, clipboardIconNote, clipboardIconX,
+	clipboardIconPhoto, clipboardIconPhotoDown, clipboardIconFiles,
+	clipboardIconNote, clipboardIconPencil, clipboardIconX,
 	clipboardIconArrowRight,
 }
 

@@ -131,8 +131,13 @@ func setPanelPreview(p *Panel, value any) {
 }
 
 func setPanelGroups(p *Panel, value any) {
-	if groups, ok := value.([]presentation.GroupOption); ok {
-		p.groups = groups
+	groups, ok := value.([]presentation.GroupOption)
+	if !ok {
+		return
+	}
+	p.groups = groups
+	if p.nav != nil {
+		p.nav.syncItems()
 	}
 }
 

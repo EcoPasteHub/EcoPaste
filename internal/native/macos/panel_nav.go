@@ -28,23 +28,69 @@ const (
 	panelNavTitleSize   = 13.0
 	panelNavLabelAlpha  = 0.66
 
+	// panelNavCompactPad and panelNavCompactGap tighten the capsules when
+	// the bar is too narrow for the default spacing.
+	panelNavCompactPad = 6.0
+	panelNavCompactGap = 2.0
+
+	// panelNavFixedCapsules is how many category capsules always stay in the
+	// bar; only trailing group capsules can be dropped when it runs out of
+	// width, and every group stays listed in the filter menu.
+	panelNavFixedCapsules = 2
+
+	// panelNavCapsuleTextMax bounds the label width of one capsule. Group
+	// names may be long, and one of them must not squeeze every other
+	// capsule out of the bar, so the drawn label is ellipsized past this
+	// width; accessibility still reports the full name.
+	panelNavCapsuleTextMax = 132.0
+
 	windowStyleNonactivating = 1 << 7
 	windowOrderedAbove       = 1
 )
 
-// panelNavFilters lists the categories of the panel in the order the
-// navigation bar shows them.
-var panelNavFilters = []string{"", "text", "image", "files", "favorite"}
-
-var panelNavLabelKeys = [...]i18n.Key{
-	i18n.PanelAll, i18n.PanelTextCategory, i18n.PanelImageCategory,
-	i18n.PanelFilesCategory, i18n.PanelFavorites,
+// panelFilter is one category the panel filters by. The filter menu lists
+// every category; capsule keeps "all" and "favorites" in the bar, because the
+// remaining categories would crowd out the user's groups.
+type panelFilter struct {
+	value   string
+	label   i18n.Key
+	dot     string
+	icon    clipboardIcon
+	capsule bool
 }
 
-// panelNavDots are the capsule dot colors of each category.
-var panelNavDots = []string{
-	"tertiaryLabelColor", "systemBlueColor", "systemOrangeColor",
-	"systemTealColor", "systemPinkColor",
+var panelFilters = []panelFilter{
+	{value: "", label: i18n.PanelAll, dot: "tertiaryLabelColor", icon: clipboardIconClipboard, capsule: true},
+	{value: "text", label: i18n.PanelTextCategory, dot: "systemBlueColor", icon: clipboardIconFileText},
+	{value: "image", label: i18n.PanelImageCategory, dot: "systemOrangeColor", icon: clipboardIconPhoto},
+	{value: "files", label: i18n.PanelFilesCategory, dot: "systemTealColor", icon: clipboardIconFiles},
+	{value: "favorite", label: i18n.PanelFavorites, dot: "systemPinkColor", icon: clipboardIconStar, capsule: true},
+}
+
+// panelNavGroupDot is the capsule dot shared by custom groups.
+const panelNavGroupDot = "systemIndigoColor"
+
+// panelNavItem is one capsule of the bar: a category or a custom group.
+type panelNavItem struct {
+	filter  string
+	groupID string
+	label   string
+	dot     string
+}
+
+// navItems builds the bar's capsules: the categories kept in the bar followed
+// by every custom group.
+func (p *Panel) navItems() []panelNavItem {
+	items := make([]panelNavItem, 0, len(panelFilters)+len(p.groups))
+	for _, filter := range panelFilters {
+		if filter.capsule {
+			items = append(items, panelNavItem{filter: filter.value, label: i18n.T(filter.label), dot: filter.dot})
+		}
+	}
+	for _, group := range p.groups {
+		items = append(items, panelNavItem{groupID: group.ID, label: group.Name, dot: panelNavGroupDot})
+	}
+	return items
 }
 
 var (
@@ -69,7 +115,9 @@ type panelNav struct {
 	surface  objc.ID
 	effect   objc.ID
 	tint     objc.ID
-	selected string
+	filter   string
+	groupID  string
+	items    []panelNavItem
 	capsules []objc.ID
 	plus     objc.ID
 	width    float64
@@ -215,20 +263,7 @@ func newPanelNav(p *Panel, parent objc.ID) *panelNav {
 	nav.effect.Send(sel("release"))
 	surface.Send(sel("release"))
 
-	labels := panelNavLabels()
-	for index := range panelNavFilters {
-		capsule := objc.ID(navCapsuleClass).Send(sel("new"))
-		capsule.Send(sel("setBordered:"), false)
-		capsule.Send(sel("setTag:"), int64(index))
-		capsule.Send(sel("setTarget:"), searchTarget)
-		capsule.Send(sel("setAction:"), sel("capsulePressed:"))
-		capsule.Send(sel("setAccessibilityLabel:"), nsString(labels[index]))
-		capsule.Send(sel("setAccessibilityRole:"), nsString("AXButton"))
-		navsByCapsule[capsule] = nav
-		navCapsuleHovers[capsule] = newViewTransition(capsule)
-		nav.capsules = append(nav.capsules, capsule)
-		nav.surface.Send(sel("addSubview:"), capsule)
-	}
+	nav.syncItems()
 
 	nav.plus = newCircularIconButton()
 	nav.plus.Send(sel("setBordered:"), false)
@@ -246,8 +281,43 @@ func newPanelNav(p *Panel, parent objc.ID) *panelNav {
 	nav.layout()
 	nav.position()
 	nav.observeParent(parent)
-	nav.applyFilter(p.filterValue)
+	nav.applySelection(p.filterValue, p.groupID)
 	return nav
+}
+
+// syncItems rebuilds the capsules from the panel's categories and groups. It
+// runs whenever the group list or the language changes, which is rare enough
+// that recreating the views is cheaper than diffing them.
+func (n *panelNav) syncItems() {
+	n.releaseCapsules()
+	n.items = n.panel.navItems()
+	for index, item := range n.items {
+		capsule := objc.ID(navCapsuleClass).Send(sel("new"))
+		capsule.Send(sel("setBordered:"), false)
+		capsule.Send(sel("setTag:"), int64(index))
+		capsule.Send(sel("setTarget:"), searchTarget)
+		capsule.Send(sel("setAction:"), sel("capsulePressed:"))
+		capsule.Send(sel("setAccessibilityLabel:"), nsString(item.label))
+		capsule.Send(sel("setAccessibilityRole:"), nsString("AXButton"))
+		navsByCapsule[capsule] = n
+		navCapsuleHovers[capsule] = newViewTransition(capsule)
+		n.capsules = append(n.capsules, capsule)
+		n.surface.Send(sel("addSubview:"), capsule)
+	}
+	n.layout()
+}
+
+func (n *panelNav) releaseCapsules() {
+	for _, capsule := range n.capsules {
+		delete(navsByCapsule, capsule)
+		if hover := navCapsuleHovers[capsule]; hover != nil {
+			hover.stop()
+			delete(navCapsuleHovers, capsule)
+		}
+		capsule.Send(sel("removeFromSuperview"))
+		capsule.Send(sel("release"))
+	}
+	n.capsules = n.capsules[:0]
 }
 
 func (n *panelNav) observeParent(parent objc.ID) {
@@ -282,43 +352,91 @@ func (n *panelNav) position() {
 func (n *panelNav) layout() {
 	setFrame(n.effect, 0, 0, n.width, panelNavHeight)
 	setFrame(n.tint, 0, 0, n.width, panelNavHeight)
-	labels := panelNavLabels()
-	var widths [len(panelNavLabelKeys)]float64
 	pad, gap := panelNavCapsulePad, panelNavCapsuleGap
-	used := panelNavPadding + panelNavPaddingEnd + panelNavActionSize
-	for index, label := range labels {
-		widths[index] = pad*2 + panelNavDotSize + panelNavDotLabelGap + textWidth(label, panelNavTitleSize) + 1
-		used += widths[index] + gap
-	}
-	if used > n.width {
-		pad, gap = 6, 2
+	if n.usedWidth(pad, gap) > n.width {
+		pad, gap = panelNavCompactPad, panelNavCompactGap
 	}
 	n.pad = pad
-	x := panelNavPadding
+	widths := make([]float64, len(n.items))
+	for index, item := range n.items {
+		widths[index] = capsuleWidth(item.label, pad)
+	}
 	y := (panelNavHeight - panelNavCapsuleH) / 2
+	limit := n.width - panelNavPaddingEnd - panelNavActionSize
+	x := panelNavPadding
+	visible := len(n.capsules)
 	for index, capsule := range n.capsules {
-		capsuleWidth := widths[index] + 2*(pad-panelNavCapsulePad)
-		setFrame(capsule, x, y, capsuleWidth, panelNavCapsuleH)
-		x += capsuleWidth + gap
+		// Groups past the bar's width stay in the filter menu, so the two
+		// categories always keep their place.
+		if index >= panelNavFixedCapsules && index < len(widths) && x+widths[index] > limit {
+			visible = index
+			break
+		}
+		if index < len(widths) {
+			capsule.Send(sel("setHidden:"), false)
+			setFrame(capsule, x, y, widths[index], panelNavCapsuleH)
+			x += widths[index] + gap
+		}
 	}
-	setFrame(n.plus, n.width-panelNavPaddingEnd-panelNavActionSize,
-		(panelNavHeight-panelNavActionSize)/2, panelNavActionSize, panelNavActionSize)
+	if visible < len(n.capsules) {
+		for _, capsule := range n.capsules[visible:] {
+			capsule.Send(sel("setHidden:"), true)
+		}
+	}
+	// syncItems lays out before the + button exists, when the bar is first
+	// built.
+	if n.plus != 0 {
+		setFrame(n.plus, n.width-panelNavPaddingEnd-panelNavActionSize,
+			(panelNavHeight-panelNavActionSize)/2, panelNavActionSize, panelNavActionSize)
+	}
 }
 
-func panelNavLabels() []string {
-	labels := make([]string, len(panelNavLabelKeys))
-	for index, key := range panelNavLabelKeys {
-		labels[index] = i18n.T(key)
+// usedWidth reports how much of the bar the capsules need with one spacing.
+func (n *panelNav) usedWidth(pad, gap float64) float64 {
+	used := panelNavPadding + panelNavPaddingEnd + panelNavActionSize
+	for _, item := range n.items {
+		used += capsuleWidth(item.label, pad) + gap
 	}
-	return labels
+	return used
 }
 
-// applyFilter selects the capsule that matches a panel filter value.
-func (n *panelNav) applyFilter(filter string) {
-	n.selected = filter
+// capsuleWidth is the width one capsule needs for its dot and label.
+func capsuleWidth(label string, pad float64) float64 {
+	return pad*2 + panelNavDotSize + panelNavDotLabelGap + textWidth(capsuleLabel(label), panelNavTitleSize) + 1
+}
+
+// capsuleLabel truncates a label that would make the capsule too wide.
+func capsuleLabel(label string) string {
+	if textWidth(label, panelNavTitleSize) <= panelNavCapsuleTextMax {
+		return label
+	}
+	runes := []rune(label)
+	for len(runes) > 0 {
+		runes = runes[:len(runes)-1]
+		shortened := string(runes) + "…"
+		if textWidth(shortened, panelNavTitleSize) <= panelNavCapsuleTextMax {
+			return shortened
+		}
+	}
+	return "…"
+}
+
+// applySelection marks the capsule the bar draws as selected.
+func (n *panelNav) applySelection(filter, group string) {
+	n.filter = filter
+	n.groupID = group
 	for _, capsule := range n.capsules {
 		capsule.Send(sel("setNeedsDisplay:"), true)
 	}
+}
+
+// isSelected reports whether item is the bar's current selection. A group
+// wins over a category, matching how the panel treats the two dimensions.
+func (n *panelNav) isSelected(item panelNavItem) bool {
+	if item.groupID != "" {
+		return n.groupID == item.groupID
+	}
+	return n.groupID == "" && n.filter == item.filter
 }
 
 func (n *panelNav) show() {
@@ -356,14 +474,7 @@ func (n *panelNav) close() {
 	delete(navsByBackground, n.surface)
 	n.window.Send(sel("orderOut:"), objc.ID(0))
 	n.window.Send(sel("close"))
-	for _, capsule := range n.capsules {
-		delete(navsByCapsule, capsule)
-		if hover := navCapsuleHovers[capsule]; hover != nil {
-			hover.stop()
-			delete(navCapsuleHovers, capsule)
-		}
-		capsule.Send(sel("release"))
-	}
+	n.releaseCapsules()
 	delete(navsByPlus, n.plus)
 	if n.panel != nil {
 		n.panel.removeKeyHint(n.plus)
@@ -372,77 +483,6 @@ func (n *panelNav) close() {
 	n.plus.Send(sel("release"))
 	n.window.Send(sel("release"))
 	n.window = 0
-}
-
-func drawNavCapsule(self objc.ID, _ objc.SEL, _ CGRect) {
-	nav := navsByCapsule[self]
-	if nav == nil {
-		return
-	}
-	index := int(send[int64](self, sel("tag")))
-	capsuleRect := bounds(self)
-	selected := index < len(panelNavFilters) && panelNavFilters[index] == nav.selected
-	hover := 0.0
-	if state := navCapsuleHovers[self]; state != nil {
-		hover = state.value
-	}
-	if selected {
-		fillRoundedRect(capsuleRect, panelNavCapsuleH/2, navCapsuleFill(self, true))
-	} else if hover > 0.001 {
-		fillRoundedRect(capsuleRect, panelNavCapsuleH/2, fadeColor(navCapsuleFill(self, false), hover))
-	}
-
-	dotRect := CGRect{
-		Origin: CGPoint{X: nav.pad, Y: (capsuleRect.Size.Height - panelNavDotSize) / 2},
-		Size:   CGSize{Width: panelNavDotSize, Height: panelNavDotSize},
-	}
-	if index < len(panelNavDots) {
-		dotColor := objc.ID(classNSColor).Send(sel(panelNavDots[index]))
-		path := objc.ID(class("NSBezierPath")).Send(sel("bezierPathWithOvalInRect:"), dotRect)
-		dotColor.Send(sel("setFill"))
-		path.Send(sel("fill"))
-	}
-
-	label := ""
-	if index < len(panelNavLabelKeys) {
-		label = i18n.T(panelNavLabelKeys[index])
-	}
-	textColor := objc.ID(classNSColor).Send(sel("labelColor"))
-	if !selected {
-		textColor = textColor.Send(sel("colorWithAlphaComponent:"), panelNavLabelAlpha)
-	}
-	attributes := objc.ID(class("NSMutableDictionary")).Send(sel("dictionary"))
-	attributes.Send(sel("setObject:forKey:"), systemFont(panelNavTitleSize), nsString("NSFont"))
-	attributes.Send(sel("setObject:forKey:"), textColor, nsString("NSColor"))
-	textSize := send[CGSize](nsString(label), sel("sizeWithAttributes:"), attributes)
-	textX := nav.pad + panelNavDotSize + panelNavDotLabelGap
-	textRect := CGRect{
-		Origin: CGPoint{X: textX, Y: (capsuleRect.Size.Height - textSize.Height) / 2},
-		Size:   CGSize{Width: capsuleRect.Size.Width - textX - nav.pad, Height: textSize.Height},
-	}
-	nsString(label).Send(sel("drawInRect:withAttributes:"), textRect, attributes)
-}
-
-func navCapsuleFill(view objc.ID, selected bool) objc.ID {
-	color := objc.ID(classNSColor).Send(sel("whiteColor"))
-	if appearanceIsDark(view) {
-		if selected {
-			return color.Send(sel("colorWithAlphaComponent:"), 0.18)
-		}
-		return color.Send(sel("colorWithAlphaComponent:"), 0.08)
-	}
-	if selected {
-		return color.Send(sel("colorWithAlphaComponent:"), 0.62)
-	}
-	return color.Send(sel("colorWithAlphaComponent:"), 0.30)
-}
-
-func navSurfaceTint(view objc.ID) objc.ID {
-	color := objc.ID(classNSColor).Send(sel("whiteColor"))
-	if appearanceIsDark(view) {
-		return color.Send(sel("colorWithAlphaComponent:"), 0.06)
-	}
-	return color.Send(sel("colorWithAlphaComponent:"), 0.16)
 }
 
 func fillRoundedRect(rect CGRect, radius float64, color objc.ID) {

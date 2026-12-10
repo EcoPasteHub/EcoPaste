@@ -106,11 +106,19 @@ func panelCapsulePressed(_ objc.ID, _ objc.SEL, sender objc.ID) {
 		return
 	}
 	index := int(send[int64](sender, sel("tag")))
-	if index < 0 || index >= len(panelNavFilters) {
+	if index < 0 || index >= len(nav.items) {
 		return
 	}
-	nav.applyFilter(panelNavFilters[index])
-	nav.panel.cx.Emit("filter", panelNavFilters[index])
+	item := nav.items[index]
+	// Reflect the choice before it round-trips through the app model, so a
+	// click on a group does not wait for the next prop batch to look selected.
+	if item.groupID != "" {
+		nav.applySelection("", item.groupID)
+		nav.panel.cx.Emit("group", item.groupID)
+		return
+	}
+	nav.applySelection(item.filter, "")
+	nav.panel.cx.Emit("filter", item.filter)
 }
 
 func panelNavPlusPressed(_ objc.ID, _ objc.SEL, sender objc.ID) {

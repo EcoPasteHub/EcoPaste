@@ -34,8 +34,11 @@ const (
 	clipboardIconFolderOpen   clipboardIcon = "folder-open"
 	clipboardIconExternalLink clipboardIcon = "external-link"
 	clipboardIconMail         clipboardIcon = "mail"
+	clipboardIconPhoto        clipboardIcon = "photo"
 	clipboardIconPhotoDown    clipboardIcon = "photo-down"
+	clipboardIconFiles        clipboardIcon = "files"
 	clipboardIconNote         clipboardIcon = "note"
+	clipboardIconPencil       clipboardIcon = "pencil"
 	clipboardIconX            clipboardIcon = "x"
 	clipboardIconArrowRight   clipboardIcon = "arrow-right"
 )
@@ -65,8 +68,11 @@ var clipboardIconSources = map[clipboardIcon]func() *core.SVG{
 	clipboardIconFolderOpen:   tabler.FolderOpen,
 	clipboardIconExternalLink: tabler.ExternalLink,
 	clipboardIconMail:         tabler.Mail,
+	clipboardIconPhoto:        tabler.Photo,
 	clipboardIconPhotoDown:    tabler.PhotoDown,
+	clipboardIconFiles:        tabler.Files,
 	clipboardIconNote:         tabler.Note,
+	clipboardIconPencil:       tabler.Pencil,
 	clipboardIconX:            tabler.X,
 	clipboardIconArrowRight:   tabler.ArrowRight,
 }

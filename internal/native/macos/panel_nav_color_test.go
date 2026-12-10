@@ -29,35 +29,24 @@ func TestPanelNavLabelContrastFollowsAppearance(t *testing.T) {
 			}
 		}
 
-		nav := &panelNav{width: 420, pad: panelNavCapsulePad}
-		defer func() {
-			for _, capsule := range nav.capsules {
-				delete(navsByCapsule, capsule)
-				capsule.Send(sel("release"))
-			}
-		}()
-		for index := range panelNavFilters {
-			capsule := objc.ID(navCapsuleClass).Send(sel("new"))
-			capsule.Send(sel("setBordered:"), false)
-			capsule.Send(sel("setTag:"), int64(index))
-			nav.capsules = append(nav.capsules, capsule)
-			navsByCapsule[capsule] = nav
-		}
-		nav.layout()
-
 		window := objc.ID(class("NSWindow")).Send(sel("alloc")).Send(
 			sel("initWithContentRect:styleMask:backing:defer:"),
 			CGRect{Size: CGSize{Width: 420, Height: panelNavHeight}}, uint64(0), uint64(2), false)
 		window.Send(sel("setReleasedWhenClosed:"), false)
 		background := objc.ID(navColorBackgroundClass).Send(sel("new"))
 		window.Send(sel("setContentView:"), background)
-		background.Send(sel("release"))
 		defer func() {
 			window.Send(sel("close"))
 			window.Send(sel("release"))
+			background.Send(sel("release"))
 		}()
-		for _, capsule := range nav.capsules {
-			background.Send(sel("addSubview:"), capsule)
+
+		nav := &panelNav{panel: &Panel{}, width: 420, surface: background}
+		defer nav.releaseCapsules()
+		nav.syncItems()
+		nav.layout()
+		if len(nav.capsules) != panelNavFixedCapsules {
+			t.Fatalf("capsules = %d, want %d category capsules", len(nav.capsules), panelNavFixedCapsules)
 		}
 
 		themes := []struct {
@@ -79,7 +68,7 @@ func TestPanelNavLabelContrastFollowsAppearance(t *testing.T) {
 		for _, theme := range themes {
 			app.Send(sel("setAppearance:"), namedAppearance(theme.appearance))
 			for _, selected := range []int{0, 1} {
-				nav.selected = panelNavFilters[selected]
+				nav.applySelection(nav.items[selected].filter, "")
 				background.Send(sel("setNeedsDisplay:"), true)
 				background.Send(sel("displayIfNeeded"))
 				bitmap := background.Send(sel("bitmapImageRepForCachingDisplayInRect:"), bounds(background))

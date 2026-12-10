@@ -41,15 +41,8 @@ func (p *Panel) updatePinLabel() {
 	p.pin.Send(sel("setAccessibilityLabel:"), nsString(label))
 }
 
-// refreshLanguage relayouts the category capsules after their labels change.
+// refreshLanguage rebuilds the capsules after the category labels change.
 func (n *panelNav) refreshLanguage() {
-	labels := panelNavLabels()
-	for index, capsule := range n.capsules {
-		if index < len(labels) {
-			capsule.Send(sel("setAccessibilityLabel:"), nsString(labels[index]))
-		}
-		capsule.Send(sel("setNeedsDisplay:"), true)
-	}
+	n.syncItems()
 	n.plus.Send(sel("setAccessibilityLabel:"), nsString(i18n.T(i18n.PanelNewGroup)))
-	n.layout()
 }

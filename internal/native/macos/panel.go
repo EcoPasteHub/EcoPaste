@@ -458,14 +458,18 @@ func (p *Panel) togglePinned() {
 
 func (p *Panel) setGroupSelection(id string) {
 	p.groupID = id
+	if p.nav != nil {
+		p.nav.applySelection(p.filterValue, p.groupID)
+	}
 	p.updateEmptyState()
 }
 
 func (p *Panel) setFilterSelection(filter string) {
 	p.filterValue = filter
 	if p.nav != nil {
-		p.nav.applyFilter(filter)
+		p.nav.applySelection(p.filterValue, p.groupID)
 	}
+	p.updateFilterIndicator()
 	p.updateEmptyState()
 }
 
