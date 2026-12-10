@@ -27,10 +27,8 @@ const (
 	panelNavActionSize  = 24.0
 	panelNavTitleSize   = 13.0
 
-	windowStyleTitled         = 1
-	windowStyleNonactivating  = 1 << 7
-	windowMaskFullSizeContent = 1 << 15
-	windowOrderedAbove        = 1
+	windowStyleNonactivating = 1 << 7
+	windowOrderedAbove       = 1
 )
 
 // panelNavFilters lists the categories of the panel in the order the
@@ -175,23 +173,19 @@ func newPanelNav(p *Panel, parent objc.ID) *panelNav {
 	nav := &panelNav{panel: p, pad: panelNavCapsulePad}
 	parentFrame := send[CGRect](parent, sel("frame"))
 	nav.width = parentFrame.Size.Width
+	// Borderless on purpose: a titled window is clamped by AppKit to the
+	// screen's visible frame when it moves, which pushed this bar down over
+	// the panel near the menu bar. The layer draws the capsule and AppKit
+	// still casts the window's shadow from that shape.
 	nav.window = objc.ID(navPanelClass).Send(sel("alloc")).
 		Send(sel("initWithContentRect:styleMask:backing:defer:"),
 			CGRect{Size: CGSize{Width: nav.width, Height: panelNavHeight}},
-			uint(windowStyleTitled|windowStyleNonactivating|windowMaskFullSizeContent), uint(2), false)
-	nav.window.Send(sel("setTitle:"), nsString(""))
-	nav.window.Send(sel("setTitlebarAppearsTransparent:"), true)
-	nav.window.Send(sel("setTitleVisibility:"), int64(1))
-	for i := 0; i < 3; i++ {
-		if button := nav.window.Send(sel("standardWindowButton:"), int64(i)); button != 0 {
-			button.Send(sel("setHidden:"), true)
-		}
-	}
+			uint(windowStyleNonactivating), uint(2), false)
 	nav.window.Send(sel("setReleasedWhenClosed:"), false)
 	nav.window.Send(sel("setMovable:"), false)
 	nav.window.Send(sel("setFloatingPanel:"), true)
 	nav.window.Send(sel("setHidesOnDeactivate:"), false)
-	nav.window.Send(sel("setLevel:"), send[int64](parent, sel("level")))
+	nav.window.Send(sel("setLevel:"), int64(panelWindowLevel))
 	nav.window.Send(sel("setCollectionBehavior:"), int64(1|256))
 
 	surface := objc.ID(navBackgroundClass).Send(sel("new"))

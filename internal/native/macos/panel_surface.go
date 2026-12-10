@@ -9,6 +9,12 @@ import "github.com/ebitengine/purego/objc"
 // a second, opaque layer in front of the desktop blur.
 var panelBackdropClass objc.Class
 
+// panelWindowLevel is NSStatusWindowLevel, one step above the menu bar's
+// NSMainMenuWindowLevel, so both panel windows can pass over it. It is
+// paired with a borderless style: AppKit still clamps a titled window to
+// the visible frame regardless of its level.
+const panelWindowLevel = 25
+
 func registerPanelBackdrop() error {
 	var err error
 	panelBackdropClass, err = objc.RegisterClass("EcoPastePanelBackdrop", class("NSView"), nil, nil,
@@ -29,11 +35,15 @@ func stylePanelWindow(p *Panel) {
 	if window == 0 {
 		return
 	}
+	// The panel opens transparent (borderless) so AppKit does not clamp it
+	// to the visible frame; draw its own rounded card and cast the window
+	// shadow from that shape instead of a titled window's frame.
+	window.Send(sel("setLevel:"), int64(panelWindowLevel))
 	content := window.Send(sel("contentView"))
 	if content != 0 {
 		content.Send(sel("setWantsLayer:"), true)
 		layer := content.Send(sel("layer"))
-		layer.Send(sel("setCornerRadius:"), 16)
+		layer.Send(sel("setCornerRadius:"), 16.0)
 		layer.Send(sel("setMasksToBounds:"), true)
 	}
 	window.Send(sel("setHasShadow:"), true)

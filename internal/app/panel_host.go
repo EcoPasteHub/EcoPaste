@@ -44,6 +44,10 @@ func (h *panelHost) open() {
 		Width:    420,
 		Height:   560,
 		Material: desktop.WindowMaterialSidebar,
+		// A transparent panel is borderless, so AppKit does not clamp it to
+		// the visible frame when it is dragged near the menu bar; the native
+		// layer draws its rounded card and shadow.
+		Transparent: true,
 	}, h.content)
 }
 
