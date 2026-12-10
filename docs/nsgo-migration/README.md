@@ -28,6 +28,7 @@
 | [13-missing-file-presentation.md](./13-missing-file-presentation.md) | 文件丢失后的历史图标保留、Kubai 回退与原生删除线 |
 | [14-custom-code-replacement-audit-round2.md](./14-custom-code-replacement-audit-round2.md) | 第二轮自定义实现复核、已替换项、保留理由与验证边界 |
 | [15-cross-platform-foundation.md](./15-cross-platform-foundation.md) | 当前模块的平台边界、NSGo 复用评估、公共契约与分模块调整验证 |
+| [17-clipboard-icon-set.md](./17-clipboard-icon-set.md) | 剪贴板面板 Tabler + Lets Icons Pin 图标集、替换范围、渲染与许可证说明 |
 
 ## 证据来源
 

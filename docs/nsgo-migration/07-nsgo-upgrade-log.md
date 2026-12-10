@@ -194,7 +194,9 @@ licenses:
     - modernc.org/sqlite
 ```
 
-豁免不会隐藏声明：两份文本仍完整进入 `Contents/Resources/THIRD_PARTY_NOTICES.txt`（本机打包已确认，约 4254 行）。
+后续引入剪贴板面板 Tabler 图标集时，`nsgo-iconify` 包内的 `license.go`、`license-off.go` 是名为 license 的**图标**源码，分类器把它们误读为许可证文本；同样只对该模块做精确豁免，实际 MIT 文本仍进入声明文件。窗口 Pin 另用 Lets Icons（CC BY 4.0），作者署名写入仓库根目录 `NOTICE`，详见 [17-clipboard-icon-set.md](./17-clipboard-icon-set.md)。
+
+豁免不会隐藏声明：上述文本仍完整进入 `Contents/Resources/THIRD_PARTY_NOTICES.txt`（本机打包已确认）；Tabler 的 MIT 许可证与署名同样会加入。
 
 另外，v0.3.4 打包会在 `cmd/ecopaste/.nsgo/` 生成 `notices-*.go`（已由 `.gitignore` 忽略）。`gofmt -l .` 会遍历该目录并误报未格式化，因此 `Makefile` 的 `fmt` 目标、CI 的格式检查以及 `AGENTS.md` 的验证命令都改为只检查 Git 索引与未忽略的新增 Go 文件。
 

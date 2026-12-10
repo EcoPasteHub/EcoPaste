@@ -73,7 +73,7 @@ func newNoticeCard(host *noticeHost, id uint64) *noticeCard {
 	card.content.Send(sel("addSubview:"), card.message)
 	card.closeButton = newNoticeButton()
 	card.closeButton.Send(sel("setBordered:"), false)
-	card.closeButton.Send(sel("setImage:"), systemSymbol("xmark"))
+	card.closeButton.Send(sel("setImage:"), host.closeIcon())
 	card.closeButton.Send(sel("setContentTintColor:"), objc.ID(classNSColor).Send(sel("secondaryLabelColor")))
 	card.closeButton.Send(sel("setTarget:"), noticeTarget)
 	card.closeButton.Send(sel("setAction:"), sel("dismissNotice:"))

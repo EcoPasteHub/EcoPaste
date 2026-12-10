@@ -148,7 +148,18 @@ internal/i18n/             # 文案目录
 - 不使用 WebView、React、Ant Design、UnoCSS 或 CSS 实现新 UI。
 - 能用系统控件表达时，不自定义绘制；自定义视图只用于系统控件无法满足的卡片/预览等场景。
 - 偏好设置窗口内的展示型图标（导航、分组、状态、插图等）必须统一使用 [nsgo-icons-kubai](https://github.com/nsgo-dev/nsgo-icons-kubai)，保持整个窗口的图标风格一致。
-- 删除、清除、关闭等功能性图标优先使用 macOS 系统符号（SF Symbols 或系统控件）；不要为了统一风格强制使用 Kubai，也不要为功能性图标引入第三方图标库。
+- 剪贴板窗口的功能性图标统一使用 [nsgo-iconify](https://github.com/ayangweb/nsgo-iconify)，具体规则见 §3.1.1；设置窗口等非剪贴板区域的功能性图标继续优先使用 macOS 系统符号（SF Symbols 或系统控件）。不要为功能性图标引入 nsgo-iconify 之外的第三方图标库。
+
+### 3.1.1 剪贴板窗口图标
+
+- **功能性图标一律来自 nsgo-iconify**：剪贴板面板的工具栏、导航条、右键菜单、面板通知的关闭/操作等由应用设置的图标，不再新增 SF Symbols。
+- **先查当前集合**：当前主集合为 Tabler，窗口 Pin 使用 Lets Icons。新增或替换图标时，先在当前已经使用的集合中找语义最合适的图标；当前集合没有合适图标时，再到 nsgo-iconify 的其他集合中找。
+- **等大、描边相同**：跨集合选图标必须与现有图标保持同一规格：24×24 viewBox、2px 描边、圆头圆角，16pt 下视觉重量接近；不要仅凭名称匹配，按实际功能语义选择。混合集合是有意接受的方案，但只允许在单个图标缺失时跨集。
+- **统一渲染**：复用 `internal/native/macos/clipboard_icons.go` 的 `clipboardIconImage`，输出 1x/2x template `NSImage`；工具栏/导航/菜单保持 16pt，通知保持 13/14pt，由 AppKit 自动适配浅色/深色和 `contentTintColor`，不要另做两套图标资源。
+- **不自行绘制**：不手写图标路径，不把 SVG 直接内联到业务代码；通过 nsgo-iconify 对应模块的访问器引用，并固定正式版本。
+- **展示性图标不在此列**：空状态插图、通知状态图标、应用来源图标、文件类型图标等展示性图标继续使用 Kubai 或系统资源，不强行替换。
+- **许可证与署名**：新增图标集前按 §4 评估许可证；CC-BY 等要求署名的图标集必须更新根目录 `NOTICE`，并确认打包进入 `THIRD_PARTY_NOTICES.txt`。
+- **设置窗口不适用**：设置窗口的功能性图标暂不纳入本规则，继续使用 macOS 系统符号；设置窗口展示图标仍使用 Kubai。
 
 ### 3.2 推荐映射
 
@@ -162,8 +173,10 @@ internal/i18n/             # 文案目录
 | 文本输入 | 统一 `textInput`（见 3.7，复用 `drawSettingsInputChrome`） |
 | 历史列表 | `NSTableView` / `NSCollectionView` |
 | 图片 | `NSImageView` / `NSImage` |
+| 剪贴板窗口功能图标 | `nsgo-iconify`（当前 Tabler；Pin 用 Lets Icons） |
+| 剪贴板窗口展示图标 | Kubai / 系统资源（不纳入功能图标替换） |
 | 设置窗口展示图标 | `nsgo-icons-kubai` |
-| 删除/清除/关闭等功能图标 | macOS 系统符号 |
+| 设置窗口删除/清除/关闭等功能图标 | macOS 系统符号 |
 | 进度 | `NSProgressIndicator` |
 | 弹窗 | `NSAlert` / `NSPanel` |
 | 文件选择 | `NSOpenPanel` / `NSSavePanel` |

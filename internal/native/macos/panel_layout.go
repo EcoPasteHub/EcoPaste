@@ -13,8 +13,8 @@ const (
 	// toolbar icons, above the row and between the row and the list.
 	panelHeaderMargin = 16.0
 
-	// panelIconInset is how far an SF Symbol keeps from the edge of its
-	// button; the symbol is centered inside the button.
+	// panelIconInset is the layout inset that aligns a centered toolbar
+	// icon with the header's visible margins.
 	panelIconInset = 6.5
 
 	// panelSearchInset is how far the text keeps from the top-left

@@ -164,11 +164,11 @@ func NewPanel(cx *core.NativeContext) core.NativeComponent {
 	p.search.Send(sel("setTarget:"), searchTarget)
 	p.search.Send(sel("setAction:"), sel("searchChanged:"))
 
-	p.pin = newToolbarButton("pin", "pinPressed:", i18n.PanelPinWindow, false)
-	p.filterButton = newToolbarButton("line.3.horizontal.decrease.circle", "filterPressed:", i18n.PanelFilter, true)
-	p.settingsButton = newToolbarButton("gearshape", "settingsPressed:", i18n.SettingsWindowTitle, true)
-	p.clearButton = newToolbarButton("trash", "clearPressed:", i18n.PanelClearHistory, true)
-	p.shortcutButton = newToolbarButton("keyboard", "shortcutHelpPressed:", i18n.PanelShortcutsAction, true)
+	p.pin = newToolbarButton(clipboardIconPin, "pinPressed:", i18n.PanelPinWindow, false)
+	p.filterButton = newToolbarButton(clipboardIconFilter, "filterPressed:", i18n.PanelFilter, true)
+	p.settingsButton = newToolbarButton(clipboardIconSettings, "settingsPressed:", i18n.SettingsWindowTitle, true)
+	p.clearButton = newToolbarButton(clipboardIconTrash, "clearPressed:", i18n.PanelClearHistory, true)
+	p.shortcutButton = newToolbarButton(clipboardIconKeyboard, "shortcutHelpPressed:", i18n.PanelShortcutsAction, true)
 
 	p.addKeyHint(p.pin, keyHintPinKey)
 	p.addKeyHint(p.settingsButton, keyHintSettingsKey)
@@ -273,7 +273,7 @@ func NewPanel(cx *core.NativeContext) core.NativeComponent {
 		uint64(eventMaskFlagsChanged), objc.ID(flagsBlock))
 	flagsBlock.Release()
 
-	p.notices = newNoticeHost(p.view, panelFooterHeight+noticeGap)
+	p.notices = newNoticeHostWithIcons(p.view, panelFooterHeight+noticeGap, true)
 	return p
 }
 
@@ -306,10 +306,10 @@ func (p *Panel) focusSearch() {
 
 // newToolbarButton builds one icon-only toolbar action. Toolbar actions other
 // than the pin use the secondary label tint so they recede behind the list.
-func newToolbarButton(symbol, action string, label i18n.Key, tinted bool) objc.ID {
+func newToolbarButton(icon clipboardIcon, action string, label i18n.Key, tinted bool) objc.ID {
 	button := newIconButton()
 	button.Send(sel("setBordered:"), false)
-	button.Send(sel("setImage:"), systemSymbol(symbol))
+	button.Send(sel("setImage:"), clipboardIconImage(icon, panelToolbarIconSize))
 	if tinted {
 		button.Send(sel("setContentTintColor:"), objc.ID(classNSColor).Send(sel("secondaryLabelColor")))
 	}
@@ -442,15 +442,15 @@ func (p *Panel) Close() {
 
 func (p *Panel) togglePinned() {
 	p.pinned = !p.pinned
-	name := "pin"
+	icon := clipboardIconPin
 	label := i18n.T(i18n.PanelPinWindow)
 	tint := objc.ID(0)
 	if p.pinned {
-		name = "pin.fill"
+		icon = clipboardIconPinFilled
 		label = i18n.T(i18n.PanelUnpinWindow)
 		tint = objc.ID(classNSColor).Send(sel("controlAccentColor"))
 	}
-	p.pin.Send(sel("setImage:"), systemSymbol(name))
+	p.pin.Send(sel("setImage:"), clipboardIconImage(icon, panelToolbarIconSize))
 	p.pin.Send(sel("setContentTintColor:"), tint)
 	p.pin.Send(sel("setAccessibilityLabel:"), nsString(label))
 	p.cx.Emit("pinChanged", p.pinned)

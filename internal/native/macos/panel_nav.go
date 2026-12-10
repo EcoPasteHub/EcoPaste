@@ -231,7 +231,7 @@ func newPanelNav(p *Panel, parent objc.ID) *panelNav {
 
 	nav.plus = newIconButton()
 	nav.plus.Send(sel("setBordered:"), false)
-	nav.plus.Send(sel("setImage:"), systemSymbol("plus"))
+	nav.plus.Send(sel("setImage:"), clipboardIconImage(clipboardIconPlus, panelNavIconSize))
 	nav.plus.Send(sel("setImagePosition:"), int64(1))
 	nav.plus.Send(sel("setContentTintColor:"), objc.ID(classNSColor).Send(sel("secondaryLabelColor")))
 	nav.plus.Send(sel("setTarget:"), searchTarget)

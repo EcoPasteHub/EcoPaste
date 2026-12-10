@@ -1,5 +1,9 @@
 github.com/BurntSushi/toml v1.6.0 h1:dRaEfpa2VI55EwlIW72hMRHdWouJeRF7TPYhI+AUQjk=
 github.com/BurntSushi/toml v1.6.0/go.mod h1:ukJfTF/6rtPPRCnwkur4qwRxa8vTRFBF0uk2lLoLwho=
+github.com/ayangweb/nsgo-iconify/icons/lets-icons v0.1.0 h1:AlQtt4fslrfUvV0VEw9UoCjQtg9SfomItAE6eqUJvYo=
+github.com/ayangweb/nsgo-iconify/icons/lets-icons v0.1.0/go.mod h1:YqGJkKmB4xtVxDvcPX6qPcWpyneiy3GZClDKcno0c6M=
+github.com/ayangweb/nsgo-iconify/icons/tabler v0.1.0 h1:36m8sEutkhkrFvctXoqxa16GEcMhy8XkWh/VmpcbTV8=
+github.com/ayangweb/nsgo-iconify/icons/tabler v0.1.0/go.mod h1:c+bI3P3c4bSn5vfwZPPXFgdvPLyoJwD4yrEv4y+mj84=
 github.com/clipperhouse/displaywidth v0.11.0 h1:lBc6kY44VFw+TDx4I8opi/EtL9m20WSEFgwIwO+UVM8=
 github.com/clipperhouse/displaywidth v0.11.0/go.mod h1:bkrFNkf81G8HyVqmKGxsPufD3JhNl3dSqnGhOoSD/o0=
 github.com/clipperhouse/uax29/v2 v2.7.0 h1:+gs4oBZ2gPfVrKPthwbMzWZDaAFPGYK72F0NJv2v7Vk=

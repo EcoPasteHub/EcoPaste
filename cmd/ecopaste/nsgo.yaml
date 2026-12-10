@@ -38,3 +38,7 @@ licenses:
   allow:
     - modernc.org/memory
     - modernc.org/sqlite
+    # The Tabler pack ships icon files named license.go and license-off.go;
+    # nsgo's classifier reads those Go sources as unrecognized license text.
+    # The module's actual LICENSE is the upstream MIT text.
+    - github.com/ayangweb/nsgo-iconify/icons/tabler

@@ -27,6 +27,7 @@ type noticeHost struct {
 	owner       objc.ID
 	inset       float64
 	topInset    float64
+	tablerIcons bool
 	manager     toast.Manager[uint64, *noticeRecord]
 	cards       map[uint64]*noticeCard
 	stack       objc.ID
@@ -48,14 +49,38 @@ var (
 )
 
 func newNoticeHost(owner objc.ID, inset float64) *noticeHost {
+	return newNoticeHostWithIcons(owner, inset, false)
+}
+
+// newNoticeHostWithIcons selects the close and action glyphs. The clipboard
+// panel uses the Tabler set for its own notices; the settings window keeps the
+// system symbols.
+func newNoticeHostWithIcons(owner objc.ID, inset float64, tablerIcons bool) *noticeHost {
 	registerNoticeOnce.Do(registerNoticeClasses)
 	startNoticeObservers()
-	host := &noticeHost{owner: owner, inset: inset, topInset: noticeMargin, cards: map[uint64]*noticeCard{}}
+	host := &noticeHost{
+		owner: owner, inset: inset, topInset: noticeMargin,
+		tablerIcons: tablerIcons, cards: map[uint64]*noticeCard{},
+	}
 	host.newStack()
 	host.manager.Limit = noticeVisibleLimit
 	host.syncMotion()
 	noticeHosts[host] = struct{}{}
 	return host
+}
+
+func (h *noticeHost) closeIcon() objc.ID {
+	if h != nil && h.tablerIcons {
+		return clipboardIconImage(clipboardIconX, panelNoticeIconSize)
+	}
+	return systemSymbol("xmark")
+}
+
+func (h *noticeHost) actionIcon() objc.ID {
+	if h != nil && h.tablerIcons {
+		return clipboardIconImage(clipboardIconArrowRight, panelNoticeArrowSize)
+	}
+	return systemSymbol("arrow.right")
 }
 
 func (h *noticeHost) window() objc.ID {

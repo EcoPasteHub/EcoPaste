@@ -55,7 +55,7 @@ func (c *noticeCard) hasAction() bool { return noticeHasAction(c.data) }
 func (c *noticeCard) newActionButton() {
 	c.actionButton = newNoticeButton()
 	c.actionButton.Send(sel("setBordered:"), false)
-	c.actionButton.Send(sel("setImage:"), systemSymbol("arrow.right"))
+	c.actionButton.Send(sel("setImage:"), c.host.actionIcon())
 	c.actionButton.Send(sel("setContentTintColor:"), objc.ID(classNSColor).Send(sel("controlAccentColor")))
 	c.actionButton.Send(sel("setTarget:"), noticeTarget)
 	c.actionButton.Send(sel("setAction:"), sel("activateNotice:"))
