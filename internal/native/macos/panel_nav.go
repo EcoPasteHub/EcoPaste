@@ -15,10 +15,10 @@ import (
 // desktop.
 
 const (
-	panelNavHeight      = 48.0
+	panelNavHeight      = 42.0
 	panelNavGap         = 10.0
-	panelNavPadding     = 16.0
-	panelNavPaddingEnd  = 12.0
+	panelNavPadding     = 12.0
+	panelNavPaddingEnd  = 8.0
 	panelNavCapsuleH    = 30.0
 	panelNavCapsulePad  = 11.0
 	panelNavDotSize     = 10.0
@@ -26,6 +26,7 @@ const (
 	panelNavCapsuleGap  = 5.0
 	panelNavActionSize  = 24.0
 	panelNavTitleSize   = 13.0
+	panelNavLabelAlpha  = 0.66
 
 	windowStyleNonactivating = 1 << 7
 	windowOrderedAbove       = 1
@@ -229,7 +230,7 @@ func newPanelNav(p *Panel, parent objc.ID) *panelNav {
 		nav.surface.Send(sel("addSubview:"), capsule)
 	}
 
-	nav.plus = newIconButton()
+	nav.plus = newCircularIconButton()
 	nav.plus.Send(sel("setBordered:"), false)
 	nav.plus.Send(sel("setImage:"), clipboardIconImage(clipboardIconPlus, panelNavIconSize))
 	nav.plus.Send(sel("setImagePosition:"), int64(1))
@@ -406,13 +407,13 @@ func drawNavCapsule(self objc.ID, _ objc.SEL, _ CGRect) {
 	if index < len(panelNavLabelKeys) {
 		label = i18n.T(panelNavLabelKeys[index])
 	}
-	textColor := objc.ID(classNSColor).Send(sel("secondaryLabelColor"))
-	if selected {
-		textColor = objc.ID(classNSColor).Send(sel("labelColor"))
+	textColor := objc.ID(classNSColor).Send(sel("labelColor"))
+	if !selected {
+		textColor = textColor.Send(sel("colorWithAlphaComponent:"), panelNavLabelAlpha)
 	}
 	attributes := objc.ID(class("NSMutableDictionary")).Send(sel("dictionary"))
 	attributes.Send(sel("setObject:forKey:"), systemFont(panelNavTitleSize), nsString("NSFont"))
-	attributes.Send(sel("setObject:forKey:"), textColor, nsString("NSForegroundColor"))
+	attributes.Send(sel("setObject:forKey:"), textColor, nsString("NSColor"))
 	textSize := send[CGSize](nsString(label), sel("sizeWithAttributes:"), attributes)
 	textX := nav.pad + panelNavDotSize + panelNavDotLabelGap
 	textRect := CGRect{

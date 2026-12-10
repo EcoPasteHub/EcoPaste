@@ -8,13 +8,21 @@ import (
 	"github.com/ebitengine/purego/objc"
 )
 
-const iconButtonRadius = 6.0
+const (
+	iconButtonRadius = 6.0
+	// The fill is a low-alpha label tint rather than a semantic label color:
+	// on the frosted panel those colors read as a dark chip instead of a
+	// hover lift, so hover stays a hint and pressed only steps above it.
+	iconButtonHoverAlpha   = 0.06
+	iconButtonPressedAlpha = 0.12
+)
 
 var (
-	iconButtonClass  objc.Class
-	iconButtonHovers = map[objc.ID]*transition{}
-	iconButtonOnce   sync.Once
-	iconButtonError  error
+	iconButtonClass    objc.Class
+	iconButtonHovers   = map[objc.ID]*transition{}
+	iconButtonCircular = map[objc.ID]bool{}
+	iconButtonOnce     sync.Once
+	iconButtonError    error
 )
 
 // registerIconButtonClass installs the shared hover treatment used by the
@@ -58,6 +66,14 @@ func newIconButton() objc.ID {
 	return button
 }
 
+// newCircularIconButton builds an icon button whose hover and pressed fill
+// is a circle instead of the rounded square used by the toolbar actions.
+func newCircularIconButton() objc.ID {
+	button := newIconButton()
+	iconButtonCircular[button] = true
+	return button
+}
+
 // discardIconButton releases the hover transition when the button is torn
 // down, so the shared driver keeps no reference to a dead view.
 func discardIconButton(button objc.ID) {
@@ -65,6 +81,7 @@ func discardIconButton(button objc.ID) {
 		hover.stop()
 		delete(iconButtonHovers, button)
 	}
+	delete(iconButtonCircular, button)
 }
 
 func drawIconButton(self objc.ID, _ objc.SEL, _ CGRect) {
@@ -78,10 +95,18 @@ func drawIconButton(self objc.ID, _ objc.SEL, _ CGRect) {
 		if pressed {
 			fraction = 1
 		}
-		fillRoundedRect(iconButtonBackgroundRect(self), iconButtonRadius,
+		rect := iconButtonBackgroundRect(self)
+		fillRoundedRect(rect, iconButtonCornerRadius(self, rect),
 			fadeColor(iconButtonFill(pressed), fraction))
 	}
 	sendSuper[objc.ID](self, iconButtonClass, sel("drawRect:"))
+}
+
+func iconButtonCornerRadius(view objc.ID, rect CGRect) float64 {
+	if iconButtonCircular[view] {
+		return rect.Size.Height / 2
+	}
+	return iconButtonRadius
 }
 
 func iconButtonBackgroundRect(view objc.ID) CGRect {
@@ -98,9 +123,10 @@ func iconButtonBackgroundRect(view objc.ID) CGRect {
 }
 
 func iconButtonFill(pressed bool) objc.ID {
-	color := objc.ID(classNSColor).Send(sel("quaternaryLabelColor"))
+	alpha := iconButtonHoverAlpha
 	if pressed {
-		color = objc.ID(classNSColor).Send(sel("tertiaryLabelColor"))
+		alpha = iconButtonPressedAlpha
 	}
-	return color
+	color := objc.ID(classNSColor).Send(sel("labelColor"))
+	return color.Send(sel("colorWithAlphaComponent:"), alpha)
 }

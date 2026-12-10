@@ -183,13 +183,13 @@ func referenceDrawNavCapsule(self objc.ID, _ objc.SEL, _ CGRect) {
 	dotColor.Send(sel("setFill"))
 	path.Send(sel("fill"))
 	label := labels[index]
-	textColor := objc.ID(classNSColor).Send(sel("secondaryLabelColor"))
-	if selected {
-		textColor = objc.ID(classNSColor).Send(sel("labelColor"))
+	textColor := objc.ID(classNSColor).Send(sel("labelColor"))
+	if !selected {
+		textColor = textColor.Send(sel("colorWithAlphaComponent:"), panelNavLabelAlpha)
 	}
 	attributes := objc.ID(class("NSMutableDictionary")).Send(sel("dictionary"))
 	attributes.Send(sel("setObject:forKey:"), systemFont(panelNavTitleSize), nsString("NSFont"))
-	attributes.Send(sel("setObject:forKey:"), textColor, nsString("NSForegroundColor"))
+	attributes.Send(sel("setObject:forKey:"), textColor, nsString("NSColor"))
 	textSize := objc.Send[CGSize](nsString(label), sel("sizeWithAttributes:"), attributes)
 	textX := nav.pad + panelNavDotSize + panelNavDotLabelGap
 	textRect := CGRect{
