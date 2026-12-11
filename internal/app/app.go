@@ -49,7 +49,6 @@ func (application *Application) Run(app *core.Scope) {
 			}
 		}, func() { update.CheckNow(app) }))
 	}
-	applyApplicationMenu()
 	paths, store, windowState, logger := loadStorage(app)
 	hotKeys = newHotKeySet(app, store)
 	autostart := newAutostart(app)
@@ -89,6 +88,7 @@ func (application *Application) Run(app *core.Scope) {
 			}
 		}
 	}
+	applyApplicationMenu()
 	var sourceApps *sourceapp.Policy
 	if runtime != nil {
 		sourceApps = runtime.sourceApps

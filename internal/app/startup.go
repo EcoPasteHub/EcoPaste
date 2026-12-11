@@ -69,15 +69,15 @@ func syncStoredSettings(app *core.Scope, store *settings.Store, autostart *autos
 }
 
 // applyAppLanguage resolves the stored language for EcoPaste's own text and
-// keeps AppKit's locale consistent. Auto clears the app-level override so
-// native system text follows the user's languages instead of the previous
-// explicit choice.
+// keeps AppKit's locale consistent. Auto follows the user's languages, so the
+// app-level override is cleared before Env reports a locale: while a locale is
+// forced Env returns that override, which would otherwise keep auto on the
+// previous explicit choice.
 func applyAppLanguage(app *core.Scope, requested string) i18n.Language {
+	app.SetLocale("")
 	resolved := i18n.ResolveLanguage(requested, app.Env().Locale())
 	i18n.Publish(resolved)
-	if requested == "" || requested == string(i18n.LanguageAuto) {
-		app.SetLocale("")
-	} else {
+	if requested != "" && requested != string(i18n.LanguageAuto) {
 		app.SetLocale(string(resolved))
 	}
 	return resolved
