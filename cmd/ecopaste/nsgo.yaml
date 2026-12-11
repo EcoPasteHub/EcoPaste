@@ -26,6 +26,11 @@ apple:
     # Sparkle.framework carries its own zh_CN.lproj; without this key macOS
     # pins the embedded framework to the app's development language.
     CFBundleAllowMixedLocalizations: true
+    # The app is a menu-bar agent: NSGo's HideDock would otherwise switch
+    # the process from LaunchServices' Regular policy to Accessory after
+    # the menu bar has already appeared, which makes the whole menu bar
+    # jump on macOS 27. Starting as an agent keeps the policy stable.
+    LSUIElement: true
 
 file_types:
   - name: EcoPaste Backup
