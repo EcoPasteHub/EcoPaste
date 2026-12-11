@@ -150,6 +150,12 @@ func NewPanel(cx *core.NativeContext) core.NativeComponent {
 	p.view.Send(sel("addSubview:"), p.background)
 
 	p.search = objc.ID(searchFieldClass).Send(sel("alloc")).Send(sel("initWithFrame:"), CGRect{})
+	// A concrete content type opts the field out of the system AutoFill
+	// heuristics; otherwise the first focus of an untyped text field can
+	// summon the shared AutoFill completion window over the panel.
+	if send[bool](p.search, sel("respondsToSelector:"), sel("setContentType:")) {
+		p.search.Send(sel("setContentType:"), nsString("URL"))
+	}
 	p.search.Send(sel("setPlaceholderString:"), nsString(i18n.T(i18n.PanelSearchPlaceholder)))
 	p.search.Send(sel("setFont:"), systemFont(14))
 	p.search.Send(sel("setEditable:"), true)
