@@ -4,7 +4,6 @@ package macos
 
 import (
 	"github.com/ayangweb/EcoPaste/internal/i18n"
-	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ebitengine/purego/objc"
 )
 
@@ -56,22 +55,11 @@ func (v *SettingsView) buildPermissionsSection(document objc.ID, top float64) {
 	v.bindText(func() {
 		button.Send(sel("setAccessibilityLabel:"), nsString(i18n.T(i18n.SettingsCopyDiagnostics)))
 	})
-	v.refreshPermissionLabels()
-	top += 82 + settingsGroupGap
-
-	_, cardTop = v.addSectionCard(document, top, i18n.SettingsLogging, 2)
-	v.addPopup(document, settingsRowTop(cardTop, 0), i18n.SettingsLogLevel, "logging.level",
-		[]settingsOption{
-			{Key: i18n.SettingsLogLevelAll, Value: "all"},
-			{Key: i18n.SettingsLogLevelError, Value: "error"},
-			{Key: i18n.SettingsLogLevelWarn, Value: "warn"},
-			{Key: i18n.SettingsLogLevelInfo, Value: "info"},
-			{Key: i18n.SettingsLogLevelDebug, Value: "debug"},
-		}, func(s presentation.SettingsValues) string { return s.LogLevel })
-	logsButton := v.addPageButton(document, settingsContentX+settingsRowInset, settingsRowTop(cardTop, 1)+7,
-		148, 28, i18n.SettingsOpenLogDirectory, "openLogsPressed:", i18n.SettingsOpenLogDirectoryHelp)
+	logsButton := v.addPageButton(document, settingsContentX+settingsRowInset+136, top+49, 148, 25,
+		i18n.SettingsOpenLogDirectory, "openLogsPressed:", i18n.SettingsOpenLogDirectoryHelp)
 	logsButton.Send(sel("setAccessibilityLabel:"), nsString(i18n.T(i18n.SettingsOpenLogDirectory)))
 	v.bindText(func() {
 		logsButton.Send(sel("setAccessibilityLabel:"), nsString(i18n.T(i18n.SettingsOpenLogDirectory)))
 	})
+	v.refreshPermissionLabels()
 }

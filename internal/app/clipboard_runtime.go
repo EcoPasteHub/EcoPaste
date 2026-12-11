@@ -10,7 +10,6 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/clipboard"
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
-	"github.com/ayangweb/EcoPaste/internal/native/macos"
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ayangweb/EcoPaste/internal/sourceapp"
 	"github.com/ayangweb/EcoPaste/internal/storage"
@@ -125,11 +124,7 @@ func startClipboard(app *core.Scope, paths *storage.Paths, store *settings.Store
 				slog.Error("capture clipboard item", "module", "app.clipboard", "error", err)
 			} else if captured {
 				slog.Debug("captured clipboard item", "module", "app.clipboard")
-				cfg := store.Snapshot().Clipboard
-				if cfg.Feedback.CopySound {
-					macos.PlayCopySound()
-				}
-				if shouldRefreshHistory(cfg.Content.Sort, deduplicated) {
+				if shouldRefreshHistory(store.Snapshot().Clipboard.Content.Sort, deduplicated) {
 					select {
 					case changed <- struct{}{}:
 					default:

@@ -33,14 +33,6 @@ func (v *SettingsView) applyLanguage(language string) {
 		item.Send(sel("setLabel:"), nsString(SettingsTabTitle(id)))
 	}
 	v.refreshPermissionLabels()
-	v.applyNumberInputs(v.lastValues, true)
-	// The group popup and the table row labels derive their text from
-	// localized strings rather than the value snapshot, so refresh them
-	// explicitly. reloadData keeps each list's scroll offset.
-	v.applyGroups(v.lastValues)
-	if v.captureTable != 0 {
-		v.captureTable.Send(sel("reloadData"))
-	}
 	if v.appsHost != 0 && len(v.apps) > 0 {
 		v.rebuildSourceApps(v.apps)
 	}

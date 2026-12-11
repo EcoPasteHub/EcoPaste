@@ -29,7 +29,7 @@ func TestNeedsAccessibility(t *testing.T) {
 	}
 }
 
-func TestDeletePolicyHonorsProtectionSettings(t *testing.T) {
+func TestDeletePolicyProtectsFavoritesAndPinnedItems(t *testing.T) {
 	root := t.TempDir()
 	db, err := database.Open(filepath.Join(root, "clipboard.db"))
 	if err != nil {
@@ -75,10 +75,12 @@ func TestDeletePolicyHonorsProtectionSettings(t *testing.T) {
 	if err := model.Delete(ctx, favorite); err == nil {
 		t.Error("protected favorite was deleted")
 	}
+	if err := model.Delete(ctx, pinned); err == nil {
+		t.Error("protected pinned item was deleted")
+	}
 
 	if _, err := store.Update(map[string]any{"clipboard": map[string]any{"content": map[string]any{
-		"deleteFavorite": "direct",
-		"deletePinned":   "confirm",
+		"confirmDelete": false,
 	}}}); err != nil {
 		t.Fatal(err)
 	}
@@ -87,19 +89,12 @@ func TestDeletePolicyHonorsProtectionSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, row := range page.Items {
-		switch row.ID {
-		case favorite:
-			if !row.CanDelete || row.DeleteConfirm {
-				t.Errorf("direct favorite = %+v", row)
-			}
-		case pinned:
-			if !row.CanDelete || !row.DeleteConfirm {
-				t.Errorf("confirm pinned = %+v", row)
-			}
+		if row.ID == normal && (!row.CanDelete || row.DeleteConfirm) {
+			t.Errorf("direct normal = %+v", row)
 		}
 	}
-	if err := model.Delete(ctx, favorite); err != nil {
-		t.Errorf("direct favorite delete failed: %v", err)
+	if err := model.Delete(ctx, normal); err != nil {
+		t.Errorf("direct delete failed: %v", err)
 	}
 }
 
@@ -116,7 +111,7 @@ func TestHistoryItemRedactsSensitiveSummary(t *testing.T) {
 	}
 
 	if _, err := store.Update(map[string]any{
-		"clipboard": map[string]any{"sensitive": map[string]any{"redactSecrets": false}},
+		"clipboard": map[string]any{"sensitive": map[string]any{"handling": "show"}},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -209,18 +204,6 @@ func TestPreviewRedactsSensitiveText(t *testing.T) {
 		t.Error("sensitive preview kept raw rich text")
 	}
 
-	if _, err := store.Update(map[string]any{
-		"clipboard": map[string]any{"preview": map[string]any{"spaceEnabled": false}},
-	}); err != nil {
-		t.Fatal(err)
-	}
-	preview, err = model.Preview(context.Background(), id)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if preview.Enabled {
-		t.Error("preview stayed enabled after the setting was turned off")
-	}
 }
 
 func TestImagePreviewUsesFixedTitle(t *testing.T) {

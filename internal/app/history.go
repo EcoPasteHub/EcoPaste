@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
@@ -88,30 +87,13 @@ func (m *historyModel) List(ctx context.Context, q presentation.HistoryQuery) (p
 	return presentation.HistoryPage{Items: items, Total: page.Total, HasMore: page.HasMore}, nil
 }
 
-// deletePolicy maps one row to its published category policy: normal,
-// favorite and pinned items each carry an independent delete behavior.
+// deletePolicy protects favorites and pinned items; other rows follow the
+// single delete-confirmation preference.
 func deletePolicy(item database.Item, content settings.Content) (bool, bool) {
-	switch deleteBehavior(item, content) {
-	case settings.DeleteBehaviorDirect:
-		return true, false
-	case settings.DeleteBehaviorForbidden:
+	if item.IsPinned || item.IsFavorite {
 		return false, false
-	default:
-		return true, true
 	}
-}
-
-// deleteBehavior returns the policy that applies to one item. Pinned items
-// take priority over favorites, matching the row's primary status.
-func deleteBehavior(item database.Item, content settings.Content) settings.DeleteBehavior {
-	switch {
-	case item.IsPinned:
-		return content.DeletePinned
-	case item.IsFavorite:
-		return content.DeleteFavorite
-	default:
-		return content.DeleteNormal
-	}
+	return true, content.ConfirmDelete
 }
 
 func (m *historyModel) Copy(ctx context.Context, id string) (bool, error) {
@@ -142,62 +124,36 @@ func (m *historyModel) PanelOptions() presentation.HistoryPanelOptions {
 	mode := cfg.Content.AutoPaste
 	return presentation.HistoryPanelOptions{
 		Behavior: presentation.PanelBehavior{
-			ClearOnHide:  cfg.Search.ClearOnHide,
-			SpacePreview: cfg.Preview.SpaceEnabled,
-			SingleClick:  mode == settings.AutoPasteSingleClickCopy || mode == settings.AutoPasteSingleClickPaste,
-			DoubleClick:  mode == settings.AutoPasteDoubleClickCopy || mode == settings.AutoPasteDoubleClickPaste,
-			Paste:        mode == settings.AutoPasteSingleClickPaste || mode == settings.AutoPasteDoubleClickPaste,
+			SingleClick: mode == settings.AutoPasteSingleClickCopy || mode == settings.AutoPasteSingleClickPaste,
+			DoubleClick: mode == settings.AutoPasteDoubleClickCopy || mode == settings.AutoPasteDoubleClickPaste,
+			Paste:       mode == settings.AutoPasteSingleClickPaste || mode == settings.AutoPasteDoubleClickPaste,
+			ClearOnHide: cfg.Search.ClearOnHide,
 		},
 		Display: displayOf(cfg),
 	}
 }
 
 func displayOf(cfg settings.Clipboard) presentation.PanelDisplay {
+	textLines, imageHeight, fileCount := cfg.Display.Density.Metrics()
 	return presentation.PanelDisplay{
-		TextMaxLines:   min(max(int(cfg.Display.TextMaxLines), 1), 5),
-		ImageMaxHeight: min(max(int(cfg.Display.ImageMaxHeight), 20), 100),
-		FileMaxCount:   min(max(int(cfg.Display.FileMaxCount), 1), 5),
+		TextMaxLines:   int(textLines),
+		ImageMaxHeight: int(imageHeight),
+		FileMaxCount:   int(fileCount),
 		ShowOriginal:   cfg.Content.ShowOriginalPreview,
 	}
 }
 
-// OpenBehavior resolves the configured panel-open selections into the
-// list's initial filter and group.
+// OpenBehavior resolves whether the panel restores the filter, category and
+// group selected when it was last closed.
 func (m *historyModel) OpenBehavior() presentation.HistoryOpenBehavior {
 	window := m.clipboardConfig().Window
-	filter := "preserve"
-	switch window.SelectCategoryOnOpen {
-	case settings.CategoryAll:
-		if window.SelectRangeOnOpen == settings.RangeFavorite {
-			filter = "favorite"
-		} else {
-			filter = ""
-		}
-	case settings.CategoryText:
-		filter = "text"
-	case settings.CategoryImage:
-		filter = "image"
-	case settings.CategoryFiles:
-		filter = "files"
-	case settings.CategoryPreserve:
-		switch window.SelectRangeOnOpen {
-		case settings.RangeAll:
-			filter = ""
-		case settings.RangeFavorite:
-			filter = "favorite"
-		}
-	}
-	group := "preserve"
-	switch {
-	case window.SelectGroupOnOpen == "all":
-		group = ""
-	case strings.HasPrefix(window.SelectGroupOnOpen, "group:"):
-		group = strings.TrimPrefix(window.SelectGroupOnOpen, "group:")
+	if !window.RestoreSelection {
+		return presentation.HistoryOpenBehavior{ScrollTop: window.ScrollToTopOnOpen}
 	}
 	return presentation.HistoryOpenBehavior{
 		ScrollTop: window.ScrollToTopOnOpen,
-		Filter:    filter,
-		GroupID:   group,
+		Filter:    "preserve",
+		GroupID:   "preserve",
 	}
 }
 
@@ -293,11 +249,10 @@ func (m *historyModel) Delete(ctx context.Context, id string) error {
 	if item == nil {
 		return nil
 	}
-	content := m.clipboardConfig().Content
-	if deleteBehavior(*item, content) == settings.DeleteBehaviorForbidden {
-		if item.IsPinned {
-			return i18n.Error(i18n.ErrorDeletePinned)
-		}
+	if item.IsPinned {
+		return i18n.Error(i18n.ErrorDeletePinned)
+	}
+	if item.IsFavorite {
 		return i18n.Error(i18n.ErrorDeleteFavorite)
 	}
 	if err := m.runtime.db.Delete(ctx, id); err != nil {

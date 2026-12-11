@@ -91,7 +91,6 @@ func TestSettingsResetResetsSourceAppPermissions(t *testing.T) {
 	}
 	model := newSettingsModel(store)
 	model.setAutoStart = nil
-	model.setTrayIcon = nil
 	model.setAppearance = nil
 	model.setLanguage = nil
 	reset := 0

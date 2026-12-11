@@ -11,7 +11,6 @@ import (
 
 	"github.com/ayangweb/EcoPaste/internal/backup"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
-	"github.com/ayangweb/EcoPaste/internal/logging"
 	"github.com/ayangweb/EcoPaste/internal/native/macos"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
@@ -201,9 +200,6 @@ func runBackupMerge(app *core.Scope, runtime *clipboardRuntime, path, password s
 			outcome := backupMergeOutcome{result: result}
 			if store != nil && len(result.Settings) > 0 {
 				outcome.next, outcome.settingsErr = store.Update(result.Settings)
-				if outcome.settingsErr == nil {
-					outcome.settingsErr = logging.Configure(logging.Level(outcome.next.Logging.Level))
-				}
 				if outcome.settingsErr != nil {
 					slog.Error("apply imported settings", "module", "app.backup", "error", outcome.settingsErr)
 				} else {

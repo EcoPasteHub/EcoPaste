@@ -179,9 +179,9 @@
     },
     "databaseOpen": "Unable to open the clipboard database",
     "defaultDataDirInUse": "EcoPaste is already using the default data folder",
-    "deleteFavorite": "Your current settings prevent deleting favorite items",
+    "deleteFavorite": "Unfavorite this item before deleting it",
     "deleteImage": "The image file could not be deleted: %w",
-    "deletePinned": "Your current settings prevent deleting pinned items",
+    "deletePinned": "Unpin this item before deleting it",
     "fileMissing": "The file could not be accessed: %w",
     "filesMissing": "No accessible files were found",
     "fullDiskAccessPermission": "Enable Full Disk Access for EcoPaste in System Settings to preview image files.",
@@ -190,7 +190,6 @@
     "groupNameEmpty": "Enter a group name",
     "groupNameLong": "Use no more than %d characters for the group name",
     "historyItemMissing": "Clipboard item not found",
-    "invalidCaptureOrder": "The capture priority order is invalid",
     "invalidRetention": "Unrecognized retention period %q",
     "invalidRetentionUnit": "Unrecognized retention unit %q",
     "invalidSourceApp": "The source app setting is invalid",
@@ -229,9 +228,12 @@
     "shortcutUnsupportedKey": "Unsupported shortcut key %q",
     "shortcutUnsupportedModifier": "Unsupported modifier key %q",
     "trayNotReady": "The menu bar icon is not ready",
-    "unknownCaptureKind": "Unknown capture type %q",
     "unknownSetting": "Unknown setting %q",
-    "writeDataFile": "Couldn’t write the data file %s: %w"
+    "writeDataFile": "Couldn’t write the data file %s: %w",
+    "invalidHistoryCount": "Unrecognized history item count %q",
+    "invalidCaptureSize": "Capture size limits must be between 1 MB and 1 GB",
+    "invalidCaptureOrder": "The capture priority order is invalid",
+    "unknownCaptureKind": "Unknown capture type %q"
   },
   "file": {
     "folder": "Folder",
@@ -415,8 +417,6 @@
       "source": "Source Code",
       "sourceA11y": "Open EcoPaste's GitHub page in your browser"
     },
-    "all": "All",
-    "allGroups": "All Groups",
     "apps": {
       "intro": "“Don’t Capture” excludes copies from that app. “Disable Panel Shortcut” prevents the panel from opening with its global shortcut while the app is active. Both restrictions can apply. macOS password managers are excluded from capture by default; other apps are unrestricted.",
       "mode": {
@@ -429,17 +429,17 @@
       "section": "Source Apps"
     },
     "capture": {
-      "hint": "When copied content has multiple formats, use the first available format in this list.",
-      "html": "HTML",
       "limits": "Size Limits",
-      "maxImage": "Maximum Image Size",
       "maxText": "Maximum Text Size",
-      "moveDownA11y": "Move the selected format down",
-      "moveUpA11y": "Move the selected format up",
-      "order": "Format Priority",
-      "priorityLabel": "Priority %d: %s",
+      "maxImage": "Maximum Image Size",
+      "text": "Plain Text",
+      "html": "HTML",
       "rtf": "RTF",
-      "text": "Plain Text"
+      "order": "Format Priority",
+      "hint": "When copied content has multiple formats, use the first available format in this list.",
+      "moveUpA11y": "Move the selected format up",
+      "moveDownA11y": "Move the selected format down",
+      "priorityLabel": "Priority %d: %s"
     },
     "data": {
       "backupHint": "Back up clipboard history, resource files, and settings to an .ecopastebak file, or restore them from a backup.",
@@ -460,13 +460,8 @@
     },
     "deletion": {
       "behavior": "Deletion Behavior",
-      "normal": "Regular Items",
-      "favorite": "Favorite Items",
-      "pinned": "Pinned Items",
-      "direct": "Delete Immediately",
       "confirm": "Confirm Before Deleting",
-      "forbidden": "Prevent Deletion",
-      "intro": "Choose how each kind of item is deleted. “Prevent Deletion” hides the delete action for those items."
+      "intro": "Favorites and pinned items must be unfavorited or unpinned before they can be deleted."
     },
     "diagnostics": {
       "copied": "Diagnostics copied",
@@ -474,13 +469,6 @@
       "copyFailed": "Couldn’t copy diagnostics",
       "copyHelp": "Copy the app version, macOS version, data folder, and permission status to the clipboard",
       "devBuild": "EcoPaste Development Build",
-      "logging": "Logging",
-      "logLevel": "Log Level",
-      "logLevelAll": "All",
-      "logLevelError": "Error",
-      "logLevelWarn": "Warning",
-      "logLevelInfo": "Info",
-      "logLevelDebug": "Debug",
       "openLogDirectory": "Open Log Folder",
       "openLogDirectoryHelp": "Show the app’s log folder in Finder",
       "macOSUnknown": "Unknown macOS version",
@@ -489,14 +477,15 @@
     },
     "display": {
       "density": "List Layout",
-      "fileMaxCount": "File Names Shown",
-      "imageMaxHeight": "Maximum Image Height",
-      "textMaxLines": "Text Lines Shown"
+      "level": "Information Density",
+      "hint": "Controls text lines, image height, and how many file names each item shows.",
+      "compact": "Compact",
+      "standard": "Standard",
+      "comfortable": "Comfortable"
     },
     "general": {
       "appearanceGroup": "Appearance",
       "autoStart": "Open at Login",
-      "copySound": "Play sound when copying",
       "copyTextPlain": "Copy as plain text",
       "copyThenHide": "Hide panel after copying",
       "dataDir": "Data Folder",
@@ -510,44 +499,38 @@
       "trayIcon": "Show Menu Bar Icon"
     },
     "history": {
-      "cleanup": "Retention & Cleanup",
-      "collectSecrets": "Capture sensitive content",
       "title": "History",
-      "maxCount": "Maximum Items",
-      "redactSecrets": "Mask sensitive content",
       "retention": "Keep History For",
+      "maxCount": "Maximum Items",
+      "maxCount1000": "1,000 items",
+      "maxCount5000": "5,000 items",
+      "maxCount10000": "10,000 items",
       "sensitive": "Sensitive Content",
-      "sensitiveHint": "Turn off “Capture sensitive content” to keep detected passwords and keys out of history. “Mask sensitive content” only changes how they appear in the list and preview, without changing the saved content."
+      "secretHandling": "Sensitive Content",
+      "secretSkip": "Don’t Capture",
+      "secretMask": "Capture and Mask",
+      "secretShow": "Capture and Show",
+      "sensitiveHint": "“Don’t Capture” keeps detected passwords and keys out of history. “Capture and Mask” only changes how they appear in the list and preview, without changing the saved content."
     },
     "info": {
       "a11y": "Show help"
     },
     "interaction": {
-      "autoFavorite": "Automatically favorite items with notes",
-      "content": "Content Handling",
-      "disabled": "Disabled",
-      "doubleClickCopy": "Double-click to Copy",
-      "doubleClickPaste": "Double-click to Paste",
       "intro": "Left-click actions apply in the clipboard panel. Automatic pasting requires Accessibility permission.",
+      "autoFavorite": "Favorite after saving a note",
+      "showOriginal": "Show original content on hover",
       "mouseLeft": "Left Mouse Button",
-      "showOriginal": "Show original content when hovering over notes",
-      "singleClickCopy": "Single-click to Copy",
+      "disabled": "Disabled",
       "singleClickPaste": "Single-click to Paste",
-      "keyboard": "Keyboard Shortcuts"
+      "doubleClickPaste": "Double-click to Paste",
+      "singleClickCopy": "Single-click to Copy",
+      "doubleClickCopy": "Double-click to Copy",
+      "content": "Content Handling"
     },
     "language": {
       "auto": "System",
       "en": "English",
       "zh": "简体中文"
-    },
-    "moveDown": "Move Down",
-    "moveUp": "Move Up",
-    "number": {
-      "decrease": "Decrease %s",
-      "fieldA11y": "%s value",
-      "help": "Enter a number or use the minus and plus buttons to adjust it",
-      "increase": "Increase %s",
-      "titleWithUnit": "%s (%s)"
     },
     "permissions": {
       "accessibility": "Accessibility",
@@ -564,10 +547,6 @@
       "center": "Center of Screen",
       "follow": "Mouse Pointer",
       "remember": "Last Position"
-    },
-    "preserve": "Keep Current",
-    "preview": {
-      "space": "Press Space to preview selected item"
     },
     "reset": {
       "action": "Reset to Defaults…",
@@ -617,25 +596,19 @@
       "dark": "Dark",
       "light": "Light"
     },
-    "unit": {
-      "count": " items",
-      "items": " items",
-      "lines": " lines"
-    },
     "unlimited": "Unlimited",
+    "moveUp": "Move Up",
+    "moveDown": "Move Down",
     "update": {
       "check": "Check for Updates…",
       "intro": "Checks for updates and verifies their signatures before installing."
     },
     "window": {
-      "hint": "“Keep Current” restores the history filter, category, and group selected when the panel was last closed.",
       "openBehavior": "When Opening the Panel",
-      "scrollTop": "Scroll to top when opening",
-      "searchBehavior": "Search",
-      "searchClear": "Clear search when reopening",
-      "selectCategory": "Category",
-      "selectGroup": "Group",
-      "selectRange": "Show"
+      "restoreSelection": "Restore Previous Filters",
+      "hint": "The panel remembers its filter, category, and group when closed; scrolling and search clearing can be controlled separately.",
+      "scrollTop": "Scroll to Top",
+      "searchClear": "Clear Search"
     },
     "windowTitle": "EcoPaste Settings"
   },

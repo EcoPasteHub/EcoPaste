@@ -36,9 +36,13 @@ func BenchmarkBuildItemCaptureSelection(b *testing.B) {
 	} {
 		b.Run(test.name, func(b *testing.B) {
 			cfg := settings.Default().Clipboard
-			cfg.Capture.MaxTextMB = 1
-			cfg.Sensitive.CollectSecrets = test.collect
+			if test.collect {
+				cfg.Sensitive.Handling = settings.SecretHandlingMask
+			} else {
+				cfg.Sensitive.Handling = settings.SecretHandlingSkip
+			}
 			service := &Service{Images: storage.NewImageStore(b.TempDir())}
+			service.policy.maxTextBytes = 1 << 20
 			if _, err := service.buildItem(test.payload, SourceApp{}, cfg); err != nil {
 				b.Fatal(err)
 			}

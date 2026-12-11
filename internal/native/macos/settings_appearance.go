@@ -28,15 +28,12 @@ func (v *SettingsView) buildAppearancePage() {
 		func(s presentation.SettingsValues) string { return s.Language })
 	top = cardTop + 2*settingsRowHeight + settingsGroupGap
 
-	_, cardTop = v.addSectionCard(document, top, i18n.SettingsDisplayDensity, 3)
-	v.addNumberInput(document, settingsRowTop(cardTop, 0), i18n.SettingsTextMaxLines, "display.textMaxLines",
-		1, 5, 1, i18n.SettingsUnitLines,
-		func(s presentation.SettingsValues) uint32 { return s.TextMaxLines })
-	v.addNumberInput(document, settingsRowTop(cardTop, 1), i18n.SettingsImageMaxHeight, "display.imageMaxHeight",
-		20, 100, 4, " px",
-		func(s presentation.SettingsValues) uint32 { return s.ImageMaxHeight })
-	v.addNumberInput(document, settingsRowTop(cardTop, 2), i18n.SettingsFileMaxCount, "display.fileMaxCount",
-		1, 5, 1, i18n.SettingsUnitItems,
-		func(s presentation.SettingsValues) uint32 { return s.FileMaxCount })
+	_, cardTop = v.addSectionCardInfo(document, top, i18n.SettingsDisplayDensity, i18n.SettingsDensityHint, 1)
+	v.addPopup(document, settingsRowTop(cardTop, 0), i18n.SettingsDensityLevel, "display.density",
+		[]settingsOption{
+			{Key: i18n.SettingsDensityCompact, Value: "compact"},
+			{Key: i18n.SettingsDensityStandard, Value: "standard"},
+			{Key: i18n.SettingsDensityComfortable, Value: "comfortable"},
+		}, func(s presentation.SettingsValues) string { return s.Density })
 	v.finishPage(document)
 }

@@ -2,7 +2,7 @@ package app
 
 import (
 	"fmt"
-	"strings"
+	"strconv"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 )
@@ -93,6 +93,41 @@ var settingsCommands = map[string]func(*settingsModel, any) error{
 		m.notifyChanged()
 		return nil
 	},
+	"capture.maxTextMb": func(m *settingsModel, value any) error {
+		return m.applyCaptureLimit("maxTextMb", value)
+	},
+	"capture.maxImageMb": func(m *settingsModel, value any) error {
+		return m.applyCaptureLimit("maxImageMb", value)
+	},
+	"history.maxCount": func(m *settingsModel, value any) error {
+		text, _ := value.(string)
+		count, err := strconv.ParseUint(text, 10, 32)
+		if err != nil {
+			return i18n.Error(i18n.ErrorInvalidHistoryCount)
+		}
+		if err := m.update(map[string]any{
+			"clipboard": map[string]any{
+				"history": map[string]any{"maxCount": uint32(count)},
+			},
+		}); err != nil {
+			return err
+		}
+		m.notifyChanged()
+		return nil
+	},
+}
+
+func (m *settingsModel) applyCaptureLimit(field string, value any) error {
+	text, _ := value.(string)
+	mb, err := strconv.ParseUint(text, 10, 32)
+	if err != nil || mb < 1 || mb > 1024 {
+		return i18n.Error(i18n.ErrorInvalidCaptureSize)
+	}
+	return m.update(map[string]any{
+		"clipboard": map[string]any{
+			"capture": map[string]any{field: uint32(mb)},
+		},
+	})
 }
 
 func (m *settingsModel) Apply(path string, value any) error {
@@ -129,11 +164,6 @@ func (m *settingsModel) applySettingPath(path string, value any) error {
 func (m *settingsModel) saveSetting(path string, value any, patch map[string]any) error {
 	if err := m.update(patch); err != nil {
 		return err
-	}
-	if strings.HasPrefix(path, "logging.") && m.onLoggingChanged != nil {
-		if err := m.onLoggingChanged(m.store.Snapshot().Logging); err != nil {
-			return err
-		}
 	}
 	if path == "appearance.language" && m.setLanguage != nil {
 		language, _ := value.(string)

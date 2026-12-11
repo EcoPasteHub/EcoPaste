@@ -27,22 +27,17 @@ func (f settingsEmitterFunc) Emit(name string, data any) { f(name, data) }
 
 func settingsControlPaths() map[string]bool {
 	paths := []string{
-		"logging.level",
 		"general.autoStart", "general.trayIcon",
 		"shortcuts.openClipboard", "shortcuts.openPreference",
-		"appearance.theme", "appearance.language",
-		"copyThenHideWindow", "feedback.copySound", "sort", "window.position",
-		"display.textMaxLines", "display.imageMaxHeight", "display.fileMaxCount",
-		"window.scrollToTopOnOpen", "window.selectRangeOnOpen",
-		"window.selectCategoryOnOpen", "window.selectGroupOnOpen",
-		"search.clearOnHide",
-		"content.autoPaste",
-		"content.autoFavorite", "content.showOriginalPreview", "copyPlain",
-		"preview.spaceEnabled",
 		"capture.maxTextMb", "capture.maxImageMb",
+		"appearance.theme", "appearance.language",
+		"copyThenHideWindow", "sort", "window.position",
+		"display.density", "window.restoreSelection",
+		"window.scrollToTopOnOpen", "search.clearOnHide",
+		"content.autoFavorite", "content.showOriginalPreview",
+		"content.autoPaste", "copyPlain",
 		"history.retention", "history.maxCount",
-		"sensitive.collectSecrets", "sensitive.redactSecrets",
-		"content.deleteNormal", "content.deleteFavorite", "content.deletePinned",
+		"sensitive.handling", "content.confirmDelete",
 	}
 	want := make(map[string]bool, len(paths))
 	for _, path := range paths {
@@ -92,14 +87,6 @@ func testSettingsControlsEmitTheirOwnPath(t *testing.T) {
 		}
 		record(field.path)
 	}
-	for _, n := range view.numberInputs {
-		*changes = nil
-		n.step(n.stepValue)
-		if len(*changes) != 1 || (*changes)[0].Path != n.path {
-			t.Errorf("number input %q emitted %+v", n.path, *changes)
-		}
-		record(n.path)
-	}
 	for _, recorder := range view.shortcutRecorders {
 		*changes = nil
 		recorder.recording = true
@@ -126,66 +113,57 @@ func testSettingsControlsShowLoadedValues(t *testing.T) {
 	if view == nil {
 		return
 	}
-	view.SetProp("values", presentation.SettingsValues{
-		LogLevel:              "all",
-		SearchClear:           false,
-		Sort:                  "useCountDesc",
-		TextMaxLines:          5,
-		OpenClipboardShortcut: "Alt+J",
-		CopyThenHideWindow:    true,
-		DeleteFavorite:        "direct",
-		DeletePinned:          "confirm",
-		ShowOriginalPreview:   true,
-		SpacePreview:          true,
-		CollectSecrets:        true,
-		GroupOnOpen:           "group:work",
-		Groups:                []presentation.SettingsGroup{{ID: "work", Name: "Work"}},
-	})
+	values := presentation.SettingsValues{
+		AutoStart:              true,
+		TrayIcon:               true,
+		MaxTextMB:              8,
+		MaxImageMB:             200,
+		AutoFavorite:           true,
+		ShowOriginalPreview:    true,
+		Theme:                  "dark",
+		Language:               "en-US",
+		CopyPlain:              true,
+		CopyThenHideWindow:     true,
+		AutoPaste:              "singleClickPaste",
+		ConfirmDelete:          false,
+		Sort:                   "useCountDesc",
+		WindowPosition:         "center",
+		RestoreSelection:       true,
+		ScrollToTopOnOpen:      true,
+		SearchClear:            true,
+		Density:                "compact",
+		SecretHandling:         "show",
+		Retention:              "7d",
+		MaxCount:               5000,
+		OpenClipboardShortcut:  "Alt+J",
+		OpenPreferenceShortcut: "Alt+X",
+	}
+	view.SetProp("values", values)
 	for _, field := range view.fields {
-		switch field.path {
-		case "logging.level":
-			if index := int(objc.Send[int64](field.control, sel("indexOfSelectedItem"))); index < 0 ||
-				index >= len(field.options) || field.options[index] != "all" {
-				t.Errorf("log level selection = %d of %v", index, field.options)
+		switch field.kind {
+		case "bool":
+			want := boolInt(field.get(values).(bool))
+			if got := objcState(field.control); got != want {
+				t.Errorf("%s = %d, want %d", field.path, got, want)
 			}
-		case "search.clearOnHide":
-			if got := objcState(field.control); got != 0 {
-				t.Errorf("%s = %d", field.path, got)
+		case "popup":
+			want := field.get(values).(string)
+			index := int(objc.Send[int64](field.control, sel("indexOfSelectedItem")))
+			if index < 0 || index >= len(field.options) || field.options[index] != want {
+				t.Errorf("%s selection = %d of %v, want %q", field.path, index, field.options, want)
 			}
-		case "sort":
-			if got := field.options[int(field.control.Send(sel("indexOfSelectedItem")))]; got != "useCountDesc" {
-				t.Errorf("sort = %q", got)
-			}
-		case "content.deleteFavorite", "content.deletePinned":
-			want := "direct"
-			if field.path == "content.deletePinned" {
-				want = "confirm"
-			}
-			if index := int(objc.Send[int64](field.control, sel("indexOfSelectedItem"))); index < 0 ||
-				index >= len(field.options) || field.options[index] != want {
-				t.Errorf("%s selection = %d of %v", field.path, index, field.options)
-			}
-		case "content.showOriginalPreview", "preview.spaceEnabled",
-			"sensitive.collectSecrets":
-			if got := objcState(field.control); got != 1 {
-				t.Errorf("%s = %d", field.path, got)
-			}
-		}
-	}
-	if view.groupField == nil {
-		t.Error("group popup missing")
-	} else if index := int(objc.Send[int64](view.groupField.control, sel("indexOfSelectedItem"))); index < 0 ||
-		index >= len(view.groupField.options) || view.groupField.options[index] != "group:work" {
-		t.Errorf("group selection = %d of %v", index, view.groupField.options)
-	}
-	for _, n := range view.numberInputs {
-		if n.path == "display.textMaxLines" && n.value != 5 {
-			t.Errorf("text max lines = %d", n.value)
 		}
 	}
 	for _, recorder := range view.shortcutRecorders {
-		if recorder.path == "shortcuts.openClipboard" && recorder.value != "Alt+J" {
-			t.Errorf("open clipboard shortcut = %q", recorder.value)
+		switch recorder.path {
+		case "shortcuts.openClipboard":
+			if recorder.value != "Alt+J" {
+				t.Errorf("open clipboard shortcut = %q", recorder.value)
+			}
+		case "shortcuts.openPreference":
+			if recorder.value != "Alt+X" {
+				t.Errorf("open preference shortcut = %q", recorder.value)
+			}
 		}
 	}
 }

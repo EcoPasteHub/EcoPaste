@@ -5,8 +5,6 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/ayangweb/EcoPaste/internal/capture"
-	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/settings"
 )
 
@@ -16,50 +14,28 @@ func TestSettingsModelAppliesPaths(t *testing.T) {
 		t.Fatal(err)
 	}
 	model := newSettingsModel(store)
-	if err := model.Apply("copyPlain", true); err != nil {
-		t.Fatal(err)
-	}
-	if err := model.Apply("capture.maxTextMb", uint32(8)); err != nil {
-		t.Fatal(err)
-	}
-	if err := model.Apply("history.retention", "7d"); err != nil {
-		t.Fatal(err)
-	}
-	if err := model.Apply("sensitive.redactSecrets", false); err != nil {
-		t.Fatal(err)
-	}
-	if err := model.Apply("window.position", "remember"); err != nil {
-		t.Fatal(err)
-	}
-	if err := model.Apply("feedback.copySound", true); err != nil {
-		t.Fatal(err)
-	}
-	if err := model.Apply("content.autoPaste", "singleClickCopy"); err != nil {
-		t.Fatal(err)
-	}
-	if err := model.Apply("content.autoFavorite", true); err != nil {
-		t.Fatal(err)
-	}
-	if err := model.Apply("content.showOriginalPreview", false); err != nil {
-		t.Fatal(err)
-	}
-	if err := model.Apply("content.deleteNormal", "direct"); err != nil {
-		t.Fatal(err)
-	}
-	if err := model.Apply("content.deleteFavorite", "confirm"); err != nil {
-		t.Fatal(err)
-	}
-	if err := model.Apply("search.clearOnHide", false); err != nil {
-		t.Fatal(err)
+	for path, value := range map[string]any{
+		"copyPlain":               true,
+		"history.retention":       "7d",
+		"sensitive.handling":      "show",
+		"window.position":         "remember",
+		"window.restoreSelection": false,
+		"content.confirmDelete":   false,
+		"content.autoPaste":       "singleClickCopy",
+		"display.density":         "compact",
+		"history.maxCount":        "500",
+		"sort":                    "createdAtDesc",
+	} {
+		if err := model.Apply(path, value); err != nil {
+			t.Fatalf("apply %s: %v", path, err)
+		}
 	}
 
 	values := model.Load()
-	if !values.CopyPlain || values.MaxTextMB != 8 || values.Retention != "7d" || values.RedactSecrets ||
-		values.WindowPosition != "remember" || !values.CopySound ||
-		values.AutoPaste != "singleClickCopy" ||
-		!values.AutoFavorite || values.ShowOriginalPreview ||
-		values.DeleteNormal != "direct" || values.DeleteFavorite != "confirm" ||
-		values.SearchClear {
+	if !values.CopyPlain || values.Retention != "7d" || values.SecretHandling != "show" ||
+		values.WindowPosition != "remember" || values.RestoreSelection ||
+		values.ConfirmDelete || values.AutoPaste != "singleClickCopy" ||
+		values.Density != "compact" || values.MaxCount != 500 || values.Sort != "createdAtDesc" {
 		t.Errorf("values = %+v", values)
 	}
 	cfg := store.Snapshot().Clipboard
@@ -71,39 +47,22 @@ func TestSettingsModelAppliesPaths(t *testing.T) {
 	}
 }
 
-func TestSettingsModelAppliesAndOpensLogs(t *testing.T) {
+func TestSettingsModelOpensLogs(t *testing.T) {
 	store, err := settings.Open(filepath.Join(t.TempDir(), settings.FileName))
 	if err != nil {
 		t.Fatal(err)
 	}
 	model := newSettingsModel(store)
-	var applied settings.Logging
-	model.onLoggingChanged = func(config settings.Logging) error {
-		applied = config
-		return nil
-	}
 	opened := false
 	model.openLogs = func() error {
 		opened = true
 		return nil
-	}
-	if err := model.Apply("logging.level", "debug"); err != nil {
-		t.Fatal(err)
-	}
-	if err := model.Apply("logging.level", "all"); err != nil {
-		t.Fatal(err)
-	}
-	if applied.Level != settings.LogLevelAll {
-		t.Fatalf("applied logging settings = %+v", applied)
 	}
 	if err := model.Apply("logs.open", true); err != nil {
 		t.Fatal(err)
 	}
 	if !opened {
 		t.Fatal("open log directory action was not invoked")
-	}
-	if got := model.Load(); got.LogLevel != "all" {
-		t.Fatalf("view logging values = %+v", got)
 	}
 }
 
@@ -120,40 +79,19 @@ func TestSettingsModelSignalsListRefresh(t *testing.T) {
 		value any
 	}{
 		{"sort", "useCountDesc"},
-		{"sensitive.redactSecrets", false},
-		{"content.showOriginalPreview", true},
-		{"content.deleteNormal", "direct"},
-		{"preview.spaceEnabled", false},
+		{"sensitive.handling", "skip"},
+		{"content.confirmDelete", false},
+		{"content.autoFavorite", true},
+		{"content.showOriginalPreview", false},
+		{"display.density", "comfortable"},
+		{"window.restoreSelection", false},
 	} {
 		if err := model.Apply(change.path, change.value); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if changed != 5 {
-		t.Errorf("refresh signals = %d, want 5", changed)
-	}
-}
-
-func TestLoadFallsBackWhenOpenGroupWasDeleted(t *testing.T) {
-	store, err := settings.Open(filepath.Join(t.TempDir(), settings.FileName))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := newSettingsModel(store).Apply("window.selectGroupOnOpen", "group:gone"); err != nil {
-		t.Fatal(err)
-	}
-	model := newSettingsModel(store)
-	model.listGroups = func() ([]database.Group, error) {
-		return []database.Group{{ID: "kept", Name: "Kept"}}, nil
-	}
-	if got := model.Load().GroupOnOpen; got != "preserve" {
-		t.Errorf("open group = %q, want preserve", got)
-	}
-	model.listGroups = func() ([]database.Group, error) {
-		return []database.Group{{ID: "gone", Name: "Gone"}}, nil
-	}
-	if got := model.Load().GroupOnOpen; got != "group:gone" {
-		t.Errorf("open group = %q, want the existing group", got)
+	if changed != 7 {
+		t.Errorf("refresh signals = %d, want 7", changed)
 	}
 }
 
@@ -186,73 +124,6 @@ func TestSettingsModelRejectsUnknownPath(t *testing.T) {
 	}
 	if err := newSettingsModel(store).Apply("missing", true); err == nil {
 		t.Error("unknown path was accepted")
-	}
-}
-
-func TestSettingsModelAppliesCaptureOrder(t *testing.T) {
-	store, err := settings.Open(filepath.Join(t.TempDir(), settings.FileName))
-	if err != nil {
-		t.Fatal(err)
-	}
-	model := newSettingsModel(store)
-	if err := model.Apply("capture.updateOrder", []string{"text", "files", "text"}); err != nil {
-		t.Fatal(err)
-	}
-	want := []capture.Kind{
-		capture.Text,
-		capture.Files,
-		capture.Image,
-		capture.HTML,
-		capture.RTF,
-	}
-	got := store.Snapshot().Clipboard.Capture.Order
-	if len(got) != len(want) {
-		t.Fatalf("capture order = %v", got)
-	}
-	for i := range want {
-		if got[i] != want[i] {
-			t.Fatalf("capture order = %v, want %v", got, want)
-		}
-	}
-	values := model.Load().CaptureOrder
-	if len(values) != len(want) || values[0] != "text" {
-		t.Errorf("loaded capture order = %v", values)
-	}
-}
-
-func TestSettingsModelRejectsUnknownCaptureKind(t *testing.T) {
-	store, err := settings.Open(filepath.Join(t.TempDir(), settings.FileName))
-	if err != nil {
-		t.Fatal(err)
-	}
-	err = newSettingsModel(store).Apply("capture.updateOrder", []string{"text", "missing"})
-	if err == nil {
-		t.Fatal("unknown capture kind accepted")
-	}
-}
-
-func TestSettingsModelAppliesTrayIcon(t *testing.T) {
-	store, err := settings.Open(filepath.Join(t.TempDir(), settings.FileName))
-	if err != nil {
-		t.Fatal(err)
-	}
-	model := newSettingsModel(store)
-	var applied []bool
-	model.setTrayIcon = func(visible bool) error {
-		applied = append(applied, visible)
-		return nil
-	}
-	if err := model.Apply("general.trayIcon", false); err != nil {
-		t.Fatal(err)
-	}
-	if store.Snapshot().General.TrayIcon {
-		t.Error("tray icon setting was not persisted")
-	}
-	if len(applied) != 1 || applied[0] {
-		t.Errorf("tray icon applications = %v", applied)
-	}
-	if model.Load().TrayIcon {
-		t.Error("tray icon setting was not loaded")
 	}
 }
 
@@ -447,15 +318,15 @@ func TestResetSettingsRestoresDefaultsAndSideEffects(t *testing.T) {
 		"clipboard": map[string]any{
 			"content": map[string]any{"copyPlain": true},
 			"history": map[string]any{"maxCount": 20},
+			"display": map[string]any{"density": "compact"},
 		},
 	}); err != nil {
 		t.Fatal(err)
 	}
 	model := newSettingsModel(store)
-	var trayIcon, autoStart bool
+	var autoStart bool
 	var theme, language string
 	rebound, redisplayed := false, false
-	model.setTrayIcon = func(on bool) error { trayIcon = on; return nil }
 	model.setAutoStart = func(on bool, persist func() error) error { autoStart = on; return persist() }
 	model.setAppearance = func(name string) error { theme = name; return nil }
 	model.setLanguage = func(name string) error { language = name; return nil }
@@ -469,8 +340,11 @@ func TestResetSettingsRestoresDefaultsAndSideEffects(t *testing.T) {
 	if store.Snapshot().Clipboard.Content.CopyPlain {
 		t.Error("copyPlain was not reset")
 	}
-	if trayIcon != defaults.General.TrayIcon || autoStart != defaults.General.AutoStart {
-		t.Errorf("tray icon = %v, autostart = %v", trayIcon, autoStart)
+	if store.Snapshot().Clipboard.Display.Density != settings.DensityStandard {
+		t.Error("density was not reset")
+	}
+	if autoStart != defaults.General.AutoStart {
+		t.Errorf("autostart = %v", autoStart)
 	}
 	if theme != string(defaults.Appearance.Theme) {
 		t.Errorf("theme = %q", theme)
@@ -489,8 +363,8 @@ func TestSettingsModelAcceptsEveryVisiblePath(t *testing.T) {
 		t.Fatal(err)
 	}
 	model := newSettingsModel(store)
-	// The native login item, appearance and tray calls need AppKit's main
-	// queue; their own tests use fakes, so leave them out here.
+	// The native login item and appearance calls need AppKit's main queue;
+	// their own tests use fakes, so leave them out here.
 	model.setAutoStart = nil
 	model.setAppearance = nil
 	cases := []struct {
@@ -504,31 +378,20 @@ func TestSettingsModelAcceptsEveryVisiblePath(t *testing.T) {
 		{"appearance.theme", "dark"},
 		{"appearance.language", "en-US"},
 		{"copyThenHideWindow", true},
-		{"feedback.copySound", true},
+		{"capture.maxTextMb", "8"},
+		{"capture.maxImageMb", "200"},
 		{"sort", "createdAtDesc"},
 		{"window.position", "center"},
-		{"display.textMaxLines", uint32(5)},
-		{"display.imageMaxHeight", uint32(100)},
-		{"display.fileMaxCount", uint32(5)},
-		{"window.scrollToTopOnOpen", false},
-		{"window.selectRangeOnOpen", "all"},
-		{"window.selectCategoryOnOpen", "image"},
-		{"window.selectGroupOnOpen", "all"},
-		{"search.clearOnHide", false},
+		{"window.restoreSelection", false},
+		{"display.density", "comfortable"},
 		{"content.autoPaste", "singleClickPaste"},
-		{"content.autoFavorite", false},
+		{"content.confirmDelete", false},
+		{"content.autoFavorite", true},
 		{"content.showOriginalPreview", false},
 		{"copyPlain", true},
-		{"preview.spaceEnabled", false},
-		{"capture.maxTextMb", uint32(8)},
-		{"capture.maxImageMb", uint32(50)},
 		{"history.retention", "3d"},
-		{"history.maxCount", uint32(500)},
-		{"sensitive.collectSecrets", false},
-		{"sensitive.redactSecrets", false},
-		{"content.deleteNormal", "confirm"},
-		{"content.deleteFavorite", "direct"},
-		{"content.deletePinned", "forbidden"},
+		{"history.maxCount", "10000"},
+		{"sensitive.handling", "skip"},
 	}
 	for _, tc := range cases {
 		if err := model.Apply(tc.path, tc.value); err != nil {
@@ -540,9 +403,16 @@ func TestSettingsModelAcceptsEveryVisiblePath(t *testing.T) {
 		t.Fatal(err)
 	}
 	snapshot := reopened.Snapshot()
-	if snapshot.Clipboard.Search.ClearOnHide ||
-		snapshot.Clipboard.Preview.SpaceEnabled || snapshot.Clipboard.History.Retention.Value != 3 ||
-		snapshot.Clipboard.History.MaxCount != 500 {
+	if snapshot.General.TrayIcon ||
+		snapshot.Clipboard.Capture.MaxTextMB != 8 ||
+		snapshot.Clipboard.Capture.MaxImageMB != 200 ||
+		!snapshot.Clipboard.Content.AutoFavorite ||
+		snapshot.Clipboard.Content.ShowOriginalPreview ||
+		snapshot.Clipboard.Window.RestoreSelection ||
+		snapshot.Clipboard.Display.Density != settings.DensityComfortable ||
+		snapshot.Clipboard.History.Retention.Value != 3 ||
+		snapshot.Clipboard.History.MaxCount != 10000 ||
+		snapshot.Clipboard.Sensitive.Handling != settings.SecretHandlingSkip {
 		t.Errorf("reopened settings = %+v", snapshot.Clipboard)
 	}
 }

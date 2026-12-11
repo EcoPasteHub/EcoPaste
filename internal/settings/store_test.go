@@ -23,48 +23,23 @@ func TestOpenCreatesDefaults(t *testing.T) {
 	if got.Shortcuts.OpenClipboard != "Alt+C" {
 		t.Errorf("open clipboard = %q", got.Shortcuts.OpenClipboard)
 	}
-	if got.Clipboard.Capture.MaxTextMB != 4 {
-		t.Errorf("max text = %d", got.Clipboard.Capture.MaxTextMB)
+	if got.Clipboard.Display.Density != DensityStandard {
+		t.Errorf("density = %q", got.Clipboard.Display.Density)
+	}
+	if !reflect.DeepEqual(got.Clipboard.Capture.Order, capture.DefaultOrder()) {
+		t.Errorf("capture order = %v", got.Clipboard.Capture.Order)
+	}
+	if !got.Clipboard.Content.ConfirmDelete {
+		t.Error("delete confirmation default is off")
+	}
+	if got.Clipboard.Sensitive.Handling != SecretHandlingMask {
+		t.Errorf("sensitive handling = %q", got.Clipboard.Sensitive.Handling)
 	}
 	if got.Appearance.Language != LanguageAuto {
 		t.Errorf("default language = %q", got.Appearance.Language)
 	}
-	if got.Logging.Level != LogLevelError {
-		t.Errorf("logging defaults = %+v", got.Logging)
-	}
 	if _, err := os.Stat(path); err != nil {
 		t.Errorf("settings file missing: %v", err)
-	}
-}
-
-func TestLoggingSettingsValidateAndPersist(t *testing.T) {
-	path := filepath.Join(t.TempDir(), FileName)
-	store, err := Open(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := store.Update(map[string]any{"logging": map[string]any{"level": "debug"}}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := store.Update(map[string]any{"logging": map[string]any{"level": "all"}}); err != nil {
-		t.Fatal(err)
-	}
-	reopened, err := Open(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := reopened.Snapshot().Logging; got.Level != LogLevelAll {
-		t.Fatalf("logging settings = %+v", got)
-	}
-	if _, err := reopened.Update(map[string]any{"logging": map[string]any{"level": "debug"}}); err != nil {
-		t.Fatal(err)
-	}
-	for _, patch := range []map[string]any{
-		{"logging": map[string]any{"level": "trace"}},
-	} {
-		if _, err := reopened.Update(patch); err == nil {
-			t.Errorf("invalid logging patch accepted: %#v", patch)
-		}
 	}
 }
 
@@ -96,11 +71,14 @@ func TestLoadKeepsDefaultsForMissingFields(t *testing.T) {
 	if !got.General.AutoStart {
 		t.Error("autoStart not loaded")
 	}
-	if !got.General.TrayIcon {
-		t.Error("trayIcon default lost")
+	if got.Clipboard.Display.Density != DensityStandard {
+		t.Errorf("density default lost: %q", got.Clipboard.Display.Density)
 	}
-	if !got.Clipboard.Preview.SpaceEnabled {
-		t.Error("space preview default lost")
+	if got.Clipboard.Window.Position != PositionFollowCursor || !got.Clipboard.Window.RestoreSelection {
+		t.Errorf("window defaults lost: %+v", got.Clipboard.Window)
+	}
+	if !reflect.DeepEqual(got.Clipboard.Capture.Order, capture.DefaultOrder()) {
+		t.Errorf("capture order default lost: %v", got.Clipboard.Capture.Order)
 	}
 }
 
@@ -143,12 +121,10 @@ func TestSettingsJSONRoundTripsPublishedCamelCase(t *testing.T) {
 	}
 	for _, key := range []string{
 		`"autoStart"`,
-		`"maxTextMb"`,
-		`"showOriginalPreview"`,
-		`"deleteNormal"`,
-		`"deleteFavorite"`,
-		`"deletePinned"`,
-		`"spaceEnabled"`,
+		`"confirmDelete"`,
+		`"density"`,
+		`"restoreSelection"`,
+		`"handling"`,
 	} {
 		if !strings.Contains(string(data), key) {
 			t.Errorf("encoded settings missing %s", key)
@@ -163,7 +139,7 @@ func TestSettingsJSONRoundTripsPublishedCamelCase(t *testing.T) {
 	}
 }
 
-func TestUpdateDeepMergesObjectsAndReplacesArrays(t *testing.T) {
+func TestUpdateDeepMergesObjects(t *testing.T) {
 	store, err := Open(filepath.Join(t.TempDir(), FileName))
 	if err != nil {
 		t.Fatal(err)
@@ -171,17 +147,18 @@ func TestUpdateDeepMergesObjectsAndReplacesArrays(t *testing.T) {
 	next, err := store.Update(map[string]any{
 		"general": map[string]any{"autoStart": true},
 		"clipboard": map[string]any{
-			"capture": map[string]any{"order": []any{"text"}},
+			"display": map[string]any{"density": "compact"},
+			"sensitive": map[string]any{
+				"handling": "show",
+			},
 		},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !next.General.AutoStart || !next.General.TrayIcon {
-		t.Errorf("general = %+v", next.General)
-	}
-	if len(next.Clipboard.Capture.Order) != 1 || next.Clipboard.Capture.Order[0] != capture.Text {
-		t.Errorf("capture order = %v", next.Clipboard.Capture.Order)
+	if !next.General.AutoStart || next.Clipboard.Display.Density != DensityCompact ||
+		next.Clipboard.Sensitive.Handling != SecretHandlingShow {
+		t.Errorf("updated settings = %+v", next)
 	}
 }
 
@@ -198,10 +175,10 @@ func TestUpdateRejectsInvalidValuesWithoutChangingSettings(t *testing.T) {
 	}
 	patches := []map[string]any{
 		{"appearance": map[string]any{"theme": "sepia"}},
-		{"clipboard": map[string]any{"capture": map[string]any{
-			"order": []any{"text", "unknown"},
-		}}},
-		{"clipboard": map[string]any{"window": map[string]any{"selectGroupOnOpen": "invalid"}}},
+		{"clipboard": map[string]any{"display": map[string]any{"density": "wide"}}},
+		{"clipboard": map[string]any{"sensitive": map[string]any{"handling": "hide"}}},
+		{"clipboard": map[string]any{"window": map[string]any{"position": "locked"}}},
+		{"clipboard": map[string]any{"content": map[string]any{"autoPaste": "tripleClick"}}},
 	}
 	for _, patch := range patches {
 		if _, err := store.Update(patch); err == nil {
@@ -230,32 +207,6 @@ func TestUpdateRejectsDuplicateShortcuts(t *testing.T) {
 	}
 }
 
-func TestSnapshotAndUpdateResultsDoNotAliasStore(t *testing.T) {
-	store, err := Open(filepath.Join(t.TempDir(), FileName))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := store.Update(map[string]any{"clipboard": map[string]any{"capture": map[string]any{
-		"order": []any{"files", "text"},
-	}}}); err != nil {
-		t.Fatal(err)
-	}
-	snapshot := store.Snapshot()
-	snapshot.Clipboard.Capture.Order[0] = capture.Text
-	if got := store.Snapshot().Clipboard.Capture.Order[0]; got != capture.Files {
-		t.Errorf("capture order aliased store: %q", got)
-	}
-
-	updated, err := store.Update(map[string]any{"appearance": map[string]any{"theme": "dark"}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	updated.Clipboard.Capture.Order[0] = capture.HTML
-	if got := store.Snapshot().Clipboard.Capture.Order[0]; got != capture.Files {
-		t.Errorf("update result aliased store: %q", got)
-	}
-}
-
 func TestConcurrentUpdatesKeepCompleteSettings(t *testing.T) {
 	store, err := Open(filepath.Join(t.TempDir(), FileName))
 	if err != nil {
@@ -264,10 +215,10 @@ func TestConcurrentUpdatesKeepCompleteSettings(t *testing.T) {
 	patches := []map[string]any{
 		{"general": map[string]any{"autoStart": true}},
 		{"appearance": map[string]any{"theme": "dark"}},
-		{"general": map[string]any{"trayIcon": false}},
+		{"clipboard": map[string]any{"display": map[string]any{"density": "compact"}}},
 		{"clipboard": map[string]any{"content": map[string]any{"copyPlain": true}}},
-		{"clipboard": map[string]any{"content": map[string]any{"autoFavorite": true}}},
-		{"clipboard": map[string]any{"feedback": map[string]any{"copySound": true}}},
+		{"clipboard": map[string]any{"sensitive": map[string]any{"handling": "skip"}}},
+		{"clipboard": map[string]any{"window": map[string]any{"restoreSelection": false}}},
 	}
 	var wg sync.WaitGroup
 	errs := make(chan error, len(patches))
@@ -287,9 +238,11 @@ func TestConcurrentUpdatesKeepCompleteSettings(t *testing.T) {
 		}
 	}
 	got := store.Snapshot()
-	if !got.General.AutoStart || got.Appearance.Theme != ThemeDark || got.General.TrayIcon ||
+	if !got.General.AutoStart || got.Appearance.Theme != ThemeDark ||
+		got.Clipboard.Display.Density != DensityCompact ||
 		!got.Clipboard.Content.CopyPlain ||
-		!got.Clipboard.Content.AutoFavorite || !got.Clipboard.Feedback.CopySound {
+		got.Clipboard.Sensitive.Handling != SecretHandlingSkip ||
+		got.Clipboard.Window.RestoreSelection {
 		t.Errorf("concurrent updates lost fields: %+v", got)
 	}
 }
@@ -341,5 +294,50 @@ func TestWriteIsAtomicAndReadable(t *testing.T) {
 	}
 	if parsed.Appearance.Theme != ThemeDark {
 		t.Errorf("theme = %q", parsed.Appearance.Theme)
+	}
+}
+
+func TestCaptureOrderUpdateAndValidation(t *testing.T) {
+	store, err := Open(filepath.Join(t.TempDir(), FileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	next, err := store.Update(map[string]any{"clipboard": map[string]any{
+		"capture": map[string]any{"order": []any{"text", "files"}},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []capture.Kind{capture.Text, capture.Files}
+	if !reflect.DeepEqual(next.Clipboard.Capture.Order, want) {
+		t.Fatalf("updated order = %v", next.Clipboard.Capture.Order)
+	}
+	if _, err := store.Update(map[string]any{"clipboard": map[string]any{
+		"capture": map[string]any{"order": []any{"text", "unknown"}},
+	}}); err == nil {
+		t.Fatal("invalid capture order was accepted")
+	}
+	if got := store.Snapshot().Clipboard.Capture.Order; !reflect.DeepEqual(got, want) {
+		t.Fatalf("order changed after rejected update: %v", got)
+	}
+}
+
+func TestCaptureOrderResultsDoNotAliasStore(t *testing.T) {
+	store, err := Open(filepath.Join(t.TempDir(), FileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	snapshot := store.Snapshot()
+	snapshot.Clipboard.Capture.Order[0] = capture.Text
+	if got := store.Snapshot().Clipboard.Capture.Order[0]; got != capture.Files {
+		t.Fatalf("snapshot aliased store: %q", got)
+	}
+	updated, err := store.Update(map[string]any{"appearance": map[string]any{"theme": "dark"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	updated.Clipboard.Capture.Order[0] = capture.HTML
+	if got := store.Snapshot().Clipboard.Capture.Order[0]; got != capture.Files {
+		t.Fatalf("update result aliased store: %q", got)
 	}
 }

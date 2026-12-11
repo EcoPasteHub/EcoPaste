@@ -11,42 +11,22 @@ func (v *SettingsView) buildInteractionPage() {
 	document := v.newPage("interaction")
 	top := 18.0
 
-	_, cardTop := v.addSectionCardInfo(document, top, i18n.SettingsWindowOpen, i18n.SettingsWindowHint, 5)
+	_, cardTop := v.addSectionCardInfo(document, top, i18n.SettingsWindowOpen, i18n.SettingsWindowHint, 4)
 	v.addPopup(document, settingsRowTop(cardTop, 0), i18n.SettingsPosition, "window.position",
 		[]settingsOption{
 			{Key: i18n.SettingsPositionFollow, Value: "followCursor"},
 			{Key: i18n.SettingsPositionCenter, Value: "center"},
 			{Key: i18n.SettingsPositionKeep, Value: "remember"},
 		}, func(s presentation.SettingsValues) string { return s.WindowPosition })
-	v.addSwitch(document, settingsRowTop(cardTop, 1), i18n.SettingsScrollTop, "window.scrollToTopOnOpen",
+	v.addSwitch(document, settingsRowTop(cardTop, 1), i18n.SettingsRestoreSelection, "window.restoreSelection",
+		func(s presentation.SettingsValues) bool { return s.RestoreSelection })
+	v.addSwitch(document, settingsRowTop(cardTop, 2), i18n.SettingsScrollTop, "window.scrollToTopOnOpen",
 		func(s presentation.SettingsValues) bool { return s.ScrollToTopOnOpen })
-	v.addPopup(document, settingsRowTop(cardTop, 2), i18n.SettingsSelectRange, "window.selectRangeOnOpen",
-		[]settingsOption{
-			{Key: i18n.SettingsPreserve, Value: "preserve"},
-			{Key: i18n.SettingsAll, Value: "all"},
-			{Key: i18n.PanelFavorites, Value: "favorite"},
-		}, func(s presentation.SettingsValues) string { return s.RangeOnOpen })
-	v.addPopup(document, settingsRowTop(cardTop, 3), i18n.SettingsSelectCategory, "window.selectCategoryOnOpen",
-		[]settingsOption{
-			{Key: i18n.SettingsPreserve, Value: "preserve"},
-			{Key: i18n.SettingsAll, Value: "all"},
-			{Key: i18n.PanelTextCategory, Value: "text"},
-			{Key: i18n.PanelImageCategory, Value: "image"},
-			{Key: i18n.PanelFilesCategory, Value: "files"},
-		}, func(s presentation.SettingsValues) string { return s.CategoryOnOpen })
-	v.groupField = v.addPopup(document, settingsRowTop(cardTop, 4), i18n.SettingsSelectGroup, "window.selectGroupOnOpen",
-		[]settingsOption{
-			{Key: i18n.SettingsPreserve, Value: "preserve"},
-			{Key: i18n.SettingsAllGroups, Value: "all"},
-		}, func(s presentation.SettingsValues) string { return s.GroupOnOpen })
-	top = cardTop + 5*settingsRowHeight + settingsGroupGap
-
-	_, cardTop = v.addSectionCard(document, top, i18n.SettingsWindowSearch, 1)
-	v.addSwitch(document, settingsRowTop(cardTop, 0), i18n.SettingsSearchClear, "search.clearOnHide",
+	v.addSwitch(document, settingsRowTop(cardTop, 3), i18n.SettingsSearchClear, "search.clearOnHide",
 		func(s presentation.SettingsValues) bool { return s.SearchClear })
-	top = cardTop + settingsRowHeight + settingsGroupGap
+	top = cardTop + 4*settingsRowHeight + settingsGroupGap
 
-	_, cardTop = v.addSectionCardInfo(document, top, i18n.SettingsInteractionContent, i18n.SettingsInteractionIntro, 6)
+	_, cardTop = v.addSectionCardInfo(document, top, i18n.SettingsInteractionContent, i18n.SettingsInteractionIntro, 5)
 	v.addPopup(document, settingsRowTop(cardTop, 0), i18n.SettingsMouseLeft, "content.autoPaste",
 		[]settingsOption{
 			{Key: i18n.SettingsDisabled, Value: "disabled"},
@@ -63,13 +43,5 @@ func (v *SettingsView) buildInteractionPage() {
 		func(s presentation.SettingsValues) bool { return s.CopyPlain })
 	v.addSwitch(document, settingsRowTop(cardTop, 4), i18n.SettingsCopyThenHide, "copyThenHideWindow",
 		func(s presentation.SettingsValues) bool { return s.CopyThenHideWindow })
-	v.addSwitch(document, settingsRowTop(cardTop, 5), i18n.SettingsCopySound, "feedback.copySound",
-		func(s presentation.SettingsValues) bool { return s.CopySound })
-	top = cardTop + 6*settingsRowHeight + settingsGroupGap
-
-	_, cardTop = v.addSectionCard(document, top, i18n.SettingsInteractionKeyboard, 1)
-	v.addSwitch(document, settingsRowTop(cardTop, 0), i18n.SettingsSpacePreview, "preview.spaceEnabled",
-		func(s presentation.SettingsValues) bool { return s.SpacePreview })
-
 	v.finishPage(document)
 }

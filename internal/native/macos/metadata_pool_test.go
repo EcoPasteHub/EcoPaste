@@ -62,28 +62,3 @@ func TestFrontmostAppPoolPreservesMissingApplication(t *testing.T) {
 			})
 	})
 }
-
-func TestCopySoundPoolPreservesCachedSound(t *testing.T) {
-	apple.WithAutoreleasePool(func() {
-		cached := newAutoreleaseFixture(t, false)
-		defer cached.object.Send(sel("release"))
-		var temporary *autoreleaseFixture
-		withNativeGetter(t, class("NSSound"), "soundNamed:", true,
-			func(_ objc.ID, _ objc.SEL, name objc.ID) objc.ID {
-				if got := goString(name); got != copySoundName {
-					t.Errorf("sound name = %q, want %q", got, copySoundName)
-				}
-				temporary = newAutoreleaseFixture(t, true)
-				return cached.object
-			}, func() {
-				PlayCopySound()
-				assertAutoreleaseDrained(t, temporary)
-				if got := cached.soundActions.Load(); got != 2 {
-					t.Errorf("cached sound actions = %d, want stop then play", got)
-				}
-				if cached.drained.Load() {
-					t.Error("pool released the sound cache's owned object")
-				}
-			})
-	})
-}

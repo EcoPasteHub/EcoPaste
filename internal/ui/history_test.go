@@ -26,18 +26,18 @@ func TestPanelBehaviorFollowsSettingsOnEveryPropsPass(t *testing.T) {
 	cx := core.NewRoot(core.RootOptions{Post: func(fn func()) { fn() }})
 	t.Cleanup(cx.Dispose)
 	model := &behaviorModel{
-		behavior: presentation.PanelBehavior{ClearOnHide: true, SpacePreview: false},
+		behavior: presentation.PanelBehavior{SingleClick: true, Paste: false},
 	}
 	panel := newHistoryPanel(cx, model, nil)
 	node := panel.node().(core.Native)
 	behavior, _ := node.PropsFunc()["behavior"].(presentation.PanelBehavior)
-	if !behavior.ClearOnHide || behavior.SpacePreview {
+	if !behavior.SingleClick || behavior.DoubleClick || behavior.Paste {
 		t.Fatalf("initial behavior = %+v", behavior)
 	}
 
-	model.behavior = presentation.PanelBehavior{ClearOnHide: false, SpacePreview: true}
+	model.behavior = presentation.PanelBehavior{DoubleClick: true, Paste: true}
 	behavior, _ = node.PropsFunc()["behavior"].(presentation.PanelBehavior)
-	if behavior.ClearOnHide || !behavior.SpacePreview {
+	if behavior.SingleClick || !behavior.DoubleClick || !behavior.Paste {
 		t.Fatalf("updated behavior = %+v", behavior)
 	}
 }

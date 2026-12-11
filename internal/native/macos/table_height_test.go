@@ -16,7 +16,7 @@ func TestRowHeightCacheMatchesDirectMeasurement(t *testing.T) {
 		t.Cleanup(func() { i18n.SetLanguage(string(previous)) })
 		i18n.SetLanguage(string(i18n.LanguageZhCN))
 
-		display := presentation.PanelDisplay{TextMaxLines: 2, ImageMaxHeight: 40, FileMaxCount: 3, ShowOriginal: true}
+		display := presentation.PanelDisplay{ShowOriginal: true, TextMaxLines: 2, ImageMaxHeight: 40, FileMaxCount: 3}
 		panel := &Panel{display: display}
 		files := func(count int) []presentation.HistoryFile {
 			result := make([]presentation.HistoryFile, count)
@@ -47,7 +47,7 @@ func TestRowHeightCacheMatchesDirectMeasurement(t *testing.T) {
 		assertRowHeights(t, panel, reversed, display)
 
 		// Density changes must remeasure instead of returning cached values.
-		panel.display = presentation.PanelDisplay{TextMaxLines: 1, ImageMaxHeight: 20, ShowOriginal: false}
+		panel.display = presentation.PanelDisplay{ShowOriginal: true, TextMaxLines: 1, ImageMaxHeight: 20}
 		panel.setRows(rows)
 		assertRowHeights(t, panel, rows, panel.display)
 

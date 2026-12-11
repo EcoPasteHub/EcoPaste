@@ -80,7 +80,7 @@ func TestSettingsPopupDrawingMatchesReference(t *testing.T) {
 		for _, language := range []i18n.Language{i18n.LanguageZhCN, i18n.LanguageEnUS, i18n.LanguageZhCN} {
 			i18n.SetLanguage(string(language))
 			for _, text := range []string{
-				i18n.T(i18n.SettingsPreserve), "", "中文 emoji 👨‍👩‍👧‍👦 😀", "مرحبا e\u0301",
+				i18n.T(i18n.SettingsUnlimited), "", "中文 emoji 👨‍👩‍👧‍👦 😀", "مرحبا e\u0301",
 				"first\nsecond", "first\r\nsecond", "left\tright", strings.Repeat("long 中文😀 ", 40),
 			} {
 				popup.Send(sel("removeAllItems"))

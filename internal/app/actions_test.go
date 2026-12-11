@@ -136,19 +136,8 @@ func TestSaveImageWritesChosenFile(t *testing.T) {
 	}
 }
 
-func TestSaveNoteNormalizesAndAutoFavorites(t *testing.T) {
+func TestSaveNoteNormalizes(t *testing.T) {
 	model, db := actionModel(t)
-	store, err := settings.Open(filepath.Join(t.TempDir(), settings.FileName))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := store.Update(map[string]any{
-		"clipboard": map[string]any{"content": map[string]any{"autoFavorite": true}},
-	}); err != nil {
-		t.Fatal(err)
-	}
-	model.store = store
-
 	ctx := context.Background()
 	item := &database.Item{Kind: database.KindText, Content: "hello"}
 	id, _, err := db.Upsert(ctx, item)
@@ -170,11 +159,51 @@ func TestSaveNoteNormalizesAndAutoFavorites(t *testing.T) {
 	if after.Note == nil || *after.Note != "a useful note" {
 		t.Errorf("note = %v", after.Note)
 	}
-	if !after.IsFavorite {
-		t.Error("note did not auto-favorite")
+	if after.IsFavorite {
+		t.Error("saving a note changed the favorite state")
 	}
 	if !after.UpdatedAt.Equal(before.UpdatedAt) {
 		t.Errorf("updated_at moved: %v -> %v", before.UpdatedAt, after.UpdatedAt)
+	}
+}
+
+func TestSaveNoteAutoFavoritesWhenEnabled(t *testing.T) {
+	model, db := actionModel(t)
+	ctx := context.Background()
+	store, err := settings.Open(filepath.Join(t.TempDir(), settings.FileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Update(map[string]any{
+		"clipboard": map[string]any{"content": map[string]any{"autoFavorite": true}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	model.store = store
+	item := &database.Item{Kind: database.KindText, Content: "hello"}
+	id, _, err := db.Upsert(ctx, item)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := model.SaveNote(ctx, id, "keep this"); err != nil {
+		t.Fatal(err)
+	}
+	found, err := db.FindByID(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !found.IsFavorite {
+		t.Error("saving a note did not favorite the item")
+	}
+	if err := model.SaveNote(ctx, id, "   "); err != nil {
+		t.Fatal(err)
+	}
+	cleared, err := db.FindByID(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cleared.Note != nil || !cleared.IsFavorite {
+		t.Errorf("clearing note = %v favorite=%v; want nil note and favorite kept", cleared.Note, cleared.IsFavorite)
 	}
 }
 

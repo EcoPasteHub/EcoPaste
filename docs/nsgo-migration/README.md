@@ -29,6 +29,7 @@
 | [14-custom-code-replacement-audit-round2.md](./14-custom-code-replacement-audit-round2.md) | 第二轮自定义实现复核、已替换项、保留理由与验证边界 |
 | [15-cross-platform-foundation.md](./15-cross-platform-foundation.md) | 当前模块的平台边界、NSGo 复用评估、公共契约与分模块调整验证 |
 | [17-clipboard-icon-set.md](./17-clipboard-icon-set.md) | 剪贴板面板 Tabler + Lets Icons Pin 图标集、替换范围、渲染与许可证说明 |
+| [18-settings-audit.md](./18-settings-audit.md) | 设置窗口配置项全量审计、合并/删除/内置化决策、保留项理由与验证 |
 
 ## 证据来源
 

@@ -36,7 +36,7 @@ func (p *Panel) handleSearchKey(key uint16, flags uint64, repeat bool) bool {
 	// Space only previews from an empty search so it can never be swallowed
 	// while the user is typing a query that contains spaces.
 	if key == keySpace && userModifiers(flags) == 0 {
-		if !p.behavior.SpacePreview || !empty {
+		if !empty {
 			return false
 		}
 		if !repeat && p.selection != "" {

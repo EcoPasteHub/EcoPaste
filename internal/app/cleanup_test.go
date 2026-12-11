@@ -205,7 +205,7 @@ func TestMaxCountSettingCleansHistoryImmediately(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := model.Apply("history.maxCount", uint32(1)); err != nil {
+	if err := model.Apply("history.maxCount", "1"); err != nil {
 		t.Fatal(err)
 	}
 	waitCleanupChange(t, runtime.changed)

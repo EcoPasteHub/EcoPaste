@@ -67,7 +67,7 @@ func TestHistoryKeyAction(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			action, handled := historyKeyAction(tc.key, tc.flags, tc.row, true)
+			action, handled := historyKeyAction(tc.key, tc.flags, tc.row)
 			if action != tc.action || handled != tc.handled {
 				t.Errorf("historyKeyAction() = %q, %v; want %q, %v", action, handled, tc.action, tc.handled)
 			}
@@ -95,7 +95,7 @@ func TestNavigationIgnoresSyntheticFlags(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			action, handled := historyKeyAction(tc.key, tc.flags, presentation.HistoryRow{Kind: "text"}, true)
+			action, handled := historyKeyAction(tc.key, tc.flags, presentation.HistoryRow{Kind: "text"})
 			wantHandled := tc.action != ""
 			if action != tc.action || handled != wantHandled {
 				t.Errorf("historyKeyAction(%d, %#x) = %q, %v; want %q, %v",
@@ -106,11 +106,8 @@ func TestNavigationIgnoresSyntheticFlags(t *testing.T) {
 }
 
 func TestSpacePreviewHonorsSetting(t *testing.T) {
-	if action, handled := historyKeyAction(keySpace, 0, presentation.HistoryRow{Kind: "text"}, true); action != "preview" || !handled {
-		t.Errorf("enabled space = %q, %v", action, handled)
-	}
-	if action, handled := historyKeyAction(keySpace, 0, presentation.HistoryRow{Kind: "text"}, false); action != "" || handled {
-		t.Errorf("disabled space = %q, %v", action, handled)
+	if action, handled := historyKeyAction(keySpace, 0, presentation.HistoryRow{Kind: "text"}); action != "preview" || !handled {
+		t.Errorf("space = %q, %v", action, handled)
 	}
 }
 
@@ -152,10 +149,10 @@ func TestCommandDigitIndex(t *testing.T) {
 }
 
 func TestCommandEnterActivates(t *testing.T) {
-	if action, handled := historyKeyAction(keyReturn, commandModifier, presentation.HistoryRow{Kind: "text"}, true); action != "activate" || !handled {
+	if action, handled := historyKeyAction(keyReturn, commandModifier, presentation.HistoryRow{Kind: "text"}); action != "activate" || !handled {
 		t.Errorf("command return = %q, %v", action, handled)
 	}
-	if action, handled := historyKeyAction(keyEnter, commandModifier, presentation.HistoryRow{Kind: "image"}, true); action != "activate" || !handled {
+	if action, handled := historyKeyAction(keyEnter, commandModifier, presentation.HistoryRow{Kind: "image"}); action != "activate" || !handled {
 		t.Errorf("command enter on image = %q, %v", action, handled)
 	}
 }

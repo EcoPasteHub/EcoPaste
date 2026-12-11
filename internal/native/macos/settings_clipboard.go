@@ -3,9 +3,10 @@
 package macos
 
 import (
+	"strconv"
+
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
-	"github.com/ebitengine/purego/objc"
 )
 
 func (v *SettingsView) buildClipboardPage() {
@@ -13,37 +14,74 @@ func (v *SettingsView) buildClipboardPage() {
 	top := 18.0
 
 	_, cardTop := v.addSectionCard(document, top, i18n.SettingsCaptureLimits, 2)
-	v.addNumberInput(document, settingsRowTop(cardTop, 0), i18n.SettingsMaxText, "capture.maxTextMb",
-		1, 1024, 1, " MB", func(s presentation.SettingsValues) uint32 { return s.MaxTextMB })
-	v.addNumberInput(document, settingsRowTop(cardTop, 1), i18n.SettingsMaxImage, "capture.maxImageMb",
-		10, 4096, 10, " MB", func(s presentation.SettingsValues) uint32 { return s.MaxImageMB })
+	v.addPopup(document, settingsRowTop(cardTop, 0), i18n.SettingsMaxText, "capture.maxTextMb",
+		[]settingsOption{
+			{Title: "1 MB", Value: "1"},
+			{Title: "2 MB", Value: "2"},
+			{Title: "4 MB", Value: "4"},
+			{Title: "8 MB", Value: "8"},
+			{Title: "16 MB", Value: "16"},
+			{Title: "32 MB", Value: "32"},
+			{Title: "64 MB", Value: "64"},
+			{Title: "128 MB", Value: "128"},
+			{Title: "256 MB", Value: "256"},
+			{Title: "512 MB", Value: "512"},
+			{Title: "1 GB", Value: "1024"},
+		}, func(s presentation.SettingsValues) string { return mbValue(s.MaxTextMB) })
+	v.addPopup(document, settingsRowTop(cardTop, 1), i18n.SettingsMaxImage, "capture.maxImageMb",
+		[]settingsOption{
+			{Title: "10 MB", Value: "10"},
+			{Title: "25 MB", Value: "25"},
+			{Title: "50 MB", Value: "50"},
+			{Title: "100 MB", Value: "100"},
+			{Title: "200 MB", Value: "200"},
+			{Title: "500 MB", Value: "500"},
+			{Title: "1 GB", Value: "1024"},
+		}, func(s presentation.SettingsValues) string { return mbValue(s.MaxImageMB) })
 	top = cardTop + 2*settingsRowHeight + settingsGroupGap
+
 	top = v.buildCapturePriorities(document, top)
+
+	_, cardTop = v.addSectionCard(document, top, i18n.SettingsHistoryTitle, 3)
+	v.addPopup(document, settingsRowTop(cardTop, 0), i18n.SettingsSort, "sort",
+		[]settingsOption{
+			{Key: i18n.SettingsSortRecent, Value: "updatedAtDesc"},
+			{Key: i18n.SettingsSortCreated, Value: "createdAtDesc"},
+			{Key: i18n.SettingsSortUseCount, Value: "useCountDesc"},
+		}, func(s presentation.SettingsValues) string { return s.Sort })
+	v.addPopup(document, settingsRowTop(cardTop, 1), i18n.SettingsRetention, "history.retention",
+		[]settingsOption{
+			{Key: i18n.SettingsRetentionForever, Value: "forever"},
+			{Key: i18n.SettingsRetention1Hour, Value: "1h"},
+			{Key: i18n.SettingsRetention6Hours, Value: "6h"},
+			{Key: i18n.SettingsRetention1Day, Value: "1d"},
+			{Key: i18n.SettingsRetention3Days, Value: "3d"},
+			{Key: i18n.SettingsRetention7Days, Value: "7d"},
+			{Key: i18n.SettingsRetention2Weeks, Value: "2w"},
+			{Key: i18n.SettingsRetention1Month, Value: "1mo"},
+			{Key: i18n.SettingsRetention3Months, Value: "3mo"},
+			{Key: i18n.SettingsRetention1Year, Value: "365d"},
+		}, func(s presentation.SettingsValues) string { return s.Retention })
+	v.addPopup(document, settingsRowTop(cardTop, 2), i18n.SettingsMaxCount, "history.maxCount",
+		[]settingsOption{
+			{Key: i18n.SettingsUnlimited, Value: "0"},
+			{Key: i18n.SettingsMaxCount1000, Value: "1000"},
+			{Key: i18n.SettingsMaxCount5000, Value: "5000"},
+			{Key: i18n.SettingsMaxCount10000, Value: "10000"},
+		}, func(s presentation.SettingsValues) string { return maxCountValue(s.MaxCount) })
+	top = cardTop + 3*settingsRowHeight + settingsGroupGap
+
 	v.buildSourceAppsSection(document, top)
 	v.finishPage(document)
 }
 
-func (v *SettingsView) buildCapturePriorities(document objc.ID, top float64) float64 {
-	registerSettingsCaptureOnce.Do(registerSettingsCaptureTargets)
-	v.addSectionLabel(document, top, i18n.SettingsCaptureOrder)
-	v.addInfoAfterText(document, settingsContentX+4, top+8, i18n.SettingsCaptureOrder,
-		settingsSectionFont(), i18n.SettingsCaptureHint)
-	top += 24
+func mbValue(mb uint32) string {
+	return strconv.FormatUint(uint64(mb), 10)
+}
 
-	const listHeight = 112.0
-	card := CGRect{Origin: CGPoint{X: settingsContentX, Y: top},
-		Size: CGSize{Width: settingsContentWidth - 104, Height: listHeight}}
-	table := v.addSettingsListTable(document, card, settingsCaptureRowHeight,
-		float64(card.Size.Width-4), "capture", i18n.SettingsCaptureOrder, settingsCaptureTarget)
-	v.captureTable = table
-	settingsCaptureByTable[table] = v
-
-	buttonX := settingsContentX + settingsContentWidth - 90
-	v.captureUp = v.addSettingsMoveButton(document,
-		CGRect{Origin: CGPoint{X: buttonX, Y: top + 12}, Size: CGSize{Width: 90, Height: 28}},
-		i18n.SettingsMoveUp, i18n.SettingsMoveUpA11y, settingsCaptureTarget, "captureUpPressed:")
-	v.captureDown = v.addSettingsMoveButton(document,
-		CGRect{Origin: CGPoint{X: buttonX, Y: top + 48}, Size: CGSize{Width: 90, Height: 28}},
-		i18n.SettingsMoveDown, i18n.SettingsMoveDownA11y, settingsCaptureTarget, "captureDownPressed:")
-	return top + listHeight + settingsGroupGap
+func maxCountValue(count uint32) string {
+	if count == 0 {
+		return "0"
+	}
+	return strconv.FormatUint(uint64(count), 10)
 }

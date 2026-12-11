@@ -6,6 +6,7 @@
 > 旧实现路径均相对于 [pre-refactor-tauri-v2](https://github.com/ayangweb/EcoPaste/tree/pre-refactor-tauri-v2) 历史分支；当前工作区不保留旧栈源码。
 
 > 2.0.0 是兼容性基线；旧版仅供功能参考，不作为数据或行为的兼容要求。
+> 设置项已于 2026-12-11 精简，S-01 至 S-12 中出现的旧配置名以 [18-settings-audit.md](./18-settings-audit.md) 为准。
 
 ## 1. 剪贴板采集
 

@@ -103,7 +103,7 @@ func (s *Store) Update(patch map[string]any) (Settings, error) {
 	if err := s.write(merged); err != nil {
 		return Settings{}, err
 	}
-	s.current = merged
+	s.current = cloneSettings(merged)
 	s.notifyLocked()
 	return cloneSettings(merged), nil
 }
@@ -204,11 +204,6 @@ func validate(s Settings) error {
 	if err := validateDecoded(s); err != nil {
 		return err
 	}
-	if value := s.Clipboard.Window.SelectGroupOnOpen; value != "preserve" && value != "all" {
-		if !strings.HasPrefix(value, "group:") || strings.TrimSpace(strings.TrimPrefix(value, "group:")) == "" {
-			return errors.New("open group selection is invalid")
-		}
-	}
 	clipboard := normalizeShortcut(s.Shortcuts.OpenClipboard)
 	preference := normalizeShortcut(s.Shortcuts.OpenPreference)
 	if clipboard != "" && preference != "" && clipboard == preference {
@@ -222,20 +217,16 @@ func validateDecoded(s Settings) error {
 		validateAppearance,
 		validateCapture,
 		validateContent,
+		validateDisplay,
+		validateSensitive,
 		validateHistory,
 		validateWindow,
-		validateLogging,
 	} {
 		if err := validate(s); err != nil {
 			return err
 		}
 	}
 	return nil
-}
-
-func validateLogging(s Settings) error {
-	return validateOneOf("logging.level", s.Logging.Level,
-		LogLevelAll, LogLevelError, LogLevelWarn, LogLevelInfo, LogLevelDebug)
 }
 
 func validateAppearance(s Settings) error {
@@ -252,6 +243,12 @@ func validateCapture(s Settings) error {
 			return err
 		}
 	}
+	if s.Clipboard.Capture.MaxTextMB < 1 || s.Clipboard.Capture.MaxTextMB > 1024 {
+		return fmt.Errorf("clipboard.capture.maxTextMb is out of range: %d", s.Clipboard.Capture.MaxTextMB)
+	}
+	if s.Clipboard.Capture.MaxImageMB < 1 || s.Clipboard.Capture.MaxImageMB > 1024 {
+		return fmt.Errorf("clipboard.capture.maxImageMb is out of range: %d", s.Clipboard.Capture.MaxImageMB)
+	}
 	return nil
 }
 
@@ -261,20 +258,18 @@ func validateContent(s Settings) error {
 		AutoPasteSingleClickCopy, AutoPasteDoubleClickCopy); err != nil {
 		return err
 	}
-	if err := validateOneOf("clipboard.content.sort", s.Clipboard.Content.Sort,
-		SortCreatedAt, SortUpdatedAt, SortUseCount); err != nil {
-		return err
-	}
-	if err := validateOneOf("clipboard.content.deleteNormal", s.Clipboard.Content.DeleteNormal,
-		DeleteBehaviorDirect, DeleteBehaviorConfirm); err != nil {
-		return err
-	}
-	if err := validateOneOf("clipboard.content.deleteFavorite", s.Clipboard.Content.DeleteFavorite,
-		DeleteBehaviorDirect, DeleteBehaviorConfirm, DeleteBehaviorForbidden); err != nil {
-		return err
-	}
-	return validateOneOf("clipboard.content.deletePinned", s.Clipboard.Content.DeletePinned,
-		DeleteBehaviorDirect, DeleteBehaviorConfirm, DeleteBehaviorForbidden)
+	return validateOneOf("clipboard.content.sort", s.Clipboard.Content.Sort,
+		SortCreatedAt, SortUpdatedAt, SortUseCount)
+}
+
+func validateDisplay(s Settings) error {
+	return validateOneOf("clipboard.display.density", s.Clipboard.Display.Density,
+		DensityCompact, DensityStandard, DensityComfortable)
+}
+
+func validateSensitive(s Settings) error {
+	return validateOneOf("clipboard.sensitive.handling", s.Clipboard.Sensitive.Handling,
+		SecretHandlingSkip, SecretHandlingMask, SecretHandlingShow)
 }
 
 func validateHistory(s Settings) error {
@@ -283,19 +278,8 @@ func validateHistory(s Settings) error {
 }
 
 func validateWindow(s Settings) error {
-	if err := validateOneOf("clipboard.window.position", s.Clipboard.Window.Position,
-		PositionRemember, PositionFollowCursor, PositionCenter); err != nil {
-		return err
-	}
-	if err := validateOneOf("clipboard.window.selectRangeOnOpen", s.Clipboard.Window.SelectRangeOnOpen,
-		RangePreserve, RangeAll, RangeFavorite); err != nil {
-		return err
-	}
-	if err := validateOneOf("clipboard.window.selectCategoryOnOpen", s.Clipboard.Window.SelectCategoryOnOpen,
-		CategoryPreserve, CategoryAll, CategoryText, CategoryImage, CategoryFiles); err != nil {
-		return err
-	}
-	return nil
+	return validateOneOf("clipboard.window.position", s.Clipboard.Window.Position,
+		PositionRemember, PositionFollowCursor, PositionCenter)
 }
 
 func validateOneOf[T comparable](field string, value T, allowed ...T) error {

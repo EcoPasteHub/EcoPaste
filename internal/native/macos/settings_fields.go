@@ -14,18 +14,6 @@ type settingsOption struct {
 	Value string
 }
 
-func sizeSettingsTable(table objc.ID, width, rowHeight float64, rows int) {
-	if table == 0 {
-		return
-	}
-	height := float64(rows) * rowHeight
-	if height < 1 {
-		height = 1
-	}
-	table.Send(sel("setFrame:"), CGRect{Size: CGSize{Width: width, Height: height}})
-	table.Send(sel("setAutoresizingMask:"), int64(2))
-}
-
 func addSettingsListCard(content objc.ID, frame CGRect) {
 	card := objc.ID(classNSBox).Send(sel("new"))
 	card.Send(sel("setFrame:"), frame)
@@ -36,6 +24,18 @@ func addSettingsListCard(content objc.ID, frame CGRect) {
 	card.Send(sel("setCornerRadius:"), settingsCardRadius)
 	content.Send(sel("addSubview:"), card)
 	card.Send(sel("release"))
+}
+
+func sizeSettingsTable(table objc.ID, width, rowHeight float64, rows int) {
+	if table == 0 {
+		return
+	}
+	height := float64(rows) * rowHeight
+	if height < 1 {
+		height = 1
+	}
+	table.Send(sel("setFrame:"), CGRect{Size: CGSize{Width: width, Height: height}})
+	table.Send(sel("setAutoresizingMask:"), int64(2))
 }
 
 // addSettingsListTable places a borderless table inside a list card and
@@ -166,7 +166,7 @@ func (v *SettingsView) layoutPopup(field *settingsField) {
 }
 
 // rebuildPopup retranslates a popup's static choices while keeping the
-// selected value. Groups are re-added by applyGroups afterwards.
+// selected value.
 func (v *SettingsView) rebuildPopup(field *settingsField) {
 	if field == nil || field.control == 0 {
 		return

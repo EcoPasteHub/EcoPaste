@@ -57,7 +57,7 @@ func fillTextRow(row *presentation.HistoryItem, item database.Item, cfg settings
 	if item.Summary != nil {
 		row.Title = *item.Summary
 	}
-	if item.IsSensitive && cfg.Sensitive.RedactSecrets {
+	if item.IsSensitive && cfg.Sensitive.RedactsSecrets() {
 		row.Title = clipboard.MaskSecret(row.Title)
 	}
 }

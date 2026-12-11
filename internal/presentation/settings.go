@@ -10,36 +10,25 @@ type SettingsValues struct {
 	CanRestoreDataDir      bool
 	CopyPlain              bool
 	CopyThenHideWindow     bool
-	CopySound              bool
-	AutoPaste              string
-	AutoFavorite           bool
 	ShowOriginalPreview    bool
-	DeleteNormal           string
-	DeleteFavorite         string
-	DeletePinned           string
+	AutoFavorite           bool
+	AutoPaste              string
+	ConfirmDelete          bool
 	Sort                   string
 	WindowPosition         string
 	CaptureOrder           []string
-	MaxTextMB              uint32
-	MaxImageMB             uint32
-	TextMaxLines           uint32
-	ImageMaxHeight         uint32
-	FileMaxCount           uint32
+	RestoreSelection       bool
 	ScrollToTopOnOpen      bool
-	RangeOnOpen            string
-	CategoryOnOpen         string
-	GroupOnOpen            string
 	SearchClear            bool
-	Groups                 []SettingsGroup
+	Density                string
+	SecretHandling         string
 	Retention              string
 	MaxCount               uint32
-	CollectSecrets         bool
-	RedactSecrets          bool
+	MaxTextMB              uint32
+	MaxImageMB             uint32
 	Apps                   []SettingsApp
 	OpenClipboardShortcut  string
 	OpenPreferenceShortcut string
-	SpacePreview           bool
-	LogLevel               string
 }
 
 // SettingsApp is one row in the source application list.
@@ -55,12 +44,6 @@ type SettingsAppSelection struct {
 	ID   string
 	Name string
 	Mode string
-}
-
-// SettingsGroup is one clipboard group offered by the selection control.
-type SettingsGroup struct {
-	ID   string
-	Name string
 }
 
 // SettingsChange is one settings control's new value.

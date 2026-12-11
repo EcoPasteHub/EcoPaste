@@ -103,9 +103,7 @@ func (m *historyModel) SaveNote(ctx context.Context, id, value string) error {
 		return err
 	}
 	if note != nil && m.clipboardConfig().Content.AutoFavorite {
-		if err := m.runtime.db.MarkFavorite(ctx, id); err != nil {
-			return err
-		}
+		return m.runtime.db.MarkFavorite(ctx, id)
 	}
 	return nil
 }

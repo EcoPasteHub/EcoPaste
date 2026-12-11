@@ -4,7 +4,6 @@ package macos
 
 import (
 	"slices"
-
 	"sync"
 
 	"github.com/ayangweb/EcoPaste/internal/capture"
@@ -16,7 +15,9 @@ import (
 const (
 	settingsCaptureRowIdentifier = "ecopaste.settings-capture-row"
 	settingsCaptureRowHeight     = 20.0
-	settingsCaptureListWidth     = settingsContentWidth - 140
+	// Keep the list two points inside the card border; the card itself leaves
+	// the right column for the move buttons.
+	settingsCaptureListWidth = settingsContentWidth - 108
 )
 
 var (
@@ -114,6 +115,32 @@ func (v *SettingsView) moveCaptureOrder(delta int) {
 	v.selectCaptureOrder(next)
 	order := append([]string(nil), v.captureOrder...)
 	v.cx.Emit("change", presentation.SettingsChange{Path: "capture.updateOrder", Value: order})
+}
+
+func (v *SettingsView) buildCapturePriorities(document objc.ID, top float64) float64 {
+	registerSettingsCaptureOnce.Do(registerSettingsCaptureTargets)
+	v.addSectionLabel(document, top, i18n.SettingsCaptureOrder)
+	v.addInfoAfterText(document, settingsContentX+4, top+8, i18n.SettingsCaptureOrder,
+		settingsSectionFont(), i18n.SettingsCaptureHint)
+	top += 24
+
+	const listHeight = 112.0
+	card := CGRect{Origin: CGPoint{X: settingsContentX, Y: top},
+		Size: CGSize{Width: settingsContentWidth - 104, Height: listHeight}}
+	table := v.addSettingsListTable(document, card, settingsCaptureRowHeight,
+		float64(card.Size.Width-4), "capture", i18n.SettingsCaptureOrder, settingsCaptureTarget)
+	v.captureTable = table
+	settingsCaptureByTable[table] = v
+	v.bindText(func() { table.Send(sel("reloadData")) })
+
+	buttonX := settingsContentX + settingsContentWidth - 90
+	v.captureUp = v.addSettingsMoveButton(document,
+		CGRect{Origin: CGPoint{X: buttonX, Y: top + 12}, Size: CGSize{Width: 90, Height: 28}},
+		i18n.SettingsMoveUp, i18n.SettingsMoveUpA11y, settingsCaptureTarget, "captureUpPressed:")
+	v.captureDown = v.addSettingsMoveButton(document,
+		CGRect{Origin: CGPoint{X: buttonX, Y: top + 48}, Size: CGSize{Width: 90, Height: 28}},
+		i18n.SettingsMoveDown, i18n.SettingsMoveDownA11y, settingsCaptureTarget, "captureDownPressed:")
+	return top + listHeight + settingsGroupGap
 }
 
 func registerSettingsCaptureTargets() {

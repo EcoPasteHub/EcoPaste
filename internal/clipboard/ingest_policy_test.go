@@ -7,6 +7,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -15,6 +16,45 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ayangweb/EcoPaste/internal/storage"
 )
+
+func TestCapturePolicyUsesConfiguredLimits(t *testing.T) {
+	cfg := settings.Default().Clipboard
+	cfg.Capture.MaxTextMB = 8
+	cfg.Capture.MaxImageMB = 200
+	policy := capturePolicyFor(cfg)
+	if policy.maxTextBytes != 8<<20 || policy.maxImageBytes != 200<<20 {
+		t.Errorf("capture limits = %d, %d", policy.maxTextBytes, policy.maxImageBytes)
+	}
+
+	cfg.Capture = settings.Capture{}
+	fallback := capturePolicyFor(cfg)
+	if fallback.maxTextBytes != int64(defaultMaxTextMB)<<20 || fallback.maxImageBytes != int64(defaultMaxImageMB)<<20 {
+		t.Errorf("fallback limits = %d, %d", fallback.maxTextBytes, fallback.maxImageBytes)
+	}
+}
+
+func TestCapturePolicyUsesConfiguredOrder(t *testing.T) {
+	cfg := settings.Default().Clipboard
+	cfg.Capture.Order = []capture.Kind{capture.Text, capture.Files}
+	policy := capturePolicyFor(cfg)
+	want := capture.NormalizeOrder(cfg.Capture.Order)
+	if !reflect.DeepEqual(policy.order, want) {
+		t.Fatalf("policy order = %v, want %v", policy.order, want)
+	}
+
+	file := filepath.Join(t.TempDir(), "note.txt")
+	if err := os.WriteFile(file, []byte("note"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	service := &Service{Images: storage.NewImageStore(t.TempDir())}
+	item, err := service.buildItem(Payload{Text: "plain", Files: []string{file}}, SourceApp{}, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if item == nil || item.Kind != database.KindText {
+		t.Fatalf("configured text-first order selected %+v", item)
+	}
+}
 
 func TestBuildItemSecretPolicyAcrossRepresentations(t *testing.T) {
 	pngBytes := ingestFixturePNG(t)
@@ -44,10 +84,14 @@ func TestBuildItemSecretPolicyAcrossRepresentations(t *testing.T) {
 			for _, sensitive := range []bool{false, true} {
 				t.Run(fmt.Sprintf("%s/collect=%t/secret=%t", representation.name, collect, sensitive), func(t *testing.T) {
 					cfg := settings.Default().Clipboard
-					cfg.Capture.Order = representation.order
-					cfg.Sensitive.CollectSecrets = collect
+					if collect {
+						cfg.Sensitive.Handling = settings.SecretHandlingMask
+					} else {
+						cfg.Sensitive.Handling = settings.SecretHandlingSkip
+					}
 					resources := t.TempDir()
 					service := &Service{Images: storage.NewImageStore(resources)}
+					service.policy.order = representation.order
 					payload := representation.payload
 					payload.Text = " ordinary text "
 					if sensitive {
@@ -98,7 +142,11 @@ func TestBuildItemSecretPolicyPrecedesImageErrors(t *testing.T) {
 	for _, collect := range []bool{false, true} {
 		t.Run(fmt.Sprintf("collect=%t", collect), func(t *testing.T) {
 			cfg := settings.Default().Clipboard
-			cfg.Sensitive.CollectSecrets = collect
+			if collect {
+				cfg.Sensitive.Handling = settings.SecretHandlingMask
+			} else {
+				cfg.Sensitive.Handling = settings.SecretHandlingSkip
+			}
 			service := &Service{Images: storage.NewImageStore(t.TempDir())}
 			item, err := service.buildItem(Payload{Text: secret, PNG: []byte("invalid PNG")}, SourceApp{}, cfg)
 			if item != nil {
@@ -130,8 +178,9 @@ func TestBuildItemTextLimitsPreserveRepresentationChoice(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			cfg := settings.Default().Clipboard
-			cfg.Capture.MaxTextMB = 1
-			item, err := (&Service{}).buildItem(test.payload, SourceApp{}, cfg)
+			service := &Service{}
+			service.policy.maxTextBytes = 1 << 20
+			item, err := service.buildItem(test.payload, SourceApp{}, cfg)
 			if err != nil {
 				t.Fatal(err)
 			}

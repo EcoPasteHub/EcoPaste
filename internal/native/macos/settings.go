@@ -39,12 +39,10 @@ type SettingsView struct {
 	apps                []presentation.SettingsApp
 	appsRowViews        []settingsAppRowView
 	captureTable        objc.ID
+	captureOrder        []string
 	captureUp           objc.ID
 	captureDown         objc.ID
-	captureOrder        []string
-	groupField          *settingsField
 	shortcutRecorders   []*shortcutRecorder
-	numberInputs        []*numberInput
 	infoButtons         []objc.ID
 	lastValues          presentation.SettingsValues
 	fields              []*settingsField
@@ -305,12 +303,8 @@ func (v *SettingsView) apply(values presentation.SettingsValues) {
 		v.restore.Send(sel("setEnabled:"), values.CanRestoreDataDir)
 	}
 	v.applyApps(values)
-	v.applyCaptureOrder(values)
 	v.applyShortcuts(values)
-	v.applyNumberInputs(values, false)
-	if !slices.Equal(prev.Groups, values.Groups) || prev.GroupOnOpen != values.GroupOnOpen {
-		v.applyGroups(values)
-	}
+	v.applyCaptureOrder(values)
 	for _, field := range v.fields {
 		switch field.kind {
 		case "bool":
@@ -327,29 +321,6 @@ func (v *SettingsView) apply(values presentation.SettingsValues) {
 		}
 	}
 	v.lastValues = values
-}
-
-// applyGroups rebuilds the open-group popup from the current clipboard
-// groups instead of static options.
-func (v *SettingsView) applyGroups(values presentation.SettingsValues) {
-	field := v.groupField
-	if field == nil {
-		return
-	}
-	selected, _ := field.get(values).(string)
-	options := []string{"preserve", "all"}
-	titles := []string{i18n.T(i18n.SettingsPreserve), i18n.T(i18n.SettingsAllGroups)}
-	for _, group := range values.Groups {
-		options = append(options, "group:"+group.ID)
-		titles = append(titles, group.Name)
-	}
-	field.options = options
-	field.control.Send(sel("removeAllItems"))
-	for _, title := range titles {
-		field.control.Send(sel("addItemWithTitle:"), nsString(title))
-	}
-	selectPopup(field, selected)
-	v.layoutPopup(field)
 }
 
 func selectPopup(field *settingsField, value string) bool {
@@ -380,6 +351,9 @@ func (v *SettingsView) Close() {
 	delete(settingsOpenViews, v)
 	settingsTabMu.Unlock()
 	delete(settingsRoots, v.view)
+	if v.captureTable != 0 {
+		delete(settingsCaptureByTable, v.captureTable)
+	}
 	for _, icon := range v.aboutIcons {
 		icon.Close()
 	}
@@ -394,9 +368,6 @@ func (v *SettingsView) Close() {
 			discardSettingsPopup(field.control)
 		}
 	}
-	if v.captureTable != 0 {
-		delete(settingsCaptureByTable, v.captureTable)
-	}
 	for control, owner := range settingsAppControls {
 		if owner.view == v {
 			discardSettingsPopup(control)
@@ -404,7 +375,6 @@ func (v *SettingsView) Close() {
 		}
 	}
 	v.closeShortcutRecorders()
-	v.closeNumberInputs()
 	v.closeSettingsInfoButtons()
 	delete(settingsViews, v.change)
 	v.view.Send(sel("release"))

@@ -17,14 +17,11 @@ var fullDiskAccessGranted = macos.FullDiskAccessGranted
 
 func (m *historyModel) Preview(ctx context.Context, id string) (presentation.HistoryPreview, error) {
 	cfg := m.clipboardConfig()
-	if !cfg.Preview.SpaceEnabled {
-		return presentation.HistoryPreview{}, nil
-	}
 	item, err := m.item(ctx, id)
 	if err != nil {
 		return presentation.HistoryPreview{}, err
 	}
-	redact := item.IsSensitive && cfg.Sensitive.RedactSecrets
+	redact := item.IsSensitive && cfg.Sensitive.RedactsSecrets()
 	preview := presentation.HistoryPreview{Enabled: true, Kind: string(item.Kind)}
 	switch item.Kind {
 	case database.KindImage:

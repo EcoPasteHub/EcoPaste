@@ -4,7 +4,6 @@ import (
 	"context"
 	"time"
 
-	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/logging"
 	"github.com/ayangweb/EcoPaste/internal/native/macos"
@@ -68,7 +67,6 @@ func (w *settingsWiring) newModel() *settingsModel {
 	model.restoreDataDir = w.restoreDataDir
 	model.sourceAppsChanged = w.sourceAppsChanged
 	model.listSourceApps = w.listSourceApps
-	model.listGroups = w.listGroups
 	model.setSourceAppMode = w.setSourceAppMode
 	model.resetSourceApps = w.resetSourceApps
 	model.appIconPath = w.appIconPath
@@ -85,7 +83,6 @@ func (w *settingsWiring) newModel() *settingsModel {
 	model.importBackup = w.importBackup
 	model.checkUpdates = w.checkUpdates
 	model.restart = w.restart
-	model.onLoggingChanged = w.applyLogging
 	model.openLogs = w.openLogs
 	return model
 }
@@ -95,11 +92,20 @@ func (w *settingsWiring) setAppearance(theme string) error {
 	return nil
 }
 
-func (w *settingsWiring) applyLogging(config settings.Logging) error {
-	if w.logger == nil {
-		return nil
+func (w *settingsWiring) setTrayIcon(visible bool) error {
+	tray := w.tray()
+	if tray == nil {
+		return i18n.Error(i18n.ErrorTrayNotReady)
 	}
-	return w.logger.SetLevel(logging.Level(config.Level))
+	icon := []byte(nil)
+	if visible {
+		icon = trayIcon()
+	}
+	// Settings edits run on a worker goroutine; a tray change mutates the
+	// reactive tree, so it must run on the graph's goroutine. Post it instead
+	// of touching the tree here.
+	w.app.Post(func() { tray.SetIcon(icon, true) })
+	return nil
 }
 
 func (w *settingsWiring) openLogs() error {
@@ -149,12 +155,6 @@ func (w *settingsWiring) listSourceApps() ([]sourceApp, error) {
 			return nil, clipboardServiceDown()
 		}
 		return rt.apps.List(ctx)
-	})
-}
-
-func (w *settingsWiring) listGroups() ([]database.Group, error) {
-	return runWithTimeoutValue(w.runtime(), 5*time.Second, func(ctx context.Context, rt *clipboardRuntime) ([]database.Group, error) {
-		return rt.db.ListGroups(ctx)
 	})
 }
 
@@ -209,22 +209,6 @@ func (w *settingsWiring) setLanguage(language string) error {
 		applyAppLanguage(w.app, language)
 		w.applyApplicationMenu()
 	})
-	return nil
-}
-
-func (w *settingsWiring) setTrayIcon(visible bool) error {
-	tray := w.tray()
-	if tray == nil {
-		return i18n.Error(i18n.ErrorTrayNotReady)
-	}
-	icon := []byte(nil)
-	if visible {
-		icon = trayIcon()
-	}
-	// Settings edits run on a worker goroutine; a tray change mutates the
-	// reactive tree, so it must run on the graph's goroutine. Post it instead
-	// of touching the tree here.
-	w.app.Post(func() { tray.SetIcon(icon, true) })
 	return nil
 }
 

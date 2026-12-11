@@ -61,16 +61,14 @@ type NoteSave struct {
 	Text string
 }
 
-// PanelBehavior controls query persistence and interaction handling when the
-// panel opens and hides. Paste says whether a single or double click pastes
-// instead of copying; native renderers that only handle activation may ignore
-// it.
+// PanelBehavior controls interaction handling in the panel. Paste says
+// whether a single or double click pastes instead of copying; native
+// renderers that only handle activation may ignore it.
 type PanelBehavior struct {
-	ClearOnHide  bool
-	SpacePreview bool
-	SingleClick  bool
-	DoubleClick  bool
-	Paste        bool
+	SingleClick bool
+	DoubleClick bool
+	Paste       bool
+	ClearOnHide bool
 }
 
 // GroupOption is one custom group in the panel toolbar and item menu.

@@ -23,6 +23,7 @@ func withHistorySelectionPanel(t *testing.T, run func(*Panel, *[]string)) {
 		defer pool.Send(sel("drain"))
 		panel := NewPanel(nil).(*Panel)
 		panel.pinned = true
+		panel.display.ShowOriginal = true
 		var selections []string
 		panel.cx = selectionTestEmitter(func(name string, data any) {
 			if name == "select" {
@@ -129,7 +130,6 @@ func TestHistoryRowRefillRefreshesUnchangedSelection(t *testing.T) {
 		}
 		panel.rows[0].Title = "replacement row"
 		panel.rows[0].Note = "row note"
-		panel.display.ShowOriginal = true
 		panel.refreshHistoryRow(0)
 		assertTitle := func(want string) {
 			cell := selectionTestCell(panel, 0)
@@ -166,7 +166,7 @@ func TestHistoryRowAppearanceRefreshesHighlight(t *testing.T) {
 		for _, selected := range []bool{false, true} {
 			cell := newHistoryRow()
 			cell.Send(sel("setAppearance:"), namedAppearance("NSAppearanceNameAqua"))
-			fillHistoryRow(cell, presentation.HistoryRow{Kind: "text", Title: "match row"}, presentation.PanelDisplay{TextMaxLines: 1},
+			fillHistoryRow(cell, presentation.HistoryRow{Kind: "text", Title: "match row"}, presentation.PanelDisplay{ShowOriginal: true, TextMaxLines: 1},
 				false, selected, "match", 0, false)
 			for _, appearance := range []string{"NSAppearanceNameDarkAqua", "NSAppearanceNameAqua"} {
 				cell.Send(sel("setAppearance:"), namedAppearance(appearance))

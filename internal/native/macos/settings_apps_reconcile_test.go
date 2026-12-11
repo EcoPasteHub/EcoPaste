@@ -19,7 +19,7 @@ func TestSettingsSourceAppsKeepUnchangedRows(t *testing.T) {
 		stored := &view.apps[0]
 		rows := slices.Clone(view.appsRowViews)
 		for _, clear := range []bool{true, false, true} {
-			view.SetProp("values", presentation.SettingsValues{Apps: slices.Clone(apps), SearchClear: clear})
+			view.SetProp("values", presentation.SettingsValues{Apps: slices.Clone(apps), AutoStart: clear})
 			if &view.apps[0] != stored {
 				t.Error("unchanged apps replaced their backing storage")
 			}

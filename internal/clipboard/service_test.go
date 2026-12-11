@@ -186,7 +186,7 @@ func TestSecretCapturePolicy(t *testing.T) {
 	ctx := context.Background()
 
 	cfg := settings.Default().Clipboard
-	cfg.Sensitive.CollectSecrets = false
+	cfg.Sensitive.Handling = settings.SecretHandlingSkip
 	svc, db, _ := testService(t, cfg)
 	if _, changed, err := svc.Capture(ctx, Payload{Text: secret}, SourceApp{}); err != nil || changed {
 		t.Fatalf("excluded secret: changed = %v err = %v", changed, err)
@@ -199,7 +199,7 @@ func TestSecretCapturePolicy(t *testing.T) {
 		t.Errorf("excluded secret created %d rows", page.Total)
 	}
 
-	cfg.Sensitive.CollectSecrets = true
+	cfg.Sensitive.Handling = settings.SecretHandlingMask
 	svc.Settings = func() settings.Clipboard { return cfg }
 	id, changed, err := svc.Capture(ctx, Payload{Text: secret}, SourceApp{})
 	if err != nil || !changed {
@@ -216,8 +216,8 @@ func TestSecretCapturePolicy(t *testing.T) {
 
 func TestCaptureOrder(t *testing.T) {
 	cfg := settings.Default().Clipboard
-	cfg.Capture.Order = []capture.Kind{capture.RTF, capture.HTML, capture.Text}
 	svc, db, _ := testService(t, cfg)
+	svc.policy.order = []capture.Kind{capture.RTF, capture.HTML, capture.Text}
 	ctx := context.Background()
 	payload := Payload{Text: "plain", HTML: "<b>html</b>", RTF: "{\\rtf1 rtf}"}
 	id, _, err := svc.Capture(ctx, payload, SourceApp{})
@@ -298,8 +298,8 @@ func TestCaptureCachesIconsOnlyForAcceptedFileRepresentation(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			cfg := settings.Default().Clipboard
-			cfg.Capture.Order = test.order
 			svc, db, _ := testService(t, cfg)
+			svc.policy.order = test.order
 			if test.blocked {
 				svc.SourceApps.Replace([]sourceapp.Permission{
 					{AppID: "com.example.blocked", Mode: sourceapp.ModeBlockCapture, Origin: sourceapp.OriginUser},
@@ -357,9 +357,8 @@ func TestCaptureDoesNotCacheIconsWhenPersistenceFails(t *testing.T) {
 }
 
 func TestTextSizeLimit(t *testing.T) {
-	cfg := settings.Default().Clipboard
-	cfg.Capture.MaxTextMB = 1
-	svc, _, _ := testService(t, cfg)
+	svc, _, _ := testService(t, settings.Default().Clipboard)
+	svc.policy.maxTextBytes = 1 << 20
 	big := strings.Repeat("x", 1024*1024+1)
 	if _, changed, err := svc.Capture(context.Background(), Payload{Text: big}, SourceApp{}); err != nil || changed {
 		t.Fatalf("changed = %v err = %v", changed, err)
@@ -367,9 +366,8 @@ func TestTextSizeLimit(t *testing.T) {
 }
 
 func TestImageSizeLimit(t *testing.T) {
-	cfg := settings.Default().Clipboard
-	cfg.Capture.MaxImageMB = 1
-	svc, _, _ := testService(t, cfg)
+	svc, _, _ := testService(t, settings.Default().Clipboard)
+	svc.policy.maxImageBytes = 1 << 20
 	big := make([]byte, 1024*1024+1)
 	if _, changed, err := svc.Capture(context.Background(), Payload{PNG: big}, SourceApp{}); err != nil || changed {
 		t.Fatalf("changed = %v err = %v", changed, err)

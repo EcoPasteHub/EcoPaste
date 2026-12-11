@@ -33,10 +33,6 @@ func TestSettingsPagesMatchNavigation(t *testing.T) {
 		if len(view.tabItems) != len(want) {
 			t.Errorf("settings pages = %d; want %d", len(view.tabItems), len(want))
 		}
-		if view.pageHeights["interaction"] <= view.pageHeights["appearance"] {
-			t.Errorf("measured page heights do not reflect content: interaction=%v appearance=%v",
-				view.pageHeights["interaction"], view.pageHeights["appearance"])
-		}
 	})
 }
 
@@ -46,35 +42,25 @@ func TestEveryScalarSettingBelongsToOneCategory(t *testing.T) {
 		"general.trayIcon":            "general",
 		"shortcuts.openClipboard":     "general",
 		"shortcuts.openPreference":    "general",
-		"appearance.theme":            "appearance",
-		"appearance.language":         "appearance",
-		"display.textMaxLines":        "appearance",
-		"display.imageMaxHeight":      "appearance",
-		"display.fileMaxCount":        "appearance",
 		"capture.maxTextMb":           "clipboard",
 		"capture.maxImageMb":          "clipboard",
-		"sort":                        "data",
-		"history.retention":           "data",
-		"history.maxCount":            "data",
-		"sensitive.collectSecrets":    "data",
-		"sensitive.redactSecrets":     "data",
-		"content.deleteNormal":        "data",
-		"content.deleteFavorite":      "data",
-		"content.deletePinned":        "data",
-		"copyThenHideWindow":          "interaction",
-		"feedback.copySound":          "interaction",
+		"appearance.theme":            "appearance",
+		"appearance.language":         "appearance",
+		"display.density":             "appearance",
+		"sort":                        "clipboard",
+		"history.retention":           "clipboard",
+		"history.maxCount":            "clipboard",
+		"sensitive.handling":          "data",
+		"content.confirmDelete":       "data",
 		"window.position":             "interaction",
+		"window.restoreSelection":     "interaction",
 		"window.scrollToTopOnOpen":    "interaction",
-		"window.selectRangeOnOpen":    "interaction",
-		"window.selectCategoryOnOpen": "interaction",
-		"window.selectGroupOnOpen":    "interaction",
 		"search.clearOnHide":          "interaction",
 		"content.autoPaste":           "interaction",
 		"content.autoFavorite":        "interaction",
 		"content.showOriginalPreview": "interaction",
 		"copyPlain":                   "interaction",
-		"preview.spaceEnabled":        "interaction",
-		"logging.level":               "system",
+		"copyThenHideWindow":          "interaction",
 	}
 
 	onMain(func() {
@@ -96,14 +82,11 @@ func TestEveryScalarSettingBelongsToOneCategory(t *testing.T) {
 		for _, field := range view.fields {
 			mark(field.path, field.tab)
 		}
-		for _, input := range view.numberInputs {
-			mark(input.path, input.tab)
-		}
 		for _, recorder := range view.shortcutRecorders {
 			mark(recorder.path, recorder.tab)
 		}
-		if view.captureTable == 0 || view.appsHost == 0 {
-			t.Error("clipboard category is missing capture order or source-app controls")
+		if view.appsHost == 0 {
+			t.Error("clipboard category is missing source-app controls")
 		}
 		if view.dataDir == 0 || view.change == 0 || view.restore == 0 {
 			t.Error("data category is missing storage controls")

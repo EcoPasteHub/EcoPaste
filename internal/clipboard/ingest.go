@@ -16,6 +16,44 @@ import (
 // SummaryMaxChars is the list summary's published limit.
 const SummaryMaxChars = 256
 
+// Capture limits protect storage from unusually large snapshots. They are
+// defaults for new installations and fall back values for older or partial
+// settings files.
+const (
+	defaultMaxTextMB  uint32 = 4
+	defaultMaxImageMB uint32 = 100
+)
+
+// capturePolicy is the representation order and size limits used when turning
+// a snapshot into one history row. Tests may override it through Service.policy.
+type capturePolicy struct {
+	order         []capture.Kind
+	maxTextBytes  int64
+	maxImageBytes int64
+}
+
+func defaultCapturePolicy() capturePolicy {
+	return capturePolicy{
+		order:         capture.DefaultOrder(),
+		maxTextBytes:  int64(defaultMaxTextMB) << 20,
+		maxImageBytes: int64(defaultMaxImageMB) << 20,
+	}
+}
+
+func capturePolicyFor(cfg settings.Clipboard) capturePolicy {
+	policy := defaultCapturePolicy()
+	if len(cfg.Capture.Order) > 0 {
+		policy.order = capture.NormalizeOrder(cfg.Capture.Order)
+	}
+	if cfg.Capture.MaxTextMB > 0 {
+		policy.maxTextBytes = int64(cfg.Capture.MaxTextMB) << 20
+	}
+	if cfg.Capture.MaxImageMB > 0 {
+		policy.maxImageBytes = int64(cfg.Capture.MaxImageMB) << 20
+	}
+	return policy
+}
+
 // Service turns pasteboard snapshots into history rows.
 type Service struct {
 	DB             *database.DB
@@ -25,6 +63,22 @@ type Service struct {
 	Guard          *Guard
 	Writer         Writer
 	CacheFileIcons func(context.Context, []string)
+
+	policy capturePolicy
+}
+
+func (s *Service) capturePolicy(cfg settings.Clipboard) capturePolicy {
+	policy := capturePolicyFor(cfg)
+	if len(s.policy.order) > 0 {
+		policy.order = s.policy.order
+	}
+	if s.policy.maxTextBytes > 0 {
+		policy.maxTextBytes = s.policy.maxTextBytes
+	}
+	if s.policy.maxImageBytes > 0 {
+		policy.maxImageBytes = s.policy.maxImageBytes
+	}
+	return policy
 }
 
 // Capture stores one snapshot, or returns changed=false when the settings
@@ -36,7 +90,7 @@ func (s *Service) Capture(ctx context.Context, payload Payload, source SourceApp
 
 // CaptureDetailed also reports whether the snapshot reused an existing row.
 func (s *Service) CaptureDetailed(ctx context.Context, payload Payload, source SourceApp) (id string, changed, deduplicated bool, err error) {
-	cfg := settings.Clipboard{Sensitive: settings.Sensitive{CollectSecrets: true}}
+	cfg := settings.Clipboard{Sensitive: settings.Sensitive{Handling: settings.SecretHandlingMask}}
 	if s.Settings != nil {
 		cfg = s.Settings()
 	}
@@ -66,21 +120,21 @@ func (s *Service) CaptureDetailed(ctx context.Context, payload Payload, source S
 }
 
 func (s *Service) buildItem(payload Payload, source SourceApp, cfg settings.Clipboard) (*database.Item, error) {
-	captureConfig := cfg.Capture
-	collectSecrets := cfg.Sensitive.CollectSecrets
+	policy := s.capturePolicy(cfg)
+	collectSecrets := cfg.Sensitive.CollectsSecrets()
 	plain := strings.TrimSpace(payload.Text)
 	// Block the whole snapshot before writing images or choosing a representation.
 	if !collectSecrets && ContainsSecret(plain) {
 		return nil, nil
 	}
-	for _, kind := range capture.NormalizeOrder(captureConfig.Order) {
+	for _, kind := range policy.order {
 		switch kind {
 		case capture.Files:
 			if item := filesItem(payload); item != nil {
 				return s.withSource(item, source), nil
 			}
 		case capture.Image:
-			item, err := s.imageItem(payload, captureConfig)
+			item, err := s.imageItem(payload, policy.maxImageBytes)
 			if err != nil {
 				return nil, err
 			}
@@ -91,17 +145,17 @@ func (s *Service) buildItem(payload Payload, source SourceApp, cfg settings.Clip
 			if plain == "" || strings.TrimSpace(payload.HTML) == "" {
 				continue
 			}
-			return s.textItem(payload.HTML, plain, database.SubHTML, captureConfig.MaxTextMB, source, collectSecrets), nil
+			return s.textItem(payload.HTML, plain, database.SubHTML, policy.maxTextBytes, source, collectSecrets), nil
 		case capture.RTF:
 			if plain == "" || strings.TrimSpace(payload.RTF) == "" {
 				continue
 			}
-			return s.textItem(payload.RTF, plain, database.SubRTF, captureConfig.MaxTextMB, source, collectSecrets), nil
+			return s.textItem(payload.RTF, plain, database.SubRTF, policy.maxTextBytes, source, collectSecrets), nil
 		case capture.Text:
 			if plain == "" {
 				continue
 			}
-			return s.textItem(plain, plain, "", captureConfig.MaxTextMB, source, collectSecrets), nil
+			return s.textItem(plain, plain, "", policy.maxTextBytes, source, collectSecrets), nil
 		}
 	}
 	return nil, nil
@@ -120,8 +174,8 @@ func filesItem(payload Payload) *database.Item {
 	}
 }
 
-func (s *Service) imageItem(payload Payload, captureConfig settings.Capture) (*database.Item, error) {
-	if len(payload.PNG) == 0 || exceeds(len(payload.PNG), captureConfig.MaxImageMB) {
+func (s *Service) imageItem(payload Payload, maxBytes int64) (*database.Item, error) {
+	if len(payload.PNG) == 0 || exceeds(len(payload.PNG), maxBytes) {
 		return nil, nil
 	}
 	stored, err := s.Images.StorePNG(payload.PNG)
@@ -138,8 +192,8 @@ func (s *Service) imageItem(payload Payload, captureConfig settings.Capture) (*d
 	}, nil
 }
 
-func (s *Service) textItem(content, plain string, sub database.SubKind, maxMB uint32, source SourceApp, collectSecrets bool) *database.Item {
-	if exceeds(len(content), maxMB) {
+func (s *Service) textItem(content, plain string, sub database.SubKind, maxBytes int64, source SourceApp, collectSecrets bool) *database.Item {
+	if exceeds(len(content), maxBytes) {
 		return nil
 	}
 	size := int64(len(content))
@@ -170,8 +224,8 @@ func (s *Service) withSource(item *database.Item, source SourceApp) *database.It
 	return item
 }
 
-func exceeds(size int, maxMB uint32) bool {
-	return maxMB != 0 && int64(size) > int64(maxMB)*1024*1024
+func exceeds(size int, maxBytes int64) bool {
+	return maxBytes > 0 && int64(size) > maxBytes
 }
 
 func summarize(plain string) *string {

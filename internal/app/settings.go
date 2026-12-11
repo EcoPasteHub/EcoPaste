@@ -7,7 +7,6 @@ import (
 	"sync"
 
 	"github.com/ayangweb/EcoPaste/internal/capture"
-	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
@@ -18,13 +17,12 @@ type settingsModel struct {
 	shortcutMu           sync.Mutex
 	permissions          *permissionManager
 	store                *settings.Store
-	setTrayIcon          func(bool) error
 	setAutoStart         func(bool, func() error) error
+	setTrayIcon          func(bool) error
 	setAppearance        func(string) error
 	setLanguage          func(string) error
 	sourceAppsChanged    <-chan struct{}
 	listSourceApps       func() ([]sourceApp, error)
-	listGroups           func() ([]database.Group, error)
 	setSourceAppMode     func(id, name string, mode sourceapp.Mode) error
 	resetSourceApps      func() error
 	appIconPath          func(string) string
@@ -40,7 +38,6 @@ type settingsModel struct {
 	importBackup         func()
 	checkUpdates         func()
 	openLogs             func() error
-	onLoggingChanged     func(settings.Logging) error
 }
 
 func newSettingsModel(store *settings.Store) *settingsModel {
@@ -50,7 +47,6 @@ func newSettingsModel(store *settings.Store) *settingsModel {
 func (m *settingsModel) Load() presentation.SettingsValues {
 	snapshot := m.store.Snapshot()
 	cfg := snapshot.Clipboard
-	groups := m.loadGroups()
 	return presentation.SettingsValues{
 		TrayIcon:               snapshot.General.TrayIcon,
 		AutoStart:              snapshot.General.AutoStart,
@@ -60,57 +56,35 @@ func (m *settingsModel) Load() presentation.SettingsValues {
 		CanRestoreDataDir:      m.canRestoreDataDir != nil && m.canRestoreDataDir(),
 		CopyPlain:              cfg.Content.CopyPlain,
 		CopyThenHideWindow:     cfg.Content.CopyThenHideWindow,
-		CopySound:              cfg.Feedback.CopySound,
-		AutoPaste:              string(cfg.Content.AutoPaste),
-		AutoFavorite:           cfg.Content.AutoFavorite,
 		ShowOriginalPreview:    cfg.Content.ShowOriginalPreview,
-		DeleteNormal:           string(cfg.Content.DeleteNormal),
-		DeleteFavorite:         string(cfg.Content.DeleteFavorite),
-		DeletePinned:           string(cfg.Content.DeletePinned),
+		AutoFavorite:           cfg.Content.AutoFavorite,
+		AutoPaste:              string(cfg.Content.AutoPaste),
+		ConfirmDelete:          cfg.Content.ConfirmDelete,
 		Sort:                   string(cfg.Content.Sort),
 		WindowPosition:         string(cfg.Window.Position),
 		CaptureOrder:           captureOrderValues(cfg.Capture.Order),
-		MaxTextMB:              cfg.Capture.MaxTextMB,
-		MaxImageMB:             cfg.Capture.MaxImageMB,
-		TextMaxLines:           uint32(min(max(int(cfg.Display.TextMaxLines), 1), 5)),
-		ImageMaxHeight:         uint32(min(max(int(cfg.Display.ImageMaxHeight), 20), 100)),
-		FileMaxCount:           uint32(min(max(int(cfg.Display.FileMaxCount), 1), 5)),
+		RestoreSelection:       cfg.Window.RestoreSelection,
 		ScrollToTopOnOpen:      cfg.Window.ScrollToTopOnOpen,
-		RangeOnOpen:            string(cfg.Window.SelectRangeOnOpen),
-		CategoryOnOpen:         string(cfg.Window.SelectCategoryOnOpen),
-		GroupOnOpen:            openGroupValue(cfg.Window.SelectGroupOnOpen, groups),
 		SearchClear:            cfg.Search.ClearOnHide,
-		Groups:                 groups,
+		Density:                string(cfg.Display.Density),
+		SecretHandling:         string(cfg.Sensitive.Handling),
 		Retention:              encodeRetention(cfg.History.Retention),
 		MaxCount:               cfg.History.MaxCount,
-		CollectSecrets:         cfg.Sensitive.CollectSecrets,
-		RedactSecrets:          cfg.Sensitive.RedactSecrets,
+		MaxTextMB:              cfg.Capture.MaxTextMB,
+		MaxImageMB:             cfg.Capture.MaxImageMB,
 		Apps:                   m.loadSourceApps(),
 		OpenClipboardShortcut:  snapshot.Shortcuts.OpenClipboard,
 		OpenPreferenceShortcut: snapshot.Shortcuts.OpenPreference,
-		SpacePreview:           cfg.Preview.SpaceEnabled,
-		LogLevel:               string(snapshot.Logging.Level),
 	}
 }
 
-// applyBeforeSave applies the settings that must reach the system before the
-// file is written, so a failed native call does not leave the two out of sync.
-func (m *settingsModel) applyBeforeSave(path string, value any) error {
-	switch path {
-	case "general.trayIcon":
-		if m.setTrayIcon == nil {
-			return nil
-		}
-		visible, _ := value.(bool)
-		return m.setTrayIcon(visible)
-	case "appearance.theme":
-		if m.setAppearance == nil {
-			return nil
-		}
-		theme, _ := value.(string)
-		return m.setAppearance(theme)
+func captureOrderValues(order []capture.Kind) []string {
+	normalized := capture.NormalizeOrder(order)
+	values := make([]string, 0, len(normalized))
+	for _, kind := range normalized {
+		values = append(values, string(kind))
 	}
-	return nil
+	return values
 }
 
 // applyCaptureOrder persists a complete capture priority list. Duplicate
@@ -135,13 +109,24 @@ func (m *settingsModel) applyCaptureOrder(value any) error {
 	}})
 }
 
-func captureOrderValues(order []capture.Kind) []string {
-	normalized := capture.NormalizeOrder(order)
-	values := make([]string, 0, len(normalized))
-	for _, kind := range normalized {
-		values = append(values, string(kind))
+// applyBeforeSave applies the settings that must reach the system before the
+// file is written, so a failed native call does not leave the two out of sync.
+func (m *settingsModel) applyBeforeSave(path string, value any) error {
+	if path == "general.trayIcon" {
+		if m.setTrayIcon == nil {
+			return nil
+		}
+		visible, _ := value.(bool)
+		return m.setTrayIcon(visible)
 	}
-	return values
+	if path == "appearance.theme" {
+		if m.setAppearance == nil {
+			return nil
+		}
+		theme, _ := value.(string)
+		return m.setAppearance(theme)
+	}
+	return nil
 }
 
 // resetSettings restores the published defaults and re-applies the
@@ -160,11 +145,6 @@ func (m *settingsModel) resetStoredSettings() error {
 	if err != nil {
 		return fmt.Errorf(i18n.T(i18n.ErrorResetSettings), err)
 	}
-	if m.setTrayIcon != nil {
-		if err := m.setTrayIcon(next.General.TrayIcon); err != nil {
-			return err
-		}
-	}
 	if m.setAppearance != nil {
 		if err := m.setAppearance(string(next.Appearance.Theme)); err != nil {
 			return err
@@ -175,13 +155,13 @@ func (m *settingsModel) resetStoredSettings() error {
 			return err
 		}
 	}
-	if m.onShortcutsChanged != nil {
-		if err := m.onShortcutsChanged(""); err != nil {
+	if m.setTrayIcon != nil {
+		if err := m.setTrayIcon(next.General.TrayIcon); err != nil {
 			return err
 		}
 	}
-	if m.onLoggingChanged != nil {
-		if err := m.onLoggingChanged(next.Logging); err != nil {
+	if m.onShortcutsChanged != nil {
+		if err := m.onShortcutsChanged(""); err != nil {
 			return err
 		}
 	}
@@ -197,8 +177,8 @@ func (m *settingsModel) update(patch map[string]any) error {
 	return err
 }
 
-// notifyChanged refreshes list-only settings (sort, redaction, delete rules,
-// preview and search behavior) in the already-built panel.
+// notifyChanged refreshes list-only settings (sort, density, secret handling,
+// delete confirmation, open behavior and previews) in the built panel.
 func (m *settingsModel) notifyChanged() {
 	if m.onChanged != nil {
 		m.onChanged()
@@ -226,67 +206,26 @@ func (m *settingsModel) currentDataDir() string {
 	return m.dataDir()
 }
 
-func (m *settingsModel) loadGroups() []presentation.SettingsGroup {
-	if m.listGroups == nil {
-		return nil
-	}
-	groups, err := m.listGroups()
-	if err != nil {
-		return nil
-	}
-	out := make([]presentation.SettingsGroup, 0, len(groups))
-	for _, group := range groups {
-		out = append(out, presentation.SettingsGroup{ID: group.ID, Name: group.Name})
-	}
-	return out
-}
-
-// openGroupValue falls back to "preserve" when the stored group was deleted,
-// so the popup never shows a stale "group:<id>" item.
-func openGroupValue(value string, groups []presentation.SettingsGroup) string {
-	if !strings.HasPrefix(value, "group:") {
-		return value
-	}
-	id := strings.TrimPrefix(value, "group:")
-	for _, group := range groups {
-		if group.ID == id {
-			return value
-		}
-	}
-	return "preserve"
-}
-
 var settingsPaths = map[string][]string{
-	"logging.level":               {"logging", "level"},
-	"general.trayIcon":            {"general", "trayIcon"},
 	"general.autoStart":           {"general", "autoStart"},
+	"general.trayIcon":            {"general", "trayIcon"},
 	"appearance.theme":            {"appearance", "theme"},
 	"appearance.language":         {"appearance", "language"},
+	"capture.maxTextMb":           {"clipboard", "capture", "maxTextMb"},
+	"capture.maxImageMb":          {"clipboard", "capture", "maxImageMb"},
 	"copyPlain":                   {"clipboard", "content", "copyPlain"},
 	"copyThenHideWindow":          {"clipboard", "content", "copyThenHideWindow"},
-	"feedback.copySound":          {"clipboard", "feedback", "copySound"},
+	"content.confirmDelete":       {"clipboard", "content", "confirmDelete"},
 	"content.autoPaste":           {"clipboard", "content", "autoPaste"},
 	"content.autoFavorite":        {"clipboard", "content", "autoFavorite"},
 	"content.showOriginalPreview": {"clipboard", "content", "showOriginalPreview"},
-	"content.deleteNormal":        {"clipboard", "content", "deleteNormal"},
-	"content.deleteFavorite":      {"clipboard", "content", "deleteFavorite"},
-	"content.deletePinned":        {"clipboard", "content", "deletePinned"},
 	"sort":                        {"clipboard", "content", "sort"},
+	"display.density":             {"clipboard", "display", "density"},
 	"window.position":             {"clipboard", "window", "position"},
-	"capture.maxTextMb":           {"clipboard", "capture", "maxTextMb"},
-	"capture.maxImageMb":          {"clipboard", "capture", "maxImageMb"},
-	"display.textMaxLines":        {"clipboard", "display", "textMaxLines"},
-	"display.imageMaxHeight":      {"clipboard", "display", "imageMaxHeight"},
-	"display.fileMaxCount":        {"clipboard", "display", "fileMaxCount"},
+	"window.restoreSelection":     {"clipboard", "window", "restoreSelection"},
 	"window.scrollToTopOnOpen":    {"clipboard", "window", "scrollToTopOnOpen"},
-	"window.selectRangeOnOpen":    {"clipboard", "window", "selectRangeOnOpen"},
-	"window.selectCategoryOnOpen": {"clipboard", "window", "selectCategoryOnOpen"},
-	"window.selectGroupOnOpen":    {"clipboard", "window", "selectGroupOnOpen"},
 	"search.clearOnHide":          {"clipboard", "search", "clearOnHide"},
-	"history.maxCount":            {"clipboard", "history", "maxCount"},
-	"sensitive.collectSecrets":    {"clipboard", "sensitive", "collectSecrets"},
-	"sensitive.redactSecrets":     {"clipboard", "sensitive", "redactSecrets"},
-	"preview.spaceEnabled":        {"clipboard", "preview", "spaceEnabled"},
+	"sensitive.handling":          {"clipboard", "sensitive", "handling"},
 }
 
 func encodeRetention(r settings.Retention) string {

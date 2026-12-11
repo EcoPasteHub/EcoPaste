@@ -37,7 +37,7 @@ func TestPreviewKeyActionKeepsNavigation(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			action, handled := previewKeyAction(tc.key, tc.flags, row, true)
+			action, handled := previewKeyAction(tc.key, tc.flags, row)
 			if action != tc.want || handled != tc.handle {
 				t.Errorf("previewKeyAction() = %q, %v; want %q, %v", action, handled, tc.want, tc.handle)
 			}
@@ -50,7 +50,7 @@ func TestPreviewKeyActionKeepsNavigation(t *testing.T) {
 func TestPreviewNavigationIsNotHide(t *testing.T) {
 	nav := functionModifier | numericPadModifier
 	for _, key := range []uint16{keyUpArrow, keyDownArrow, keyPageUp, keyPageDown, keyHome, keyEnd} {
-		action, handled := previewKeyAction(key, nav, presentation.HistoryRow{Kind: "text"}, true)
+		action, handled := previewKeyAction(key, nav, presentation.HistoryRow{Kind: "text"})
 		if !handled {
 			t.Fatalf("key %d should be handled while previewing", key)
 		}

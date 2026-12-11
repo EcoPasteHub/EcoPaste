@@ -58,12 +58,6 @@ func loadStorage(app *core.Scope) (*storage.Paths, *settings.Store, *storage.Win
 		slog.Error("open settings", "module", "app.startup", "error", err)
 		return paths, nil, windowState, logger
 	}
-	if logger != nil {
-		config := store.Snapshot().Logging
-		if err := logger.SetLevel(logging.Level(config.Level)); err != nil {
-			slog.Error("apply logging settings", "module", "app.startup", "error", err)
-		}
-	}
 	return paths, store, windowState, logger
 }
 

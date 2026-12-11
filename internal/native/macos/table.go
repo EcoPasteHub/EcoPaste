@@ -304,7 +304,7 @@ func (p *Panel) handleCommandKey(key uint16, flags uint64) bool {
 		}
 		return true
 	}
-	action, handled := historyKeyAction(key, flags, row, p.behavior.SpacePreview)
+	action, handled := historyKeyAction(key, flags, row)
 	if !handled {
 		return false
 	}

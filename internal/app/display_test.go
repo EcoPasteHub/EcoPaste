@@ -11,25 +11,28 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/storage"
 )
 
-func TestDisplayClampsStoredDensity(t *testing.T) {
-	root := t.TempDir()
-	store, err := settings.Open(filepath.Join(root, settings.FileName))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := store.Update(map[string]any{
-		"clipboard": map[string]any{
-			"display": map[string]any{
-				"textMaxLines": 0, "imageMaxHeight": 400, "fileMaxCount": 9,
-			},
-			"content": map[string]any{"showOriginalPreview": false},
-		},
-	}); err != nil {
-		t.Fatal(err)
-	}
-	display := (&historyModel{store: store}).PanelOptions().Display
-	if display.TextMaxLines != 1 || display.ImageMaxHeight != 100 || display.FileMaxCount != 5 || display.ShowOriginal {
-		t.Errorf("display = %+v", display)
+func TestDensityPresetsMapToListMetrics(t *testing.T) {
+	for _, test := range []struct {
+		density settings.Density
+		display presentation.PanelDisplay
+	}{
+		{settings.DensityCompact, presentation.PanelDisplay{TextMaxLines: 1, ImageMaxHeight: 40, FileMaxCount: 2, ShowOriginal: true}},
+		{settings.DensityStandard, presentation.PanelDisplay{TextMaxLines: 3, ImageMaxHeight: 64, FileMaxCount: 3, ShowOriginal: true}},
+		{settings.DensityComfortable, presentation.PanelDisplay{TextMaxLines: 5, ImageMaxHeight: 100, FileMaxCount: 4, ShowOriginal: true}},
+	} {
+		store, err := settings.Open(filepath.Join(t.TempDir(), settings.FileName))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := store.Update(map[string]any{
+			"clipboard": map[string]any{"display": map[string]any{"density": string(test.density)}},
+		}); err != nil {
+			t.Fatal(err)
+		}
+		got := (&historyModel{store: store}).PanelOptions().Display
+		if got != test.display {
+			t.Errorf("density %q display = %+v, want %+v", test.density, got, test.display)
+		}
 	}
 }
 
@@ -40,24 +43,22 @@ func TestPanelOptionsReadSettings(t *testing.T) {
 	}
 	if _, err := store.Update(map[string]any{
 		"clipboard": map[string]any{
-			"search":  map[string]any{"clearOnHide": false},
-			"preview": map[string]any{"spaceEnabled": false},
-			"content": map[string]any{"autoPaste": string(settings.AutoPasteSingleClickCopy), "showOriginalPreview": false},
-			"display": map[string]any{"textMaxLines": 2, "imageMaxHeight": 48, "fileMaxCount": 4},
+			"content": map[string]any{
+				"autoPaste":           string(settings.AutoPasteSingleClickCopy),
+				"showOriginalPreview": false,
+			},
+			"display": map[string]any{"density": string(settings.DensityCompact)},
 		},
 	}); err != nil {
 		t.Fatal(err)
 	}
 
 	options := (&historyModel{store: store}).PanelOptions()
-	if options.Behavior.ClearOnHide || options.Behavior.SpacePreview {
-		t.Errorf("panel search/preview options = %+v", options.Behavior)
-	}
 	if !options.Behavior.SingleClick || options.Behavior.DoubleClick || options.Behavior.Paste {
 		t.Errorf("panel click options = %+v", options.Behavior)
 	}
 	if options.Display != (presentation.PanelDisplay{
-		TextMaxLines: 2, ImageMaxHeight: 48, FileMaxCount: 4, ShowOriginal: false,
+		TextMaxLines: 1, ImageMaxHeight: 40, FileMaxCount: 2, ShowOriginal: false,
 	}) {
 		t.Errorf("panel display options = %+v", options.Display)
 	}
@@ -85,7 +86,7 @@ func BenchmarkHistoryPanelOptionReads(b *testing.B) {
 	})
 }
 
-func TestHistoryItemHonorsFileMaxCount(t *testing.T) {
+func TestHistoryItemHonorsDensityFileCount(t *testing.T) {
 	root := t.TempDir()
 	db, err := database.Open(filepath.Join(root, "clipboard.db"))
 	if err != nil {
@@ -97,7 +98,7 @@ func TestHistoryItemHonorsFileMaxCount(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := store.Update(map[string]any{
-		"clipboard": map[string]any{"display": map[string]any{"fileMaxCount": 2}},
+		"clipboard": map[string]any{"display": map[string]any{"density": string(settings.DensityCompact)}},
 	}); err != nil {
 		t.Fatal(err)
 	}

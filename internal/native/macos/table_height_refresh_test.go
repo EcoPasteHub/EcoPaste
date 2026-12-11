@@ -32,7 +32,7 @@ func TestHistoryRowReplacementRemeasuresNote(t *testing.T) {
 					panel := NewPanel(nil).(*Panel)
 					defer panel.Close()
 					panel.cx = selectionTestEmitter(func(string, any) {})
-					display := presentation.PanelDisplay{TextMaxLines: 3, ImageMaxHeight: 32, FileMaxCount: 3, ShowOriginal: showOriginal}
+					display := presentation.PanelDisplay{ShowOriginal: true, TextMaxLines: 3, ImageMaxHeight: 32, FileMaxCount: 3}
 					panel.SetProp("display", display)
 					previous := []presentation.HistoryRow{{ID: "same", Kind: "text", Title: "headline", Note: test.before}}
 					if test.shorter {

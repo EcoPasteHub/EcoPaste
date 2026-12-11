@@ -62,16 +62,19 @@ func TestSettingsWorkerUsesCapturedRuntimeContext(t *testing.T) {
 	runtime := &clipboardRuntime{ctx: parent, db: db}
 	// No graph is available on this worker. Context ownership was resolved
 	// when the runtime was created, before settings started background work.
-	wiring := &settingsWiring{runtime: func() *clipboardRuntime { return runtime }}
 	done := make(chan error, 1)
 	go func() {
-		if _, err := wiring.listGroups(); err != nil {
+		if err := runWithTimeout(runtime, time.Second, func(context.Context, *clipboardRuntime) error {
+			return nil
+		}); err != nil {
 			done <- err
 			return
 		}
 		cancel()
-		_, err := wiring.listGroups()
-		done <- err
+		done <- runWithTimeout(runtime, time.Second, func(ctx context.Context, _ *clipboardRuntime) error {
+			<-ctx.Done()
+			return ctx.Err()
+		})
 	}()
 	select {
 	case err := <-done:

@@ -8,22 +8,7 @@ type Settings struct {
 	Appearance Appearance `json:"appearance"`
 	Shortcuts  Shortcuts  `json:"shortcuts"`
 	Clipboard  Clipboard  `json:"clipboard"`
-	Logging    Logging    `json:"logging"`
 }
-
-type Logging struct {
-	Level LogLevel `json:"level"`
-}
-
-type LogLevel string
-
-const (
-	LogLevelAll   LogLevel = "all"
-	LogLevelError LogLevel = "error"
-	LogLevelWarn  LogLevel = "warn"
-	LogLevelInfo  LogLevel = "info"
-	LogLevelDebug LogLevel = "debug"
-)
 
 type General struct {
 	AutoStart bool `json:"autoStart"`
@@ -64,8 +49,6 @@ type Clipboard struct {
 	History   History   `json:"history"`
 	Search    Search    `json:"search"`
 	Window    Window    `json:"window"`
-	Preview   Preview   `json:"preview"`
-	Feedback  Feedback  `json:"feedback"`
 }
 
 type Capture struct {
@@ -75,28 +58,14 @@ type Capture struct {
 }
 
 type Content struct {
-	AutoPaste           AutoPaste      `json:"autoPaste"`
-	CopyPlain           bool           `json:"copyPlain"`
-	CopyThenHideWindow  bool           `json:"copyThenHideWindow"`
-	ShowOriginalPreview bool           `json:"showOriginalPreview"`
-	DeleteNormal        DeleteBehavior `json:"deleteNormal"`
-	DeleteFavorite      DeleteBehavior `json:"deleteFavorite"`
-	DeletePinned        DeleteBehavior `json:"deletePinned"`
-	AutoFavorite        bool           `json:"autoFavorite"`
-	Sort                Sort           `json:"sort"`
+	AutoPaste           AutoPaste `json:"autoPaste"`
+	CopyPlain           bool      `json:"copyPlain"`
+	CopyThenHideWindow  bool      `json:"copyThenHideWindow"`
+	ShowOriginalPreview bool      `json:"showOriginalPreview"`
+	AutoFavorite        bool      `json:"autoFavorite"`
+	ConfirmDelete       bool      `json:"confirmDelete"`
+	Sort                Sort      `json:"sort"`
 }
-
-// DeleteBehavior is how one item category responds to a delete request.
-type DeleteBehavior string
-
-const (
-	// DeleteBehaviorDirect deletes without a confirmation dialog.
-	DeleteBehaviorDirect DeleteBehavior = "direct"
-	// DeleteBehaviorConfirm asks the user before deleting.
-	DeleteBehaviorConfirm DeleteBehavior = "confirm"
-	// DeleteBehaviorForbidden hides the delete action for this category.
-	DeleteBehaviorForbidden DeleteBehavior = "forbidden"
-)
 
 type AutoPaste string
 
@@ -116,16 +85,52 @@ const (
 	SortUseCount  Sort = "useCountDesc"
 )
 
+// Display controls how much of each history item the panel shows.
 type Display struct {
-	TextMaxLines   uint8  `json:"textMaxLines"`
-	ImageMaxHeight uint16 `json:"imageMaxHeight"`
-	FileMaxCount   uint8  `json:"fileMaxCount"`
+	Density Density `json:"density"`
 }
 
-type Sensitive struct {
-	CollectSecrets bool `json:"collectSecrets"`
-	RedactSecrets  bool `json:"redactSecrets"`
+type Density string
+
+const (
+	DensityCompact     Density = "compact"
+	DensityStandard    Density = "standard"
+	DensityComfortable Density = "comfortable"
+)
+
+// Metrics maps a density preset to the list layout it publishes.
+func (d Density) Metrics() (textLines uint8, imageHeight uint16, fileCount uint8) {
+	switch d {
+	case DensityCompact:
+		return 1, 40, 2
+	case DensityComfortable:
+		return 5, 100, 4
+	default:
+		return 3, 64, 3
+	}
 }
+
+// Sensitive controls how detected passwords and keys are captured and shown.
+type Sensitive struct {
+	Handling SecretHandling `json:"handling"`
+}
+
+type SecretHandling string
+
+const (
+	// SecretHandlingSkip keeps detected secrets out of history.
+	SecretHandlingSkip SecretHandling = "skip"
+	// SecretHandlingMask stores secrets but masks them in the list and preview.
+	SecretHandlingMask SecretHandling = "mask"
+	// SecretHandlingShow stores and displays secrets without masking.
+	SecretHandlingShow SecretHandling = "show"
+)
+
+// CollectsSecrets reports whether detected secrets are written to history.
+func (s Sensitive) CollectsSecrets() bool { return s.Handling != SecretHandlingSkip }
+
+// RedactsSecrets reports whether the list and preview mask secret content.
+func (s Sensitive) RedactsSecrets() bool { return s.Handling != SecretHandlingShow }
 
 type History struct {
 	Retention Retention `json:"retention"`
@@ -152,11 +157,9 @@ type Search struct {
 }
 
 type Window struct {
-	Position             WindowPosition `json:"position"`
-	ScrollToTopOnOpen    bool           `json:"scrollToTopOnOpen"`
-	SelectRangeOnOpen    RangeSelection `json:"selectRangeOnOpen"`
-	SelectCategoryOnOpen CategorySelect `json:"selectCategoryOnOpen"`
-	SelectGroupOnOpen    string         `json:"selectGroupOnOpen"`
+	Position          WindowPosition `json:"position"`
+	RestoreSelection  bool           `json:"restoreSelection"`
+	ScrollToTopOnOpen bool           `json:"scrollToTopOnOpen"`
 }
 
 type WindowPosition string
@@ -166,32 +169,6 @@ const (
 	PositionFollowCursor WindowPosition = "followCursor"
 	PositionCenter       WindowPosition = "center"
 )
-
-type RangeSelection string
-
-const (
-	RangePreserve RangeSelection = "preserve"
-	RangeAll      RangeSelection = "all"
-	RangeFavorite RangeSelection = "favorite"
-)
-
-type CategorySelect string
-
-const (
-	CategoryPreserve CategorySelect = "preserve"
-	CategoryAll      CategorySelect = "all"
-	CategoryText     CategorySelect = "text"
-	CategoryImage    CategorySelect = "image"
-	CategoryFiles    CategorySelect = "files"
-)
-
-type Preview struct {
-	SpaceEnabled bool `json:"spaceEnabled"`
-}
-
-type Feedback struct {
-	CopySound bool `json:"copySound"`
-}
 
 // Default returns the published defaults.
 func Default() Settings {
@@ -207,25 +184,14 @@ func Default() Settings {
 			Content: Content{
 				AutoPaste:           AutoPasteDoubleClickPaste,
 				ShowOriginalPreview: true,
-				DeleteNormal:        DeleteBehaviorConfirm,
-				DeleteFavorite:      DeleteBehaviorForbidden,
-				DeletePinned:        DeleteBehaviorForbidden,
+				ConfirmDelete:       true,
 				Sort:                SortUpdatedAt,
 			},
-			Display:   Display{TextMaxLines: 3, ImageMaxHeight: 64, FileMaxCount: 3},
-			Sensitive: Sensitive{CollectSecrets: true, RedactSecrets: true},
-			History:   History{Retention: Retention{Unit: RetentionForever}, MaxCount: 0},
+			Display:   Display{Density: DensityStandard},
+			Sensitive: Sensitive{Handling: SecretHandlingMask},
+			History:   History{Retention: Retention{Unit: RetentionForever}},
 			Search:    Search{ClearOnHide: true},
-			Window: Window{
-				Position:             PositionFollowCursor,
-				ScrollToTopOnOpen:    true,
-				SelectRangeOnOpen:    RangePreserve,
-				SelectCategoryOnOpen: CategoryPreserve,
-				SelectGroupOnOpen:    "preserve",
-			},
-			Preview:  Preview{SpaceEnabled: true},
-			Feedback: Feedback{CopySound: false},
+			Window:    Window{Position: PositionFollowCursor, RestoreSelection: true, ScrollToTopOnOpen: true},
 		},
-		Logging: Logging{Level: LogLevelError},
 	}
 }

@@ -24,7 +24,7 @@ func TestHistoryRowTextUsesNoteUntilHover(t *testing.T) {
 
 func TestHistoryRowTextKeepsNoteWhenHoverDisabled(t *testing.T) {
 	row := presentation.HistoryRow{Title: "original", Detail: "Safari · 刚刚", Note: "note"}
-	title, _, detail := historyRowText(row, presentation.PanelDisplay{}, false)
+	title, _, detail := historyRowText(row, presentation.PanelDisplay{ShowOriginal: false}, true)
 	if title != "备注：note" || detail != "Safari · 刚刚" {
 		t.Errorf("title = %q, detail = %q", title, detail)
 	}

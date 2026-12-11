@@ -19,7 +19,7 @@ func TestFillHistoryRowReusesPanelMeasurements(t *testing.T) {
 		if err := registerHistoryRowViews(); err != nil {
 			t.Fatal(err)
 		}
-		display := presentation.PanelDisplay{TextMaxLines: 3, ImageMaxHeight: 64, ShowOriginal: true}
+		display := presentation.PanelDisplay{ShowOriginal: true, TextMaxLines: 3, ImageMaxHeight: 64}
 		for _, test := range []struct {
 			name string
 			row  presentation.HistoryRow

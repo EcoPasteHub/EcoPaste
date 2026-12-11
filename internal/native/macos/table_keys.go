@@ -5,14 +5,14 @@ package macos
 import "github.com/ayangweb/EcoPaste/internal/presentation"
 
 // historyKeyAction maps a key press to a panel action.
-func historyKeyAction(key uint16, flags uint64, row presentation.HistoryRow, spacePreview bool) (string, bool) {
+func historyKeyAction(key uint16, flags uint64, row presentation.HistoryRow) (string, bool) {
 	if action, handled := activationKeyAction(key); handled {
 		return action, true
 	}
 	if action, handled := itemCommandKeyAction(key, flags, row); handled {
 		return action, true
 	}
-	if action, handled := editKeyAction(key, flags, spacePreview); handled {
+	if action, handled := editKeyAction(key, flags); handled {
 		return action, true
 	}
 	if action, handled := navigationKeyAction(key, flags); handled {
@@ -55,10 +55,10 @@ func itemCommandKeyAction(key uint16, flags uint64, row presentation.HistoryRow)
 	return "", false
 }
 
-func editKeyAction(key uint16, flags uint64, spacePreview bool) (string, bool) {
+func editKeyAction(key uint16, flags uint64) (string, bool) {
 	unmodified := userModifiers(flags) == 0
 	switch {
-	case key == keySpace && unmodified && spacePreview:
+	case key == keySpace && unmodified:
 		return "preview", true
 	case key == keyEscape:
 		return "hide", true

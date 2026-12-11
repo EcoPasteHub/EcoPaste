@@ -31,39 +31,16 @@ func TestOpenBehaviorDefaults(t *testing.T) {
 	}
 }
 
-func TestOpenBehaviorCategoryWins(t *testing.T) {
-	behavior := openBehaviorWith(t, map[string]any{"selectCategoryOnOpen": "image"})
-	if behavior.Filter != "image" {
-		t.Errorf("filter = %q", behavior.Filter)
+func TestOpenBehaviorDiscardsSelectionWhenRestoreDisabled(t *testing.T) {
+	behavior := openBehaviorWith(t, map[string]any{"restoreSelection": false})
+	if !behavior.ScrollTop || behavior.Filter != "" || behavior.GroupID != "" {
+		t.Errorf("behavior = %+v", behavior)
 	}
 }
 
-func TestOpenBehaviorFavoriteRange(t *testing.T) {
-	for _, category := range []string{"preserve", "all"} {
-		behavior := openBehaviorWith(t, map[string]any{
-			"selectCategoryOnOpen": category,
-			"selectRangeOnOpen":    "favorite",
-		})
-		if behavior.Filter != "favorite" {
-			t.Errorf("category %q filter = %q", category, behavior.Filter)
-		}
-	}
-}
-
-func TestOpenBehaviorGroup(t *testing.T) {
-	behavior := openBehaviorWith(t, map[string]any{"selectGroupOnOpen": "group:work"})
-	if behavior.GroupID != "work" {
-		t.Errorf("group = %q", behavior.GroupID)
-	}
-	behavior = openBehaviorWith(t, map[string]any{"selectGroupOnOpen": "all"})
-	if behavior.GroupID != "" {
-		t.Errorf("group = %q", behavior.GroupID)
-	}
-}
-
-func TestOpenBehaviorScrollTop(t *testing.T) {
+func TestOpenBehaviorDisablesScrollTop(t *testing.T) {
 	behavior := openBehaviorWith(t, map[string]any{"scrollToTopOnOpen": false})
-	if behavior.ScrollTop {
-		t.Error("scroll top stayed enabled")
+	if behavior.ScrollTop || behavior.Filter != "preserve" || behavior.GroupID != "preserve" {
+		t.Errorf("behavior = %+v", behavior)
 	}
 }

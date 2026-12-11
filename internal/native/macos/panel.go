@@ -138,7 +138,6 @@ func NewPanel(cx *core.NativeContext) core.NativeComponent {
 		cx:          cx,
 		view:        objc.ID(panelViewClass).Send(sel("new")),
 		display:     presentation.PanelDisplay{TextMaxLines: 1, ImageMaxHeight: 32, FileMaxCount: 3},
-		behavior:    presentation.PanelBehavior{SpacePreview: true},
 		originalRow: -1,
 		hoverRow:    -1,
 		hoveredRow:  -1,

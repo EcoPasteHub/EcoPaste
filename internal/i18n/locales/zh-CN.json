@@ -179,9 +179,9 @@
     },
     "databaseOpen": "无法打开剪贴板数据库",
     "defaultDataDirInUse": "EcoPaste 已在使用默认数据目录",
-    "deleteFavorite": "当前设置不允许删除收藏记录",
+    "deleteFavorite": "收藏的记录需要先取消收藏才能删除",
     "deleteImage": "无法删除图片文件：%w",
-    "deletePinned": "当前设置不允许删除置顶记录",
+    "deletePinned": "置顶的记录需要先取消置顶才能删除",
     "fileMissing": "无法访问文件：%w",
     "filesMissing": "找不到可访问的文件",
     "fullDiskAccessPermission": "请在系统设置中为 EcoPaste 开启“完全磁盘访问”，以预览图片文件。",
@@ -190,7 +190,6 @@
     "groupNameEmpty": "分组名称不能为空",
     "groupNameLong": "分组名称最多可包含 %d 个字符",
     "historyItemMissing": "找不到这条剪贴板记录",
-    "invalidCaptureOrder": "采集优先级无效",
     "invalidRetention": "无法识别保留时长 %q",
     "invalidRetentionUnit": "无法识别保留时长单位 %q",
     "invalidSourceApp": "来源应用的设置无效",
@@ -229,9 +228,12 @@
     "shortcutUnsupportedKey": "不支持按键 %q",
     "shortcutUnsupportedModifier": "不支持修饰键 %q",
     "trayNotReady": "菜单栏图标尚未就绪",
-    "unknownCaptureKind": "未知采集类型 %q",
     "unknownSetting": "未知设置项 %q",
-    "writeDataFile": "无法写入数据文件 %s：%w"
+    "writeDataFile": "无法写入数据文件 %s：%w",
+    "invalidHistoryCount": "无法识别记录数量 %q",
+    "invalidCaptureSize": "采集大小上限必须在 1 MB 到 1 GB 之间",
+    "invalidCaptureOrder": "采集优先级无效",
+    "unknownCaptureKind": "未知采集类型 %q"
   },
   "file": {
     "folder": "文件夹",
@@ -415,8 +417,6 @@
       "source": "源代码",
       "sourceA11y": "在浏览器中打开 EcoPaste 的 GitHub 页面"
     },
-    "all": "全部",
-    "allGroups": "全部分组",
     "apps": {
       "intro": "“不记录”会跳过该应用复制的内容；“禁用面板快捷键”会在该应用处于前台时阻止快捷键打开剪贴板面板。两项可同时启用。默认不限制，macOS 的密码管理应用默认不记录。",
       "mode": {
@@ -429,17 +429,17 @@
       "section": "来源应用"
     },
     "capture": {
-      "hint": "复制的内容包含多种格式时，按从上到下的顺序选用第一个可用格式。",
-      "html": "HTML",
       "limits": "大小限制",
-      "maxImage": "图片大小上限",
       "maxText": "文本大小上限",
-      "moveDownA11y": "下移选中的格式",
-      "moveUpA11y": "上移选中的格式",
-      "order": "格式优先级",
-      "priorityLabel": "第 %d 优先级：%s",
+      "maxImage": "图片大小上限",
+      "text": "纯文本",
+      "html": "HTML",
       "rtf": "RTF",
-      "text": "纯文本"
+      "order": "格式优先级",
+      "hint": "复制的内容包含多种格式时，按从上到下的顺序选用第一个可用格式。",
+      "moveUpA11y": "上移选中的格式",
+      "moveDownA11y": "下移选中的格式",
+      "priorityLabel": "第 %d 优先级：%s"
     },
     "data": {
       "backupHint": "将剪贴板历史、资源文件和设置导出为 .ecopastebak 备份，或从备份中恢复。",
@@ -460,13 +460,8 @@
     },
     "deletion": {
       "behavior": "删除行为",
-      "normal": "普通记录",
-      "favorite": "收藏记录",
-      "pinned": "置顶记录",
-      "direct": "直接删除",
       "confirm": "删除前确认",
-      "forbidden": "禁止删除",
-      "intro": "为不同记录选择删除方式。选择“禁止删除”后，将隐藏这类记录的删除选项。"
+      "intro": "收藏和置顶的记录需要先取消收藏或置顶才能删除。"
     },
     "diagnostics": {
       "copied": "诊断信息已复制",
@@ -474,13 +469,6 @@
       "copyFailed": "诊断信息复制失败",
       "copyHelp": "将应用版本、macOS 版本、数据目录和权限状态复制到剪贴板",
       "devBuild": "EcoPaste 开发版",
-      "logging": "日志",
-      "logLevel": "日志级别",
-      "logLevelAll": "全部",
-      "logLevelError": "错误",
-      "logLevelWarn": "警告",
-      "logLevelInfo": "信息",
-      "logLevelDebug": "调试",
       "openLogDirectory": "打开日志目录",
       "openLogDirectoryHelp": "在 Finder 中打开应用日志所在的目录",
       "macOSUnknown": "macOS 版本未知",
@@ -489,20 +477,21 @@
     },
     "display": {
       "density": "列表显示",
-      "fileMaxCount": "文件名显示数量",
-      "imageMaxHeight": "图片最大高度",
-      "textMaxLines": "文本显示行数上限"
+      "level": "信息密度",
+      "hint": "控制列表中文字的行数、图片高度和文件名数量。",
+      "compact": "紧凑",
+      "standard": "标准",
+      "comfortable": "宽松"
     },
     "general": {
       "appearanceGroup": "外观",
       "autoStart": "登录时启动",
-      "copySound": "复制时播放提示音",
       "copyTextPlain": "复制为纯文本",
       "copyThenHide": "复制后隐藏面板",
       "dataDir": "数据目录",
       "language": "语言",
       "menuBar": "菜单栏",
-      "position": "面板打开位置",
+      "position": "面板位置",
       "shortcuts": "快捷键",
       "sort": "排序方式",
       "startup": "启动",
@@ -510,44 +499,38 @@
       "trayIcon": "显示菜单栏图标"
     },
     "history": {
-      "cleanup": "保留与清理",
-      "collectSecrets": "记录敏感内容",
       "title": "历史记录",
-      "maxCount": "最大记录数",
-      "redactSecrets": "遮盖敏感内容",
       "retention": "保留时长",
+      "maxCount": "最大记录数",
+      "maxCount1000": "1,000 条",
+      "maxCount5000": "5,000 条",
+      "maxCount10000": "10,000 条",
       "sensitive": "敏感内容",
-      "sensitiveHint": "关闭“记录敏感内容”后，检测到的密码和密钥不会保存到历史记录。“遮盖敏感内容”只影响列表和预览中的显示，不改变实际内容。"
+      "secretHandling": "敏感内容处理",
+      "secretSkip": "不记录",
+      "secretMask": "记录并遮盖",
+      "secretShow": "记录并显示",
+      "sensitiveHint": "选择“不记录”后，检测到的密码和密钥不会保存到历史记录。“记录并遮盖”只影响列表和预览中的显示，不改变实际内容。"
     },
     "info": {
       "a11y": "显示说明"
     },
     "interaction": {
-      "autoFavorite": "自动收藏有备注的记录",
-      "content": "内容处理",
-      "disabled": "禁用",
-      "doubleClickCopy": "双击复制",
-      "doubleClickPaste": "双击粘贴",
       "intro": "鼠标左键操作在剪贴板面板中生效。自动粘贴需要辅助功能权限。",
+      "autoFavorite": "保存备注后自动收藏",
+      "showOriginal": "悬停显示原内容",
       "mouseLeft": "鼠标左键",
-      "showOriginal": "悬停有备注的记录时显示原内容",
-      "singleClickCopy": "单击复制",
+      "disabled": "禁用",
       "singleClickPaste": "单击粘贴",
-      "keyboard": "快捷键"
+      "doubleClickPaste": "双击粘贴",
+      "singleClickCopy": "单击复制",
+      "doubleClickCopy": "双击复制",
+      "content": "内容处理"
     },
     "language": {
       "auto": "跟随系统",
       "en": "English",
       "zh": "简体中文"
-    },
-    "moveDown": "下移",
-    "moveUp": "上移",
-    "number": {
-      "decrease": "减少%s",
-      "fieldA11y": "%s数值",
-      "help": "输入数字，或使用减号、加号按钮调整",
-      "increase": "增加%s",
-      "titleWithUnit": "%s（%s）"
     },
     "permissions": {
       "accessibility": "辅助功能",
@@ -564,10 +547,6 @@
       "center": "屏幕居中",
       "follow": "跟随鼠标",
       "remember": "上次位置"
-    },
-    "preserve": "保持当前",
-    "preview": {
-      "space": "按下空格键预览选中项"
     },
     "reset": {
       "action": "恢复默认设置…",
@@ -617,25 +596,19 @@
       "dark": "深色",
       "light": "浅色"
     },
-    "unit": {
-      "count": " 条",
-      "items": " 个",
-      "lines": " 行"
-    },
     "unlimited": "不限",
+    "moveUp": "上移",
+    "moveDown": "下移",
     "update": {
       "check": "检查更新…",
       "intro": "检查并安装更新，安装前会验证更新签名。"
     },
     "window": {
-      "hint": "选择“保持当前”时，会保留上次关闭面板时选中的范围、分类和分组。",
       "openBehavior": "打开面板时",
-      "scrollTop": "打开时滚动到顶部",
-      "searchBehavior": "搜索",
-      "searchClear": "下次打开时清空搜索",
-      "selectCategory": "内容分类",
-      "selectGroup": "分组",
-      "selectRange": "显示范围"
+      "restoreSelection": "恢复上次筛选",
+      "hint": "关闭面板时会记住筛选、分类和分组；滚动位置和搜索是否清空可分别控制。",
+      "scrollTop": "滚动到顶部",
+      "searchClear": "清空搜索内容"
     },
     "windowTitle": "EcoPaste 设置"
   },

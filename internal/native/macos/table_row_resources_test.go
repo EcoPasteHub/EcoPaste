@@ -23,7 +23,7 @@ func TestHistoryRowReleasesHiddenImage(t *testing.T) {
 	}
 	noteRow := imageRow
 	noteRow.Note = "note"
-	display := presentation.PanelDisplay{TextMaxLines: 3, ImageMaxHeight: 64, ShowOriginal: true}
+	display := presentation.PanelDisplay{ShowOriginal: true, TextMaxLines: 3, ImageMaxHeight: 64}
 	onMain(func() {
 		pool := objc.ID(class("NSAutoreleasePool")).Send(sel("new"))
 		defer pool.Send(sel("drain"))
@@ -89,7 +89,7 @@ func TestHistoryRowReleasesHiddenFileIcons(t *testing.T) {
 		setFrame(cell, 0, 0, 420, 100)
 		for _, count := range []int{2, 1, 0, 2} {
 			row := presentation.HistoryRow{Kind: "files", Title: "files", Files: files[:count]}
-			fillHistoryRow(cell, row, presentation.PanelDisplay{}, false, false, "", 0, false)
+			fillHistoryRow(cell, row, presentation.PanelDisplay{ShowOriginal: true}, false, false, "", 0, false)
 			layout := rowLayoutFor(cell)
 			if layout == nil {
 				t.Errorf("%d files: missing row layout", count)

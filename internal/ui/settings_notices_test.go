@@ -93,7 +93,7 @@ func TestSettingsCanceledChangeShowsNoError(t *testing.T) {
 		return root
 	})
 	tree.Commit()
-	native.OnEvent("change", presentation.SettingsChange{Path: "general.trayIcon", Value: true})
+	native.OnEvent("change", presentation.SettingsChange{Path: "general.autoStart", Value: true})
 	runHistoryPost(t, posts)
 	batch := tree.Commit()
 	if batch == nil {

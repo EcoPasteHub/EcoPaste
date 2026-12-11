@@ -15,11 +15,10 @@ func TestControlsKeepOneHoverTrackingArea(t *testing.T) {
 		registerTextAreaOnce.Do(registerTextAreaTargets)
 		registerSettingsPopupClass()
 		registerSettingsInfoOnce.Do(registerSettingsInfoTargets)
-		registerNumberInputOnce.Do(registerNumberInputTargets)
 		registerShortcutRecorderOnce.Do(registerShortcutRecorderTargets)
 		classes := []objc.Class{
 			iconButtonClass, navCapsuleClass, settingsInfoButtonClass,
-			numberInputClass, numberStepButtonClass, textInputClass,
+			textInputClass,
 			textAreaClass, settingsPopupClass, shortcutRecorderClass,
 		}
 		for _, controlClass := range classes {
