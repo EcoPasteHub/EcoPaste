@@ -38,6 +38,9 @@ type settingsModel struct {
 	importBackup         func()
 	checkUpdates         func()
 	openLogs             func() error
+	openDataDir          func() error
+	showStorageUsage     func() error
+	cleanCache           func() error
 }
 
 func newSettingsModel(store *settings.Store) *settingsModel {

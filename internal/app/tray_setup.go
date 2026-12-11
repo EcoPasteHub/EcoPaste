@@ -8,7 +8,7 @@ import (
 
 func newAppTray(app *core.Scope, panel *desktop.Window, runtime *clipboardRuntime,
 	store *settings.Store, showPanel, openSettings func(),
-	hotKeys *hotKeySet, autostart *autostartService) *desktop.Tray {
+	hotKeys *hotKeySet) *desktop.Tray {
 	visible := settings.Default().General.TrayIcon
 	if store != nil {
 		visible = store.Snapshot().General.TrayIcon
@@ -25,16 +25,13 @@ func newAppTray(app *core.Scope, panel *desktop.Window, runtime *clipboardRuntim
 		Menu: trayMenu{
 			app:       app,
 			runtime:   runtime,
-			store:     store,
 			showPanel: showPanel,
 			openSettings: func() {
 				if openSettings != nil {
 					openSettings()
 				}
 			},
-			shortcuts:     hotKeys.shortcuts,
-			reloadHotkeys: hotKeys.reload,
-			autostart:     autostart,
+			shortcuts: hotKeys.shortcuts,
 		}.items,
 	})
 }

@@ -188,8 +188,8 @@ func TestTfFormatsArguments(t *testing.T) {
 	SetLanguage("en-US")
 	t.Cleanup(func() { SetLanguage(string(LanguageZhCN)) })
 
-	if got := Tf(TrayVersion, "1.2.3"); got != "Version 1.2.3" {
-		t.Fatalf("version label = %q", got)
+	if got := Tf(TimeDaysAgo, 3); got != "3 days ago" {
+		t.Fatalf("days label = %q", got)
 	}
 }
 

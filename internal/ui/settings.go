@@ -163,6 +163,8 @@ func settingsFailureTitle(path string) i18n.Key {
 		return i18n.UpdateCheckFailedTitle
 	case "logs.open":
 		return i18n.OpenLogsFailed
+	case "storage.open":
+		return i18n.OpenDataDirFailed
 	default:
 		return i18n.NoticeSettingsFailed
 	}

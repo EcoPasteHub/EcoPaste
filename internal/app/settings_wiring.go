@@ -84,6 +84,9 @@ func (w *settingsWiring) newModel() *settingsModel {
 	model.checkUpdates = w.checkUpdates
 	model.restart = w.restart
 	model.openLogs = w.openLogs
+	model.openDataDir = w.openDataDir
+	model.showStorageUsage = w.showStorageUsage
+	model.cleanCache = w.cleanCache
 	return model
 }
 

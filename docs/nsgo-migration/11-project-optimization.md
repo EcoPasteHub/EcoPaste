@@ -76,11 +76,11 @@ NSGo 的重启辅助进程在 Run 返回前启动，其 [macOS/Unix 实现](http
 
 ## 4. 存储扫描与清理的取消
 
-`MeasureUsage`、`ImageStore.RemoveUnreferenced` 与 `pngIconStore.RemoveUnreferenced` 此前只做同步遍历，托盘“存储占用”与“清理缓存”虽然运行在独立 goroutine 上，但退出或取消时仍会把整个数据根扫完；图标清理还会在数据库查询完成后继续遍历全部文件。
+`MeasureUsage`、`ImageStore.RemoveUnreferenced` 与 `pngIconStore.RemoveUnreferenced` 此前只做同步遍历，设置“数据”页的“存储占用”与“清理缓存”虽然运行在独立 goroutine 上，但退出或取消时仍会把整个数据根扫完；图标清理还会在数据库查询完成后继续遍历全部文件。
 
-三个入口现在都接收 `context.Context`，在目录层级和每个待处理条目处检查取消，并返回已经完成的文件数/字节数。调用链按原顺序传递上下文：托盘用量统计传 runtime 上下文，清理缓存传带一分钟超时的上下文，应用退出/后台修剪传各自 owner 的上下文。没有新增 goroutine、缓存或并行遍历，命中取消时只提前返回，不改变正常路径的统计结果和删除顺序。
+三个入口现在都接收 `context.Context`，在目录层级和每个待处理条目处检查取消，并返回已经完成的文件数/字节数。调用链按原顺序传递上下文：设置页用量统计传 runtime 上下文，清理缓存传带一分钟超时的上下文，应用退出/后台修剪传各自 owner 的上下文。没有新增 goroutine、缓存或并行遍历，命中取消时只提前返回，不改变正常路径的统计结果和删除顺序。
 
-回归覆盖已有统计与清理用例，并新增“已取消上下文立即返回 `context.Canceled` 且不删除文件”的用例。验证：`gofmt`、`go vet ./...`、`go test ./...`（storage/app 定向先行）通过。真实大目录下的物理取消与托盘交互未做界面验收。
+回归覆盖已有统计与清理用例，并新增“已取消上下文立即返回 `context.Canceled` 且不删除文件”的用例。验证：`gofmt`、`go vet ./...`、`go test ./...`（storage/app 定向先行）通过。真实大目录下的物理取消与设置页交互未做界面验收。
 
 ## 5. 数据目录复制的共享缓冲
 

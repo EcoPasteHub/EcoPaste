@@ -444,9 +444,15 @@
     "data": {
       "backupHint": "Back up clipboard history, resource files, and settings to an .ecopastebak file, or restore them from a backup.",
       "backupIntro": "Backup & Restore",
+      "clean": "Clean",
+      "cleanCache": "Clean Unused Cache",
       "export": "Export Backup…",
       "import": "Import Backup…",
-      "storage": "Storage Location"
+      "maintenance": "Maintenance",
+      "open": "Open",
+      "storage": "Storage Location",
+      "usage": "Storage Usage",
+      "view": "View"
     },
     "dataDir": {
       "change": "Change…",
@@ -634,12 +640,6 @@
   },
   "tray": {
     "checkUpdates": "Check for Updates…",
-    "cleanCache": "Clean Unused Cache…",
-    "clearHistory": "Clear History…",
-    "exportBackup": "Export Backup…",
-    "importBackup": "Import Backup…",
-    "openDataDir": "Open Data Folder",
-    "openLogs": "Open Logs Folder",
     "pause": "Pause Recording",
     "quit": "Quit EcoPaste",
     "readClipboard": "Read Clipboard",
@@ -647,8 +647,6 @@
     "resume": "Resume Recording",
     "settings": "Settings…",
     "show": "Show EcoPaste",
-    "source": "View Source Code",
-    "storageUsage": "Storage Usage…",
     "version": "Version %s"
   },
   "update": {

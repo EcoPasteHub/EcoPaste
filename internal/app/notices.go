@@ -4,7 +4,6 @@ import "github.com/ayangweb/EcoPaste/internal/native/macos"
 
 const (
 	clipboardReadNoticeID   = "clipboard-read"
-	historyClearNoticeID    = "history-clear"
 	storageUsageNoticeID    = "storage-usage"
 	cacheCleanNoticeID      = "cache-clean"
 	backupExportNoticeID    = "backup-export"

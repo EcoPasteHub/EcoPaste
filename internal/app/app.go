@@ -98,7 +98,7 @@ func (application *Application) Run(app *core.Scope) {
 
 	showPanel := panelHost.Show
 
-	tray = newAppTray(app, panelHost.Window(), runtime, store, showPanel, openSettings, hotKeys, autostart)
+	tray = newAppTray(app, panelHost.Window(), runtime, store, showPanel, openSettings, hotKeys)
 
 	if wiring != nil {
 		wiring.reloadHotkeys = hotKeys.reload

@@ -54,17 +54,17 @@
 | D-15 | P0 | 使用次数 | `increment_item_use_count` | `use_count + 1` 并刷新 `updated_at` | 已通过 | `TestUpsertDeduplicatesAndRefreshesUpdatedAt` |
 | D-16 | P0 | 历史清理 | `cleanup.rs`、`db/items.rs` | 时长 + 最大条数，收藏/置顶保留 | 已通过 | `TestCleanupHistoryByRetentionKeepsProtectedItems`、`TestCleanupRemovesExpiredImage` |
 | D-17 | P0 | 启动与定时清理 | 内置调度 | 仅启用保留时长或数量限制时清理 | 已通过（自动化） | 启用时启动清理一次，之后每 15 分钟运行；规则变化立即清理，全部禁用时没有清理调用和定时器；设置观察器仅阻塞等待规则变化；`TestCleanupLoopRunsOnBuiltInInterval`、`TestCleanupLoopFollowsEnabledLimits`、`TestUnrelatedSettingsDoNotTriggerCleanup` 覆盖生命周期与退出 |
-| D-18 | P0 | 清空记录 | `clear_items` | 可选保留收藏/置顶 | 已通过 | 面板顶部垃圾桶与托盘共用原生对话框，接取消、保留收藏/置顶、清除全部；`TestClearHistoryOptionallyKeepsFavoritesAndPinned` 校验行级策略，`TestClearRemovesOnlyDeletedImageFiles` 校验保留项图片不被删除、清除全部时对应图片同步移除；真机面板点击垃圾桶弹出确认框，取消后记录不变 |
+| D-18 | P0 | 清空记录 | `clear_items` | 可选保留收藏/置顶 | 已通过 | 面板顶部垃圾桶使用原生对话框，接取消、保留收藏/置顶、清除全部；`TestClearHistoryOptionallyKeepsFavoritesAndPinned` 校验行级策略，`TestClearRemovesOnlyDeletedImageFiles` 校验保留项图片不被删除、清除全部时对应图片同步移除；真机面板点击垃圾桶弹出确认框，取消后记录不变 |
 | D-19 | P0 | 数据根解析 | `core/paths.rs` | `<app_local_data>/<dev\|prod>` + `storage.json` | 已通过 | `internal/storage` 测试覆盖默认根、锚点与自定义目录 |
 | D-20 | P0 | 自定义数据目录 | `commands/storage.rs` | 迁移 db/resources/config/state 并热切换 | 已通过 | `TestChangeDataDirCopiesLiveData`、`TestChangeDataDirRemovesTargetOnFailure`、`TestRestoreDefaultDataDir`；真机自定义目录迁移、恢复默认目录（生成 `dev-backup-*`）与已存在目标错误路径提示均通过，失败不重启 |
 | D-21 | P0 | 资源目录 | `core/paths.rs` | 同目录结构，图片按 hash 分片 | 已通过 | `TestImageStoreIsIdempotent`；真机图片落盘 |
-| D-22 | P1 | 存储占用 | `get_storage_usage` | total/database/resources/settings 分项 | 已通过 | `TestMeasureUsageSumsParts`；真机托盘显示 136.9 KB，与 `du` 结果可解释 |
+| D-22 | P1 | 存储占用 | `get_storage_usage` | total/database/resources/settings 分项 | 已通过 | `TestMeasureUsageSumsParts`；真机设置“数据”页“存储占用”显示 136.9 KB，与 `du` 结果可解释 |
 | D-23 | P1 | 缓存清理 | `clean_resource_cache` | 删除未被 DB 引用的图片/图标 | 已通过 | `TestCleanCacheKeepsReferencedFiles` 覆盖图片、应用图标、文件图标；真机清理孤儿文件且保留引用 |
 | D-24 | P1 | 旧版数据导入 | `commands/onboarding.rs` | 2.0.0 不迁移旧目录或导入旧备份 | 不纳入 | 用户自行清理；当前版本备份见 D-27 |
 | D-25 | P1 | 来源应用注册表 | `db/apps.go`、`app/apps.go` | 仅展示已有权限记录的应用与当前运行中的应用，排除 EcoPaste 自身与仅出现在历史里的应用 | 已通过 | 设置列表复用普通设置卡片行（带分割线）；macOS 密码类默认记录与用户配置应用即使未运行也保留，运行中的应用在启动/退出通知后重新检查，退出且无配置的记录从列表消失。`TestAppRegistryListsRunningAppsAndDropsThemAfterQuit`、`TestAppRegistryIncludesConfiguredAppsThatAreNotRunning`、`TestAppRegistryExcludesEcoPasteAndHistoryOnlyApps` 覆盖 |
 | D-26 | P1 | 文件图标缓存 | `db/file_icons.rs`、`file_icon_store.rs` | `NSWorkspace` 图标 + cache key；源文件丢失后优先使用历史缓存 | 已通过（本轮自动回归） | `TestFileIconCacheReusesType`；既有真机 PDF/TXT 图标正确，两个 PDF 共享 `.pdf` 缓存。2026-12-08 增加采集时保存，缺失路径先查内存/持久化缓存；`TestFileIconCachePreservesIconAfterSourceDisappears`、`TestCaptureKeepsFileIconsBeforeFirstHistoryList` 覆盖普通文件/目录/图片在首次列表前删除及重建缓存实例；缺失或损坏缓存由 Kubai 回退，资源释放由原生测试覆盖。详见 [文件丢失展示](./13-missing-file-presentation.md) |
 | D-27 | P1 | 备份入口 | `commands/backup.rs` | 导出、格式检查、合并、覆盖 | 已通过（自动化） | `TestStageAndApplyImport` 覆盖明文和加密覆盖恢复；`TestMergeImport` 覆盖去重、资源与设置；`TestImportRejectsUnsupportedBackupBeforeChangingLocalData` 验证拒绝旧格式和非当前 schema |
-| D-28 | P1 | 打开数据目录 | `commands/storage.rs` | `NSWorkspace` 打开目录 | 已通过 | 真机从托盘打开当前数据根 |
+| D-28 | P1 | 打开数据目录 | `commands/storage.rs` | `NSWorkspace` 打开目录 | 已通过 | 真机从设置“数据”页“维护 · 数据目录”打开当前数据根 |
 
 ## 3. 内容识别与预览
 
@@ -121,7 +121,7 @@
 | W-07 | P1 | 偏好窗口 | `window/mod.rs` | 原生侧栏 + `NSTabView` 设置窗口 | 已通过 | 左侧原生源码列表分类栏、右侧内容区；已打开窗口切换分类时同步选中侧栏行；已移除顶部设置项搜索入口，分类内的配置项保持不变 |
 | W-08 | P1 | 更新窗口 | `window/mod.rs` | Sparkle 原生更新窗口 | 迁移中 | 产品调整：不恢复独立 WebView 更新窗，入口合并到设置“更新”页、应用菜单和托盘；macOS 由 Sparkle 显示检查/下载/安装/重启界面，应用侧只传本地化不可用结果；真机开发版验证设置页与菜单入口，`updates` 与 release workflow 已接入，appcast 真实升级待 staging 验收 |
 | W-09 | P1 | 引导窗口 | `window/mod.rs` | 不提供首启引导浮层 | 不纳入 macOS 首版（产品调整） | 冷启动不再自动展开面板或显示引导；权限缺失在粘贴动作和设置“权限”页提示；引导代码与 `onboarding` 设置字段已移除，见 S-14 |
-| W-10 | P0 | 托盘 | `tray/mod.rs` | `NSStatusItem` + `NSMenu`：偏好、暂停、开源、更新、版本、重启、退出 | 迁移中 | 显示/暂停/设置/清除/开源/更新/版本/重启/退出已接；更新项与应用菜单共用同一 Sparkle 检查路径，`updates` 与 release workflow 已接入，appcast 真实升级待 staging 验收 |
+| W-10 | P0 | 托盘 | `tray/mod.rs` | `NSStatusItem` + `NSMenu`：显示、暂停/继续、读取剪贴板、偏好、检查更新、版本、重启、退出 | 迁移中 | 状态栏菜单已收敛；清除、备份、存储占用、缓存清理、数据/日志目录、源代码移入面板工具栏或设置窗口，检查更新、版本、重启保留在托盘；更新项与应用菜单共用同一 Sparkle 检查路径；菜单仍每次点击重建以刷新暂停状态与快捷键；待真机回归托盘菜单 |
 | W-11 | P0 | 全局快捷键 | `shortcut/mod.rs` | `desktop.RegisterHotKey` | 迁移中（NSGo 接入已自动验证） | 2026-12-09 删除自建 Carbon 注册器，改为 NSGo child owner 与 `HotKey.State`；启动异步、设置/备份 worker 等待逐键结果，支持占用反馈、失败回滚、清空、录制暂停/恢复、取消和退出。动作由应用 owner 执行，窗口关闭回调不随重绑销毁。全仓 Go/vet/race、NSGo check/test/build 通过；隔离 bundle 录制、重复提示、持久化和退出已操作验证；跨应用物理唤起/隐藏和外部应用占用仍待复验。见 [15](./15-cross-platform-foundation.md) |
 | W-12 | P1 | 快捷键录制 | 前端录制器 | 原生 `NSTextField` 捕获 | 已通过 | 原生输入框捕获组合键，Delete 清空、Esc 取消；`TestSettingsModelAppliesShortcutAndRejectsDuplicate`；真机快捷键页完成录制与写盘 |
 | W-13 | P1 | 开机自启 | `autostart/macos.rs` | NSGo 登录启动服务 | 迁移中（NSGo 接入已自动验证） | 2026-12-09：删除自建 SMAppService 桥接，设置/重置/启动/备份共享 app 协调器。`TestAutostart*` 覆盖查询→设置→复核、未生效不保存、gate 包含配置写入、最新值读取、超时/重复/晚到回调和退出；备份 worker 集成、全量 Go/vet/race 与 NSGo 检查/构建通过。隔离开发包启动和关闭状态展示正常；临时 bundle 注销被系统拒绝后仍查询 false，不能据此确认注销。官方 bool 无法区分待批准和所有失败原因；签名安装包的真实开关、系统批准、重新登录待验收，不沿用旧桥接的真机结论。详见 `15-cross-platform-foundation.md` |
@@ -131,7 +131,7 @@
 | W-17 | P1 | 原生右键菜单 | `menu/clipboard_item.rs` | `NSMenu` 按内容动态生成动作 | 已通过 | URL/图片/路径菜单与分组子菜单已真机验证；`⌘C`/`⌘V`/`⌥⌘C`/`⌥⌘V` 与标准编辑菜单复制/粘贴已真机验证；所有已支持快捷键的动作在菜单项右侧显示对应提示——粘贴 `↩`、复制 `⌘C`、复制为纯文本 `⌥⌘C`、打开链接/邮件与 Finder 显示 `⌘O`、备注 `⌘M`、收藏 `⌘D`、置顶 `⌘T`、删除 `⌫`，保存图片与移动到分组无快捷键不显示；提示由 `NSMenuItem` 原生 keyEquivalent 渲染，映射集中在 `contextMenuAccelerator` 并由 `TestContextMenuAccelerators` 校验 |
 | W-18 | P1 | 权限 | `PermissionControl` | NSGo 权限检测与原生引导；每次前往授权先重置对应权限 | 迁移中（自动重置与无提示跳转通过） | 2026-12-07：复用现有 NSGo v0.5.0，app 协调器将两项状态原子发布；unknown/unavailable 不折叠成拒绝。应用/非激活面板焦点、系统设置、唤醒/会话恢复刷新；粘贴前即时 AX 校验。按用户明确要求，设置页与 Toast 每次前往授权均先后台 `tccutil reset` 当前 Bundle 对应服务，成功后用无提示的 `PermissionStatus` 检测再打开设置，移除会触发系统辅助功能弹框的 `RequestPermission` 步骤；已授权和重复点击也执行，失败短路、串行与替换取消且不做全局重置。20 项应用权限测试及 4 项原生重置测试、全量 Go/vet、race 与 NSGo 检查/构建通过；两类权限在 NotAsked/Denied/Granted/Unknown 状态下重复操作仍只检测、不消费系统回答。独立开发身份和临时数据根真机连续点击辅助功能两次，均直接打开对应设置页且无系统请求弹框；完全磁盘访问跳转回归通过。真实授予/从已授权状态撤销、拖入引导、跨应用粘贴仍待人工验收。详见 `10-permission-management.md`；既有 Toast 定时历史波动与退出清理超时 R-52 保留记录 |
 | W-19 | P2 | 防默认行为 | `core/prevent_default.rs` | 无 WebView，不需要 | 不纳入 macOS 首版 | 确认无 WebView 入口 |
-| W-20 | P1 | 更新 | `update.rs` | NSGo updater + Sparkle appcast | 迁移中 | 已接 `core.CheckForUpdates` 与 NSGo updater：macOS 由 Sparkle 负责检查、EdDSA 校验、下载、安装和重启；应用菜单、托盘和设置“更新”页共用入口，非 Sparkle 结果使用本地化提示；`TestDescribeUpdateResult`、`TestSettingsModelChecksUpdates`、`TestApplicationUpdateItem`；真机开发版验证入口与不可用提示，`nsgo.yaml` 的 `updates` 与 release workflow 已接入，测试 appcast/真实升级仍待 `NSGO_UPDATES_KEY` 与 staging 验收 |
+| W-20 | P1 | 更新 | `update.rs` | NSGo updater + Sparkle appcast | 迁移中 | 已接 `core.CheckForUpdates` 与 NSGo updater：macOS 由 Sparkle 负责检查、EdDSA 校验、下载、安装和重启；应用菜单、托盘和设置“关于”页共用入口，非 Sparkle 结果使用本地化提示；`TestDescribeUpdateResult`、`TestSettingsModelChecksUpdates`、`TestApplicationUpdateItem`；真机开发版验证入口与不可用提示，`nsgo.yaml` 的 `updates` 与 release workflow 已接入，测试 appcast/真实升级仍待 `NSGO_UPDATES_KEY` 与 staging 验收 |
 | W-21 | P1 | 日志 | `tauri-plugin-log` | 结构化记录、脱敏、5 MB 轮转压缩、可调级别及内部固定保留期 | 迁移中 | 日志系统内部固定保留 14 天；启动和每小时清理过期归档/崩溃日志，仍最多保留 20 个归档；活动主日志不按年龄删除；级别与打开目录入口保留。`TestOpenAppliesBuiltInLogRetention`、`TestLogCleanupKeepsNewestTwentyArchives`、原级别/脱敏/轮转/权限测试覆盖；真实崩溃验收未执行 |
 
 ## 6. UI 页面与交互

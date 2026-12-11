@@ -52,6 +52,24 @@ var settingsCommands = map[string]func(*settingsModel, any) error{
 		}
 		return m.openLogs()
 	},
+	"storage.open": func(m *settingsModel, _ any) error {
+		if m.openDataDir == nil {
+			return i18n.Error(i18n.ErrorOpenFile)
+		}
+		return m.openDataDir()
+	},
+	"storage.usage": func(m *settingsModel, _ any) error {
+		if m.showStorageUsage == nil {
+			return i18n.Error(i18n.StorageUsageFailed)
+		}
+		return m.showStorageUsage()
+	},
+	"storage.clean": func(m *settingsModel, _ any) error {
+		if m.cleanCache == nil {
+			return i18n.Error(i18n.CleanCacheFailed)
+		}
+		return m.cleanCache()
+	},
 	"general.dataDir": func(m *settingsModel, value any) error {
 		parent, _ := value.(string)
 		if m.changeDataDir == nil {

@@ -444,9 +444,15 @@
     "data": {
       "backupHint": "将剪贴板历史、资源文件和设置导出为 .ecopastebak 备份，或从备份中恢复。",
       "backupIntro": "备份与恢复",
+      "clean": "清理",
+      "cleanCache": "清理未引用缓存",
       "export": "导出备份…",
       "import": "导入备份…",
-      "storage": "存储位置"
+      "maintenance": "维护",
+      "open": "打开",
+      "storage": "存储位置",
+      "usage": "存储占用",
+      "view": "查看"
     },
     "dataDir": {
       "change": "更改…",
@@ -634,12 +640,6 @@
   },
   "tray": {
     "checkUpdates": "检查更新…",
-    "cleanCache": "清理未引用缓存…",
-    "clearHistory": "清除历史…",
-    "exportBackup": "导出备份…",
-    "importBackup": "导入备份…",
-    "openDataDir": "打开数据目录",
-    "openLogs": "打开日志目录",
     "pause": "暂停记录",
     "quit": "退出 EcoPaste",
     "readClipboard": "读取剪贴板",
@@ -647,8 +647,6 @@
     "resume": "继续记录",
     "settings": "设置…",
     "show": "显示 EcoPaste",
-    "source": "查看源代码",
-    "storageUsage": "存储占用…",
     "version": "版本 %s"
   },
   "update": {
