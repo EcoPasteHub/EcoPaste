@@ -40,3 +40,6 @@ jobs:
 
       - name: Build development app
         run: nsgo build -id com.ayangweb.eco-paste.dev -output build/dev cmd/ecopaste
+
+      - name: Report package sizes
+        run: python3 scripts/measure-package-size.py cmd/ecopaste/build/dev --output build/package-size.json

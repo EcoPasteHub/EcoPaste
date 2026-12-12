@@ -1,7 +1,8 @@
-.PHONY: help dev build build-dev check fmt vet test race changelog verify
+.PHONY: help dev build build-dev size check fmt vet test race changelog verify
 
 DEV_ID := com.ayangweb.eco-paste.dev
 DEV_OUTPUT := build/dev
+PACKAGE_OUTPUT ?= cmd/ecopaste/build
 
 help:
 	@echo "Usage: make <target>"
@@ -9,6 +10,7 @@ help:
 	@echo "  dev       启动开发模式（菜单栏应用，Alt+C 打开剪贴板面板）"
 	@echo "  build-dev 构建独立身份的本地开发应用，产物在 build/dev/"
 	@echo "  build     构建使用正式身份的 macOS 应用，产物在 build/"
+	@echo "  size      统计双架构应用与 DMG 体积，可指定 PACKAGE_OUTPUT"
 	@echo "  check   NSGo 检查：视图、桥接、打包配置改动后运行"
 	@echo "  fmt     格式化检查"
 	@echo "  vet     静态分析"
@@ -25,6 +27,9 @@ build-dev:
 
 build:
 	nsgo build cmd/ecopaste
+
+size:
+	python3 scripts/measure-package-size.py "$(PACKAGE_OUTPUT)"
 
 check:
 	nsgo check -target macos_arm64,macos_x64 cmd/ecopaste
