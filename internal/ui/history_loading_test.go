@@ -204,9 +204,9 @@ func TestFilterConsumesPendingSearchWithoutDuplicateOrMixedPages(t *testing.T) {
 	if p.request.Load() != serial {
 		t.Fatal("pending search appended a page to the old results")
 	}
-	p.handleListEvent("filter", "favorite")
+	p.handleListEvent("favorite", true)
 	filtered := nextListCall(t, calls)
-	if filtered.query.Keyword != "latest" || filtered.query.Filter != "favorite" || filtered.query.Offset != 0 {
+	if filtered.query.Keyword != "latest" || !filtered.query.FavoriteOnly || filtered.query.Offset != 0 {
 		t.Fatalf("filtered query = %+v", filtered.query)
 	}
 	clock.Advance(time.Second)
@@ -214,7 +214,7 @@ func TestFilterConsumesPendingSearchWithoutDuplicateOrMixedPages(t *testing.T) {
 		t.Fatal("filter change left a duplicate search timer")
 	}
 	serial = p.request.Load()
-	p.handleListEvent("filter", "favorite")
+	p.handleListEvent("favorite", true)
 	if p.request.Load() != serial {
 		t.Fatal("selecting the current filter repeated its query")
 	}
@@ -262,4 +262,44 @@ func TestHistoryRowsAreMemoizedAcrossUnrelatedProps(t *testing.T) {
 	if third[0].ID != "second" || third[0].Detail != "Text" {
 		t.Fatalf("updated presentation = %+v", third)
 	}
+}
+
+func TestCollectionAndCategoryCombine(t *testing.T) {
+	p, calls, posts, _ := newLoadingPanel(t)
+	p.setVisible(true)
+	first := nextListCall(t, calls)
+	first.result <- presentation.HistoryPage{}
+	runHistoryPost(t, posts)
+
+	p.handleListEvent("filter", "image")
+	images := nextListCall(t, calls)
+	if images.query.Filter != "image" || images.query.FavoriteOnly || images.query.GroupID != "" {
+		t.Fatalf("image query = %+v", images.query)
+	}
+	images.result <- presentation.HistoryPage{}
+	runHistoryPost(t, posts)
+
+	p.handleListEvent("favorite", true)
+	favorites := nextListCall(t, calls)
+	if favorites.query.Filter != "image" || !favorites.query.FavoriteOnly || favorites.query.GroupID != "" {
+		t.Fatalf("favorite image query = %+v", favorites.query)
+	}
+	favorites.result <- presentation.HistoryPage{}
+	runHistoryPost(t, posts)
+
+	p.handleListEvent("group", "g1")
+	group := nextListCall(t, calls)
+	if group.query.Filter != "image" || group.query.FavoriteOnly || group.query.GroupID != "g1" {
+		t.Fatalf("group image query = %+v", group.query)
+	}
+	group.result <- presentation.HistoryPage{}
+	runHistoryPost(t, posts)
+
+	p.handleListEvent("filter", "")
+	clear := nextListCall(t, calls)
+	if clear.query.Filter != "" || clear.query.FavoriteOnly || clear.query.GroupID != "g1" {
+		t.Fatalf("group all-types query = %+v", clear.query)
+	}
+	clear.result <- presentation.HistoryPage{}
+	runHistoryPost(t, posts)
 }

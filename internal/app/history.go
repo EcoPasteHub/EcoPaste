@@ -64,13 +64,19 @@ func (m *historyModel) List(ctx context.Context, q presentation.HistoryQuery) (p
 	if q.GroupID != "" {
 		groupID = &q.GroupID
 	}
+	favoriteOnly := q.FavoriteOnly
+	var favorite *bool
+	if favoriteOnly {
+		favorite = &favoriteOnly
+	}
 	page, err := m.runtime.db.Page(ctx, database.Query{
-		Keyword: q.Keyword,
-		Group:   q.Filter,
-		GroupID: groupID,
-		Sort:    database.Sort(cfg.Content.Sort),
-		Limit:   q.Limit,
-		Offset:  q.Offset,
+		Keyword:  q.Keyword,
+		Filter:   q.Filter,
+		Favorite: favorite,
+		GroupID:  groupID,
+		Sort:     database.Sort(cfg.Content.Sort),
+		Limit:    q.Limit,
+		Offset:   q.Offset,
 	})
 	if err != nil {
 		return presentation.HistoryPage{}, err
@@ -143,8 +149,8 @@ func displayOf(cfg settings.Clipboard) presentation.PanelDisplay {
 	}
 }
 
-// OpenBehavior resolves whether the panel restores the filter, category and
-// group selected when it was last closed.
+// OpenBehavior resolves whether the panel restores the collection and content
+// category selected when it was last closed.
 func (m *historyModel) OpenBehavior() presentation.HistoryOpenBehavior {
 	window := m.clipboardConfig().Window
 	if !window.RestoreSelection {

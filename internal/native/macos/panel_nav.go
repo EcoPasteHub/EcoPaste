@@ -35,7 +35,7 @@ const (
 
 	// panelNavFixedCapsules is how many category capsules always stay in the
 	// bar; only trailing group capsules can be dropped when it runs out of
-	// width, and every group stays listed in the filter menu.
+	// width.
 	panelNavFixedCapsules = 2
 
 	// panelNavCapsuleTextMax bounds the label width of one capsule. Group
@@ -48,23 +48,41 @@ const (
 	windowOrderedAbove       = 1
 )
 
-// panelFilter is one category the panel filters by. The filter menu lists
-// every category; capsule keeps "all" and "favorites" in the bar, because the
-// remaining categories would crowd out the user's groups.
+// panelFilter is one content category the panel filters by. The filter menu
+// lists every category with menu set; capsule keeps "all" and "favorites" in
+// the bar, because the remaining categories would crowd out the user's
+// groups.
 type panelFilter struct {
 	value   string
 	label   i18n.Key
 	dot     string
 	icon    clipboardIcon
 	capsule bool
+	menu    bool
 }
 
 var panelFilters = []panelFilter{
-	{value: "", label: i18n.PanelAll, dot: "tertiaryLabelColor", icon: clipboardIconClipboard, capsule: true},
-	{value: "text", label: i18n.PanelTextCategory, dot: "systemBlueColor", icon: clipboardIconFileText},
-	{value: "image", label: i18n.PanelImageCategory, dot: "systemOrangeColor", icon: clipboardIconPhoto},
-	{value: "files", label: i18n.PanelFilesCategory, dot: "systemTealColor", icon: clipboardIconFiles},
+	{value: "", label: i18n.PanelAll, dot: "tertiaryLabelColor", icon: clipboardIconClipboard, capsule: true, menu: true},
+	{value: "text", label: i18n.PanelTextCategory, dot: "systemBlueColor", icon: clipboardIconFileText, menu: true},
+	{value: "image", label: i18n.PanelImageCategory, dot: "systemOrangeColor", icon: clipboardIconPhoto, menu: true},
+	{value: "files", label: i18n.PanelFilesCategory, dot: "systemTealColor", icon: clipboardIconFiles, menu: true},
+	{value: "url", label: i18n.SubKindURL, dot: "systemPurpleColor", icon: clipboardIconExternalLink, menu: true},
+	{value: "email", label: i18n.SubKindEmail, dot: "systemGreenColor", icon: clipboardIconMail, menu: true},
+	{value: "color", label: i18n.SubKindColor, dot: "systemRedColor", icon: clipboardIconColorSwatch, menu: true},
+	{value: "path", label: i18n.SubKindPath, dot: "systemBrownColor", icon: clipboardIconFolderOpen, menu: true},
 	{value: "favorite", label: i18n.PanelFavorites, dot: "systemPinkColor", icon: clipboardIconStar, capsule: true},
+}
+
+// menuFilters returns the categories the toolbar filter menu lists, in
+// display order. Favorites and groups stay in the capsule bar instead.
+func menuFilters() []panelFilter {
+	filters := make([]panelFilter, 0, len(panelFilters))
+	for _, filter := range panelFilters {
+		if filter.menu {
+			filters = append(filters, filter)
+		}
+	}
+	return filters
 }
 
 // panelNavGroupDot is the capsule dot shared by custom groups.
@@ -115,7 +133,7 @@ type panelNav struct {
 	surface  objc.ID
 	effect   objc.ID
 	tint     objc.ID
-	filter   string
+	favorite bool
 	groupID  string
 	items    []panelNavItem
 	capsules []objc.ID
@@ -195,6 +213,11 @@ func registerNavClasses() error {
 			{Cmd: sel("mouseExited:"), Fn: func(self objc.ID, _ objc.SEL, _ objc.ID) {
 				if hover := navCapsuleHovers[self]; hover != nil {
 					hover.setTarget(0)
+				}
+			}},
+			{Cmd: sel("rightMouseDown:"), Fn: func(self objc.ID, _ objc.SEL, _ objc.ID) {
+				if nav := navsByCapsule[self]; nav != nil {
+					nav.showGroupMenu(self)
 				}
 			}},
 			{Cmd: sel("viewDidChangeEffectiveAppearance"), Fn: func(self objc.ID, _ objc.SEL) {
@@ -281,7 +304,7 @@ func newPanelNav(p *Panel, parent objc.ID) *panelNav {
 	nav.layout()
 	nav.position()
 	nav.observeParent(parent)
-	nav.applySelection(p.filterValue, p.groupID)
+	nav.applySelection(p.groupID, p.favoriteOnly)
 	return nav
 }
 
@@ -421,24 +444,59 @@ func capsuleLabel(label string) string {
 	return "…"
 }
 
-// applySelection marks the capsule the bar draws as selected.
-func (n *panelNav) applySelection(filter, group string) {
-	n.filter = filter
+// applySelection marks the capsule the bar draws as selected. The capsule
+// bar selects the collection (all, favorites or a group), while filter is the
+// independent content category chosen in the toolbar menu.
+func (n *panelNav) applySelection(group string, favorite bool) {
 	n.groupID = group
+	n.favorite = favorite
 	for _, capsule := range n.capsules {
 		capsule.Send(sel("setNeedsDisplay:"), true)
 	}
 }
 
-// isSelected reports whether item is the bar's current selection. A group
-// wins over a category, matching how the panel treats the two dimensions.
+// isSelected reports whether item is the bar's current collection. The three
+// collection capsules are mutually exclusive, while the content category is
+// independent and lives in the filter menu.
 func (n *panelNav) isSelected(item panelNavItem) bool {
 	if item.groupID != "" {
 		return n.groupID == item.groupID
 	}
-	return n.groupID == "" && n.filter == item.filter
+	if item.filter == "favorite" {
+		return n.groupID == "" && n.favorite
+	}
+	return n.groupID == "" && !n.favorite
 }
 
+// showGroupMenu opens the management menu for a group capsule. Groups live
+// in the bar, so rename and delete stay anchored to the group itself instead
+// of being repeated in the filter menu.
+func (n *panelNav) showGroupMenu(capsule objc.ID) {
+	index := int(send[int64](capsule, sel("tag")))
+	if n.panel == nil || index < 0 || index >= len(n.items) || n.items[index].groupID == "" {
+		return
+	}
+	// A right-click selects the group it targets, so the menu actions and
+	// the visible list always refer to the same group.
+	n.panel.setGroupSelection(n.items[index].groupID)
+	n.panel.cx.Emit("group", n.items[index].groupID)
+	menu := n.buildGroupMenu()
+	defer menu.Send(sel("release"))
+	menu.Send(sel("popUpMenuPositioningItem:atLocation:inView:"), objc.ID(0),
+		CGPoint{X: 0, Y: bounds(capsule).Size.Height}, capsule)
+}
+
+// buildGroupMenu lists the edits a group capsule offers. It is split from the
+// popup so the item list can be verified without a running menu.
+func (n *panelNav) buildGroupMenu() objc.ID {
+	menu := objc.ID(class("NSMenu")).Send(sel("new"))
+	menu.Send(sel("setAutoenablesItems:"), false)
+	addMenuAction(menu, n.panel, i18n.T(i18n.PanelRenameGroup), clipboardIconPencil, "menuRenameGroup:", 0, true)
+	addMenuAction(menu, n.panel, i18n.T(i18n.PanelDeleteGroup), clipboardIconTrash, "menuDeleteGroup:", 0, true)
+	return menu
+}
+
+// show makes the bar visible, ordering it in before positioning it.
 func (n *panelNav) show() {
 	if n.window == 0 {
 		return

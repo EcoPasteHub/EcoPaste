@@ -104,6 +104,7 @@ type Panel struct {
 	pendingClick       string
 	previewing         bool
 	filterValue        string
+	favoriteOnly       bool
 	groupID            string
 	groups             []presentation.GroupOption
 	display            presentation.PanelDisplay
@@ -463,8 +464,22 @@ func (p *Panel) togglePinned() {
 
 func (p *Panel) setGroupSelection(id string) {
 	p.groupID = id
+	if id != "" {
+		p.favoriteOnly = false
+	}
 	if p.nav != nil {
-		p.nav.applySelection(p.filterValue, p.groupID)
+		p.nav.applySelection(p.groupID, p.favoriteOnly)
+	}
+	p.updateEmptyState()
+}
+
+func (p *Panel) setFavoriteSelection(favorite bool) {
+	p.favoriteOnly = favorite
+	if favorite {
+		p.groupID = ""
+	}
+	if p.nav != nil {
+		p.nav.applySelection(p.groupID, p.favoriteOnly)
 	}
 	p.updateEmptyState()
 }
@@ -472,7 +487,7 @@ func (p *Panel) setGroupSelection(id string) {
 func (p *Panel) setFilterSelection(filter string) {
 	p.filterValue = filter
 	if p.nav != nil {
-		p.nav.applySelection(p.filterValue, p.groupID)
+		p.nav.applySelection(p.groupID, p.favoriteOnly)
 	}
 	p.updateFilterIndicator()
 	p.updateEmptyState()
@@ -481,7 +496,7 @@ func (p *Panel) setFilterSelection(filter string) {
 func (p *Panel) updateEmptyState() {
 	state := emptyState{}
 	if !p.previewing {
-		state = emptyStateFor(len(p.rows), p.query, p.filterValue, p.groupID)
+		state = emptyStateFor(len(p.rows), p.query, p.filterValue, p.favoriteOnly, p.groupID)
 	}
 	p.setEmptyState(state)
 	scroll := send[CGRect](p.scroll, sel("frame"))

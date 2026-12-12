@@ -24,21 +24,17 @@ func GroupExists(groups []GroupOption, id string) bool {
 	return false
 }
 
-// OpenSelection resolves the category and group the panel selects when it
-// opens. A configured group wins over a category; "all groups" clears only
-// the group so a category setting still applies.
+// OpenSelection resolves the content category and collection the panel
+// selects when it opens. The two dimensions are independent: restoring a
+// group must not discard the category, and clearing the group must not clear
+// the category either.
 func OpenSelection(opening HistoryOpenBehavior, filter, group string) (string, string) {
 	nextFilter, nextGroup := filter, group
 	if opening.Filter != "preserve" {
 		nextFilter = opening.Filter
 	}
-	switch opening.GroupID {
-	case "preserve":
-	case "":
-		nextGroup = ""
-	default:
+	if opening.GroupID != "preserve" {
 		nextGroup = opening.GroupID
-		nextFilter = ""
 	}
 	return nextFilter, nextGroup
 }

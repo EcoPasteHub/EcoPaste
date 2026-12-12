@@ -37,12 +37,18 @@ const (
 	emptyKindImage
 	emptyKindFiles
 	emptyKindFavorites
+	emptyKindLink
+	emptyKindEmail
+	emptyKindColor
+	emptyKindPath
 )
 
 // emptyStateFor resolves the placeholder shown when the panel has no rows.
-// A search query wins so the copy is about the search, then an active custom
-// group, then the selected category (all, text, image, files or favorites).
-func emptyStateFor(rows int, query, filter, group string) emptyState {
+// A search query wins so the copy is about the search, then the collection
+// selected in the capsule bar, then the content category. The collection and
+// category combine, so an active category inside a group or favorites gets
+// copy that names the narrower scope.
+func emptyStateFor(rows int, query, filter string, favorite bool, group string) emptyState {
 	switch {
 	case rows > 0:
 		return emptyState{}
@@ -53,13 +59,53 @@ func emptyStateFor(rows int, query, filter, group string) emptyState {
 			Detail: i18n.T(i18n.PanelNoMatchesDetail),
 		}
 	case group != "":
+		if filter != "" {
+			return emptyState{
+				Kind:   emptyKindHistory,
+				Title:  i18n.Tf(i18n.PanelEmptyGroupFilter, i18n.T(emptyTypeLabel(filter))),
+				Detail: i18n.T(i18n.PanelEmptyGroupFilterDetail),
+			}
+		}
 		return emptyState{
 			Kind:   emptyKindHistory,
 			Title:  i18n.T(i18n.PanelEmptyGroup),
 			Detail: i18n.T(i18n.PanelEmptyGroupDetail),
 		}
+	case favorite:
+		if filter != "" {
+			return emptyState{
+				Kind:   emptyKindFavorites,
+				Title:  i18n.Tf(i18n.PanelEmptyFavoriteFilter, i18n.T(emptyTypeLabel(filter))),
+				Detail: i18n.T(i18n.PanelEmptyFavoriteFilterDetail),
+			}
+		}
+		return categoryEmptyState("favorite")
 	default:
 		return categoryEmptyState(filter)
+	}
+}
+
+// emptyTypeLabel names the missing record type in an empty-state title, so a
+// group or favorites view says exactly which kind is absent instead of only
+// reporting that the whole collection is empty.
+func emptyTypeLabel(filter string) i18n.Key {
+	switch filter {
+	case "text":
+		return i18n.PanelEmptyTypeText
+	case "image":
+		return i18n.PanelEmptyTypeImage
+	case "files":
+		return i18n.PanelEmptyTypeFiles
+	case "url":
+		return i18n.PanelEmptyTypeLink
+	case "email":
+		return i18n.PanelEmptyTypeEmail
+	case "color":
+		return i18n.PanelEmptyTypeColor
+	case "path":
+		return i18n.PanelEmptyTypePath
+	default:
+		return i18n.PanelEmptyTypeText
 	}
 }
 
@@ -89,6 +135,30 @@ func categoryEmptyState(filter string) emptyState {
 			Title:  i18n.T(i18n.PanelEmptyFavorites),
 			Detail: i18n.T(i18n.PanelEmptyFavoritesDetail),
 		}
+	case "url":
+		return emptyState{
+			Kind:   emptyKindLink,
+			Title:  i18n.T(i18n.PanelEmptyLink),
+			Detail: i18n.T(i18n.PanelEmptyLinkDetail),
+		}
+	case "email":
+		return emptyState{
+			Kind:   emptyKindEmail,
+			Title:  i18n.T(i18n.PanelEmptyEmail),
+			Detail: i18n.T(i18n.PanelEmptyEmailDetail),
+		}
+	case "color":
+		return emptyState{
+			Kind:   emptyKindColor,
+			Title:  i18n.T(i18n.PanelEmptyColor),
+			Detail: i18n.T(i18n.PanelEmptyColorDetail),
+		}
+	case "path":
+		return emptyState{
+			Kind:   emptyKindPath,
+			Title:  i18n.T(i18n.PanelEmptyPath),
+			Detail: i18n.T(i18n.PanelEmptyPathDetail),
+		}
 	default:
 		return emptyState{
 			Kind:   emptyKindHistory,
@@ -110,6 +180,14 @@ func emptyIconSymbol(kind emptyStateKind) *kubai.Symbol {
 		return kubai.Folder()
 	case emptyKindFavorites:
 		return kubai.Star()
+	case emptyKindLink:
+		return kubai.Link()
+	case emptyKindEmail:
+		return kubai.Mail()
+	case emptyKindColor:
+		return kubai.Palette()
+	case emptyKindPath:
+		return kubai.FolderOpen()
 	default:
 		return kubai.Clipboard()
 	}
@@ -133,6 +211,7 @@ func (p *Panel) buildEmptyIcons() {
 	kinds := []emptyStateKind{
 		emptyKindHistory, emptyKindSearch, emptyKindText,
 		emptyKindImage, emptyKindFiles, emptyKindFavorites,
+		emptyKindLink, emptyKindEmail, emptyKindColor, emptyKindPath,
 	}
 	p.emptyIcons = make(map[emptyStateKind]emptyIconView, len(kinds))
 	for _, kind := range kinds {

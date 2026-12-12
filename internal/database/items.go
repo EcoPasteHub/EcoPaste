@@ -90,7 +90,7 @@ const (
 type Query struct {
 	Kind     *Kind
 	GroupID  *string
-	Group    string
+	Filter   string
 	Favorite *bool
 	Pinned   *bool
 	Keyword  string
@@ -253,12 +253,13 @@ func filterSQL(q Query) (string, []any) {
 	var args []any
 	keyword := strings.TrimSpace(q.Keyword)
 
-	switch q.Group {
+	switch q.Filter {
 	case "text", "image", "files":
 		clauses = append(clauses, "clipboard_items.kind = ?")
-		args = append(args, q.Group)
-	case "favorite":
-		clauses = append(clauses, "clipboard_items.is_favorite = 1")
+		args = append(args, q.Filter)
+	case "url", "email", "color", "path":
+		clauses = append(clauses, "clipboard_items.kind = ? AND clipboard_items.sub_kind = ?")
+		args = append(args, string(KindText), q.Filter)
 	}
 	if q.Kind != nil {
 		clauses = append(clauses, "clipboard_items.kind = ?")

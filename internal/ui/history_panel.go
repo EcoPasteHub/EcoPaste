@@ -20,20 +20,22 @@ type historyPanel struct {
 	ref     *core.Ref
 	notices *windowNotices
 
-	items   *core.Signal[[]presentation.HistoryItem]
-	rows    *core.Memo[[]presentation.HistoryRow]
-	total   *core.Signal[int64]
-	loading *core.Signal[bool]
-	hasMore *core.Signal[bool]
-	preview *core.Signal[presentation.PreviewContent]
-	groups  *core.Signal[[]presentation.GroupOption]
-	filter  *core.Signal[string]
-	group   *core.Signal[string]
+	items    *core.Signal[[]presentation.HistoryItem]
+	rows     *core.Memo[[]presentation.HistoryRow]
+	total    *core.Signal[int64]
+	loading  *core.Signal[bool]
+	hasMore  *core.Signal[bool]
+	preview  *core.Signal[presentation.PreviewContent]
+	groups   *core.Signal[[]presentation.GroupOption]
+	filter   *core.Signal[string]
+	group    *core.Signal[string]
+	favorite *core.Signal[bool]
 
 	behavior               presentation.PanelBehavior
 	query                  string
 	filterValue            string
 	groupID                string
+	favoriteOnly           bool
 	selectedID             string
 	pinned                 bool
 	scrollTop              atomic.Bool
@@ -60,6 +62,7 @@ func newHistoryPanel(cx *core.Scope, model HistoryModel, hide func()) *historyPa
 		groups:   core.NewSignalFunc(cx, []presentation.GroupOption(nil), nil),
 		filter:   core.NewSignal(cx, ""),
 		group:    core.NewSignal(cx, ""),
+		favorite: core.NewSignal(cx, false),
 		pageSize: 80,
 		language: i18n.Watch(cx),
 	}
@@ -100,6 +103,7 @@ func (p *historyPanel) start() {
 	p.watchLanguage()
 	p.filter.Set(p.filterValue)
 	p.group.Set(p.groupID)
+	p.favorite.Set(p.favoriteOnly)
 	p.loadGroups(p.groupID, false)
 	if window := desktop.CurrentWindow(p.cx); window != nil {
 		p.cx.Effect(func() { p.setVisible(window.Visible()) })
@@ -155,6 +159,7 @@ func (p *historyPanel) node() core.Node {
 				"preview":  p.preview.Get(),
 				"groups":   p.groups.Get(),
 				"group":    p.group.Get(),
+				"favorite": p.favorite.Get(),
 				"filter":   p.filter.Get(),
 				"query":    p.query,
 				"behavior": behavior,
@@ -166,7 +171,7 @@ func (p *historyPanel) node() core.Node {
 	}
 }
 
-func (p *historyPanel) load(keyword, activeFilter, groupID string, appendRows bool) {
+func (p *historyPanel) load(keyword, activeFilter, groupID string, favoriteOnly, appendRows bool) {
 	p.cancelLoad()
 	if p.model == nil {
 		p.notices.failure(i18n.NoticeHistoryLoadFailed, i18n.Error(i18n.DatabaseOpenFailed))
@@ -184,11 +189,12 @@ func (p *historyPanel) load(keyword, activeFilter, groupID string, appendRows bo
 	go func() {
 		defer cancel()
 		page, err := p.model.List(ctx, presentation.HistoryQuery{
-			Keyword: keyword,
-			Filter:  activeFilter,
-			GroupID: groupID,
-			Limit:   p.pageSize,
-			Offset:  offset,
+			Keyword:      keyword,
+			Filter:       activeFilter,
+			FavoriteOnly: favoriteOnly,
+			GroupID:      groupID,
+			Limit:        p.pageSize,
+			Offset:       offset,
 		})
 		p.cx.Post(func() {
 			if p.ctx.Err() != nil || p.request.Load() != serial {
@@ -235,7 +241,7 @@ func (p *historyPanel) load(keyword, activeFilter, groupID string, appendRows bo
 func (p *historyPanel) reload() {
 	if p.visible {
 		p.cancelPendingSearch()
-		p.load(p.query, p.filterValue, p.groupID, false)
+		p.load(p.query, p.filterValue, p.groupID, p.favoriteOnly, false)
 	}
 }
 
@@ -346,30 +352,39 @@ func (p *historyPanel) handleListEvent(name string, data any) bool {
 		p.reload()
 	case "filter":
 		value, _ := data.(string)
-		if value == p.filterValue && p.groupID == "" {
+		if value == p.filterValue {
 			return true
 		}
 		p.filterValue = value
-		p.groupID = ""
 		p.filter.Set(value)
+		p.reload()
+	case "favorite":
+		value, _ := data.(bool)
+		if value == p.favoriteOnly && p.groupID == "" {
+			return true
+		}
+		p.favoriteOnly = value
+		p.groupID = ""
+		p.favorite.Set(value)
 		p.group.Set("")
+		p.actions.clearPreview()
 		p.reload()
 	case "group":
 		value, _ := data.(string)
-		if value == p.groupID && p.filterValue == "" {
+		if value == p.groupID && !p.favoriteOnly {
 			return true
 		}
 		p.groupID = value
-		p.filterValue = ""
+		p.favoriteOnly = false
 		p.group.Set(value)
-		p.filter.Set("")
+		p.favorite.Set(false)
 		p.actions.clearPreview()
 		p.reload()
 	case "select":
 		p.selectedID, _ = data.(string)
 	case "loadMore":
 		if p.visible && p.pendingSearch == nil && p.hasMore.GetUntracked() && !p.loading.GetUntracked() {
-			p.load(p.query, p.filterValue, p.groupID, true)
+			p.load(p.query, p.filterValue, p.groupID, p.favoriteOnly, true)
 		}
 	default:
 		return false
@@ -397,6 +412,12 @@ func (p *historyPanel) setVisible(visible bool) {
 	}
 	opening := p.model.OpenBehavior()
 	nextFilter, nextGroup := presentation.OpenSelection(opening, p.filterValue, p.groupID)
+	if opening.Filter != "preserve" {
+		// Restore-selection off resets the whole selection, including the
+		// favorites capsule.
+		p.favoriteOnly = false
+		p.favorite.Set(false)
+	}
 	if nextFilter != p.filterValue {
 		p.filterValue = nextFilter
 		p.filter.Set(nextFilter)

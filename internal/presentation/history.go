@@ -116,13 +116,16 @@ type HistoryPage struct {
 	HasMore bool
 }
 
-// HistoryQuery selects a page of history.
+// HistoryQuery selects a page of history. Filter and FavoriteOnly select the
+// content type, while GroupID selects the collection; they are independent
+// dimensions and combine.
 type HistoryQuery struct {
-	Keyword string
-	Filter  string
-	GroupID string
-	Limit   int
-	Offset  int
+	Keyword      string
+	Filter       string
+	FavoriteOnly bool
+	GroupID      string
+	Limit        int
+	Offset       int
 }
 
 // HistoryPreview is the full content behind one list row.
@@ -146,8 +149,8 @@ type HistoryPanelOptions struct {
 }
 
 // HistoryOpenBehavior selects the initial list state when the panel opens.
-// Filter is "preserve", "" (all), "favorite", "text", "image" or "files";
-// GroupID is "preserve", "" (all groups) or a group id.
+// Filter is "preserve", "" (all) or a content category; GroupID is
+// "preserve", "" (all groups) or a group id. The two dimensions combine.
 type HistoryOpenBehavior struct {
 	ScrollTop bool
 	Filter    string

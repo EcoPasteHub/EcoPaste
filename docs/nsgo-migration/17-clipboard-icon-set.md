@@ -51,6 +51,8 @@ github.com/ayangweb/nsgo-iconify/icons/lets-icons v0.1.0
 
 `PinFill` 自带填充和 2px 外描边，固定态会比普通描边 Pin 略重；这是有意保留的状态强调，并由 accent tint 进一步区分。
 
+筛选菜单新增的链接、邮箱、颜色、路径分类沿用 Tabler `ExternalLink`、`Mail`、`ColorSwatch`、`FolderOpen`，与同一菜单中的文本/图片/文件图标保持 24×24 网格、2px 描边和 16pt 视觉重量一致。路径不使用 Tabler `Route`：那个图标表达的是两个节点之间的路线，文件路径的语义是目录位置，打开状态的文件夹更贴切；对应空状态插图使用 Kubai `FolderOpen`，与文件分类的 `Folder` 形成清楚区分。
+
 以下内容**保持不变**：
 
 - Kubai 图标：空状态插图、通知状态图标、设置窗口导航与展示图标。

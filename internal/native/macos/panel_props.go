@@ -13,6 +13,7 @@ var panelPropertySetters = map[string]func(*Panel, any){
 	"preview":     setPanelPreview,
 	"groups":      setPanelGroups,
 	"group":       setPanelGroup,
+	"favorite":    setPanelFavorite,
 	"filter":      setPanelFilter,
 	"behavior":    setPanelBehavior,
 	"drag":        setPanelDrag,
@@ -152,6 +153,18 @@ func setPanelGroup(p *Panel, value any) {
 		p.markSelectionFirst()
 	}
 	p.setGroupSelection(id)
+}
+
+func setPanelFavorite(p *Panel, value any) {
+	favorite, ok := value.(bool)
+	if !ok {
+		return
+	}
+	if favorite != p.favoriteOnly {
+		// Switching between all items and favorites starts at the top.
+		p.markSelectionFirst()
+	}
+	p.setFavoriteSelection(favorite)
 }
 
 func setPanelFilter(p *Panel, value any) {

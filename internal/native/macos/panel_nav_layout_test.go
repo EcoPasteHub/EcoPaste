@@ -32,7 +32,7 @@ func newPanelNavFixture(groups []presentation.GroupOption) (*panelNav, func()) {
 		width:   420,
 	}
 	nav.syncItems()
-	nav.applySelection("", "")
+	nav.applySelection("", false)
 	return nav, func() {
 		nav.releaseCapsules()
 		nav.plus.Send(sel("release"))
@@ -139,26 +139,26 @@ func TestPanelNavLayoutMatchesReference(t *testing.T) {
 	})
 }
 
-// TestPanelNavSelectionFollowsCategoryAndGroup guards the capsule highlight:
-// a group capsule wins over the category, and the bar's "all" capsule is only
-// selected when no group is active.
-func TestPanelNavSelectionFollowsCategoryAndGroup(t *testing.T) {
+// TestPanelNavSelectionFollowsCollection guards the capsule highlight: the
+// bar selects one collection at a time (all, favorites or a group), while the
+// content category lives in the filter menu and does not affect this state.
+func TestPanelNavSelectionFollowsCollection(t *testing.T) {
 	onMain(func() {
 		pool := objc.ID(class("NSAutoreleasePool")).Send(sel("new"))
 		defer pool.Send(sel("drain"))
 		nav, close := newPanelNavLayoutFixture()
 		defer close()
-		nav.applySelection("", "")
+		nav.applySelection("", false)
 		if !nav.isSelected(nav.items[0]) {
-			t.Error("all capsule is not selected without a filter or group")
+			t.Error("all capsule is not selected without a group or favorites")
 		}
-		nav.applySelection("favorite", "")
+		nav.applySelection("", true)
 		if nav.isSelected(nav.items[0]) || !nav.isSelected(nav.items[1]) {
 			t.Error("favorites capsule is not the only selected capsule")
 		}
-		nav.applySelection("", "g2")
+		nav.applySelection("g2", false)
 		if nav.isSelected(nav.items[0]) || nav.isSelected(nav.items[1]) {
-			t.Error("a group capsule should win over the category capsules")
+			t.Error("favorites or all stayed selected while a group is active")
 		}
 		if !nav.isSelected(nav.items[3]) {
 			t.Error("group capsule is not selected for the active group")
@@ -181,12 +181,12 @@ func TestPanelNavDrawingMatchesReference(t *testing.T) {
 			nav.layout()
 			for _, item := range nav.items {
 				for _, state := range []string{"idle", "hover", "selected"} {
-					nav.applySelection("no-filter", "no-group")
+					nav.applySelection("no-group", false)
 					hover := &transition{}
 					if state == "hover" {
 						hover.value = 0.5
 					} else if state == "selected" {
-						nav.applySelection(item.filter, item.groupID)
+						nav.applySelection(item.groupID, item.filter == "favorite")
 					}
 					capsule := nav.capsules[nav.itemIndex(item)]
 					navCapsuleHovers[capsule] = hover

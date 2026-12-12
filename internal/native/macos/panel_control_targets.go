@@ -27,7 +27,6 @@ func panelControlMethods() []objc.MethodDef {
 		{Cmd: sel("shortcutHelpPressed:"), Fn: panelShortcutHelpPressed},
 		{Cmd: sel("capsulePressed:"), Fn: panelCapsulePressed},
 		{Cmd: sel("navPlusPressed:"), Fn: panelNavPlusPressed},
-		{Cmd: sel("menuNewGroup:"), Fn: panelMenuNewGroup},
 		{Cmd: sel("menuRenameGroup:"), Fn: panelMenuRenameGroup},
 		{Cmd: sel("menuDeleteGroup:"), Fn: panelMenuDeleteGroup},
 	}
@@ -110,26 +109,22 @@ func panelCapsulePressed(_ objc.ID, _ objc.SEL, sender objc.ID) {
 		return
 	}
 	item := nav.items[index]
-	// Reflect the choice before it round-trips through the app model, so a
-	// click on a group does not wait for the next prop batch to look selected.
+	// The capsule bar selects the collection; the content category from the
+	// toolbar filter stays untouched. Favorites and groups are the same
+	// dimension, so picking one clears the other.
 	if item.groupID != "" {
-		nav.applySelection("", item.groupID)
+		nav.applySelection(item.groupID, false)
 		nav.panel.cx.Emit("group", item.groupID)
 		return
 	}
-	nav.applySelection(item.filter, "")
-	nav.panel.cx.Emit("filter", item.filter)
+	favorite := item.filter == "favorite"
+	nav.applySelection("", favorite)
+	nav.panel.cx.Emit("favorite", favorite)
 }
 
 func panelNavPlusPressed(_ objc.ID, _ objc.SEL, sender objc.ID) {
 	if nav := navsByPlus[sender]; nav != nil && nav.panel != nil {
 		nav.panel.showNewGroupPopover(nav.plus)
-	}
-}
-
-func panelMenuNewGroup(_ objc.ID, _ objc.SEL, sender objc.ID) {
-	if p := menuPanel(sender); p != nil {
-		p.showNewGroupPopover(p.filterButton)
 	}
 }
 

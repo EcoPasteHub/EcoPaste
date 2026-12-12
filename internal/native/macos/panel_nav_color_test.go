@@ -68,7 +68,7 @@ func TestPanelNavLabelContrastFollowsAppearance(t *testing.T) {
 		for _, theme := range themes {
 			app.Send(sel("setAppearance:"), namedAppearance(theme.appearance))
 			for _, selected := range []int{0, 1} {
-				nav.applySelection(nav.items[selected].filter, "")
+				nav.applySelection("", selected == 1)
 				background.Send(sel("setNeedsDisplay:"), true)
 				background.Send(sel("displayIfNeeded"))
 				bitmap := background.Send(sel("bitmapImageRepForCachingDisplayInRect:"), bounds(background))

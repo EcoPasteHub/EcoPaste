@@ -136,7 +136,7 @@ func TestHistoryRowTypeLabels(t *testing.T) {
 		{"text", "html", "HTML"},
 		{"text", "rtf", "RTF"},
 		{"text", "url", "链接"},
-		{"text", "email", "邮件"},
+		{"text", "email", "邮箱"},
 		{"text", "color", "颜色"},
 		{"text", "path", "路径"},
 		{"image", "", "图片"},
@@ -192,7 +192,7 @@ func TestOpenSelectionAppliesCategoryAndGroup(t *testing.T) {
 	}{
 		{"category only", HistoryOpenBehavior{Filter: "image", GroupID: "preserve"}, "", "", [2]string{"image", ""}},
 		{"all groups keeps category", HistoryOpenBehavior{Filter: "image", GroupID: ""}, "", "work", [2]string{"image", ""}},
-		{"group wins over category", HistoryOpenBehavior{Filter: "image", GroupID: "work"}, "", "", [2]string{"", "work"}},
+		{"group keeps category", HistoryOpenBehavior{Filter: "image", GroupID: "work"}, "", "", [2]string{"image", "work"}},
 		{"all groups clears group", HistoryOpenBehavior{Filter: "preserve", GroupID: ""}, "text", "work", [2]string{"text", ""}},
 		{"preserve keeps both", HistoryOpenBehavior{Filter: "preserve", GroupID: "preserve"}, "files", "work", [2]string{"files", "work"}},
 		{"all category clears filter", HistoryOpenBehavior{Filter: "", GroupID: "preserve"}, "image", "", [2]string{"", ""}},

@@ -264,3 +264,90 @@ func TestKeywordWithFTSSyntaxCharacters(t *testing.T) {
 		}
 	}
 }
+
+func TestPageFiltersTextSubKinds(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+	subKind := func(value SubKind) *SubKind { return &value }
+	items := []*Item{
+		{Kind: KindText, Content: "https://example.com", SubKind: subKind(SubURL)},
+		{Kind: KindText, Content: "name@example.com", SubKind: subKind(SubEmail)},
+		{Kind: KindText, Content: "#ff8800", SubKind: subKind(SubColor)},
+		{Kind: KindText, Content: "/tmp/report.pdf", SubKind: subKind(SubPath)},
+		{Kind: KindText, Content: "plain text"},
+		{Kind: KindImage, Content: "image.png"},
+		{Kind: KindFiles, Content: "/tmp/report.pdf"},
+	}
+	for _, item := range items {
+		if _, _, err := db.Upsert(ctx, item); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	cases := []struct {
+		filter  string
+		content string
+		total   int64
+		subKind bool
+	}{
+		{"text", "", 5, false},
+		{"image", "image.png", 1, false},
+		{"files", "/tmp/report.pdf", 1, false},
+		{"url", "url", 1, true},
+		{"email", "email", 1, true},
+		{"color", "color", 1, true},
+		{"path", "path", 1, true},
+	}
+	for _, tc := range cases {
+		page, err := db.Page(ctx, Query{Filter: tc.filter})
+		if err != nil {
+			t.Fatalf("%s: %v", tc.filter, err)
+		}
+		if page.Total != tc.total || len(page.Items) != int(tc.total) {
+			t.Errorf("%s page = total %d items %d, want %d", tc.filter, page.Total, len(page.Items), tc.total)
+			continue
+		}
+		if tc.subKind {
+			item := page.Items[0]
+			if item.SubKind == nil || string(*item.SubKind) != tc.content {
+				t.Errorf("%s sub kind = %v, want %q", tc.filter, item.SubKind, tc.content)
+			}
+		} else if tc.content != "" && page.Items[0].Content != tc.content {
+			t.Errorf("%s content = %q, want %q", tc.filter, page.Items[0].Content, tc.content)
+		}
+	}
+}
+
+func TestPageCombinesCollectionAndContentCategory(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+	group, err := db.CreateGroup(ctx, "test group")
+	if err != nil {
+		t.Fatal(err)
+	}
+	groupID := group.ID
+	favoriteImage := &Item{Kind: KindImage, Content: "fav.png", GroupID: &groupID, IsFavorite: true}
+	plainImage := &Item{Kind: KindImage, Content: "plain.png", GroupID: &groupID}
+	favoriteText := &Item{Kind: KindText, Content: "fav text", GroupID: &groupID, IsFavorite: true}
+	for _, item := range []*Item{favoriteImage, plainImage, favoriteText} {
+		if _, _, err := db.Upsert(ctx, item); err != nil {
+			t.Fatal(err)
+		}
+	}
+	favorite := true
+	page, err := db.Page(ctx, Query{Filter: "image", Favorite: &favorite, GroupID: &groupID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if page.Total != 1 || len(page.Items) != 1 || page.Items[0].Content != "fav.png" {
+		t.Fatalf("combined page = total %d items %+v", page.Total, page.Items)
+	}
+
+	page, err = db.Page(ctx, Query{Filter: "image", GroupID: &groupID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if page.Total != 2 {
+		t.Fatalf("group image total = %d, want 2", page.Total)
+	}
+}
