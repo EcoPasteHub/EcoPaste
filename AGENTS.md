@@ -261,6 +261,24 @@ internal/i18n/             # 文案目录
 4. **记录评估结论**：采用或拒绝都要在 `docs/nsgo-migration/` 写明依据（API、限制、行为差异），供后续复核。
 5. **升级后必须验证**：至少运行 `gofmt -l $(git ls-files --cached --others --exclude-standard '*.go')`、`go vet ./...`、`go test ./...`，涉及并发/剪贴板/数据库 worker 追加 `go test -race ./...`，涉及 NSGo 视图/窗口/打包追加 `nsgo check`、`nsgo build`，并完成主面板/托盘/快捷键/粘贴真机回归。
 
+### 4.2 依赖升级的文档同步（强制）
+
+依赖升级不能只改 `go.mod` / `go.sum`。版本号散落在面向用户的说明、CI、徽章和迁移文档中，任何一处遗漏都会让文档与代码不一致。升级前先盘点、升级后逐项回写：
+
+1. **先盘点旧版本。** 升级前执行 `git grep -n --untracked -E "<旧版本号>|<新版本号>"`，同时检索 `vX.Y.Z`、`X.Y.Z+` 和徽章的 URL 编码形式（如 `1.27.4%2B`）。记录全部命中，区分“当前状态”与“历史记录”。
+2. **必须同步的当前状态位置：**
+   - `README.md` / `README.zh-CN.md`：徽章的 alt 与图片 URL、环境要求、安装命令；
+   - `CONTRIBUTING.md` / `CONTRIBUTING.zh-CN.md`：工具链版本、安装命令；
+   - `.github/workflows/*.yml`：`go install ...@vX.Y.Z`、action 版本；
+   - `cmd/ecopaste/nsgo.yaml`：与版本相关的声明（如有）；
+   - `docs/nsgo-migration/07-nsgo-upgrade-log.md`：顶部“当前版本”与本次升级记录；
+   - `docs/nsgo-migration/README.md`：文档索引描述、“当前固定正式发布版本”、重要提醒；
+   - 各模块文档中的“当前固定依赖”“当前版本”表述和依赖表（如 05、09、10、11）；
+   - 其他面向用户的安装、构建和发布说明。
+3. **NSGo 版本四处必须一致：** `go.mod` 的模块版本、本地 CLI、CI 的 `go install ...@vX.Y.Z`、README/CONTRIBUTING 的安装命令。Go 的 `go` 指令、README 徽章与最低 Go 版本也要同步。
+4. **历史记录不追溯改写。** 带日期、基线 commit、历史验证命令或历史测量数据的段落保留当时的版本，避免伪造历史；若其中的“当前”措辞会误导，补一句指向 `07-nsgo-upgrade-log.md` 的注记，而不是改写成新版本。
+5. **提交前复核。** 再次执行同一检索：剩余命中必须全部属于历史记录；`git diff` 中每处版本变化都要能对应到依赖文件或当前状态文档。`CHANGELOG` 只记录用户可见变更，不因依赖升级手写条目。
+
 ## 5. 数据与安全
 
 ### 5.1 版本兼容策略

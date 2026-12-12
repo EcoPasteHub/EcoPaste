@@ -14,8 +14,8 @@
 
 - macOS 13 Ventura 或更高版本。
 - Xcode Command Line Tools（`xcode-select --install`）。
-- 与 `go.mod` 一致的 Go，当前为 **1.27.4 或更新**。
-- 与 `go.mod` 锁定同一版本的 NSGo CLI，当前为 **v0.5.0**。
+- 与 `go.mod` 一致的 Go，当前为 **1.27.5 或更新**。
+- 与 `go.mod` 锁定同一版本的 NSGo CLI，当前为 **v0.6.0**。
 - 不使用 CGO：所有命令都在 `CGO_ENABLED=0` 下运行。
 
 ## 本地开发
@@ -24,7 +24,7 @@
 git clone https://github.com/ayangweb/EcoPaste.git
 cd EcoPaste
 
-CGO_ENABLED=0 go install github.com/nsgo-dev/nsgo/cmd/nsgo@v0.5.0
+CGO_ENABLED=0 go install github.com/nsgo-dev/nsgo/cmd/nsgo@v0.6.0
 
 make help        # 查看全部目标
 make dev         # 以开发身份运行

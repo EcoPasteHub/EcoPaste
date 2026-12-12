@@ -57,6 +57,10 @@ GitHub Releases 与 Go module 元数据确认最新正式版为 **v0.6.0**，发
 
 `go list -m -u all` 仍列出 9 个非最新模块：`MoeForge/moego`（alpha.3 → alpha.5）、`dop251/goja`（2026-10-27 → 2026-12-12 伪版本）、`google/jsonschema-go` v0.4.3 → v0.4.4、`google/pprof`、`modelcontextprotocol/go-sdk` v1.9.0 → v1.9.1、`zeebo/assert` v1.1.0 → v1.3.1、`golang.org/x/mod` v0.43.0 → v0.44.0、`golang.org/x/tools` v0.53.0 → v0.54.0、`modernc.org/gc/v3` v3.2.0 → v3.2.1。`go list -deps -test ./...` 对它们全部 0 命中，说明不进入 Darwin 应用与测试的包闭包；它们由上游 build/test 边或 NSGo 的预发布依赖声明保留，不为它们新增根 require。
 
+### 文档同步
+
+按 `AGENTS.md` §4.2 复核所有版本引用：README/CONTRIBUTING 的徽章、环境要求与安装命令、CI、`docs/nsgo-migration/README.md` 的当前版本声明，以及 05/09/10/11 的当前依赖表述已同步到 NSGo v0.6.0 / Go 1.27.5。带日期、基线 commit 或历史验证/测量数据的记录保留当时版本，并加注指向本节；升级时最初遗漏的 README 徽章、环境要求与 CONTRIBUTING 已在本轮补齐。
+
 ### 验证结果
 
 本机 Go 1.27.5 / darwin-arm64，模块与本地 CLI 均为 NSGo v0.6.0：

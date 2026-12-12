@@ -38,7 +38,7 @@
 
 ## NSGo 官方能力复核
 
-固定依赖仍是 **NSGo v0.5.0**。依据该 tag 的 `desktop/app.go`、`core/window.go`、`core/reactive.go`、`internal/platform/macos/hotkey.go`、`internal/platform/macos/login.go`、`nsgotest/nsgotest.go` 和对应测试：
+本轮审计的固定依赖为 **NSGo v0.5.0**（当前版本见 07 升级记录）。依据该 tag 的 `desktop/app.go`、`core/window.go`、`core/reactive.go`、`internal/platform/macos/hotkey.go`、`internal/platform/macos/login.go`、`nsgotest/nsgotest.go` 和对应测试：
 
 - `desktop.RegisterHotKey` 返回 `HotKey`，`State()` 可观察 `Pending`、`Registered`、`Taken`、`Unsupported`。状态足以区分逐键占用和不支持；不需要复制 Carbon 错误码和处理器。
 - 注册跟随当前 owner；`Scope.Child` + `child.Run` 使绑定归属明确，`Dispose` 自动解绑。录制时释放 owner、结束时创建新 owner，即可复用官方生命周期。动作本来就在 NSGo 图 goroutine，不需要自定义 Carbon → `Post` 回调桥接。

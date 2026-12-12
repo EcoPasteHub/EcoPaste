@@ -9,8 +9,8 @@
 
   <br />
 
-  <img alt="Go 1.27.4+" src="https://img.shields.io/badge/Go-1.27.4%2B-00ADD8?style=flat-square&logo=go&logoColor=white" />
-  <img alt="NSGo v0.5.0" src="https://img.shields.io/badge/NSGo-v0.5.0-4B8BBE?style=flat-square" />
+  <img alt="Go 1.27.5+" src="https://img.shields.io/badge/Go-1.27.5%2B-00ADD8?style=flat-square&logo=go&logoColor=white" />
+  <img alt="NSGo v0.6.0" src="https://img.shields.io/badge/NSGo-v0.6.0-4B8BBE?style=flat-square" />
   <img alt="macOS 13+" src="https://img.shields.io/badge/macOS-13%2B-000000?style=flat-square&logo=apple&logoColor=white" />
   <img alt="License Apache 2.0" src="https://img.shields.io/badge/License-Apache%202.0-D22128?style=flat-square" />
   <img alt="Version 2.0.0" src="https://img.shields.io/badge/Version-2.0.0-2F6FEB?style=flat-square" />
@@ -118,7 +118,7 @@ Both global shortcuts can be re-recorded in Settings.
 
 ## Build from source
 
-Requires macOS 13+, Xcode Command Line Tools, Go matching `go.mod` (1.27.4 or newer), and the NSGo CLI pinned to the same version (`v0.5.0`). CGO is not used.
+Requires macOS 13+, Xcode Command Line Tools, Go matching `go.mod` (1.27.5 or newer), and the NSGo CLI pinned to the same version (`v0.6.0`). CGO is not used.
 
 ```bash
 git clone https://github.com/ayangweb/EcoPaste.git

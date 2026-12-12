@@ -9,8 +9,8 @@
 
   <br />
 
-  <img alt="Go 1.27.4+" src="https://img.shields.io/badge/Go-1.27.4%2B-00ADD8?style=flat-square&logo=go&logoColor=white" />
-  <img alt="NSGo v0.5.0" src="https://img.shields.io/badge/NSGo-v0.5.0-4B8BBE?style=flat-square" />
+  <img alt="Go 1.27.5+" src="https://img.shields.io/badge/Go-1.27.5%2B-00ADD8?style=flat-square&logo=go&logoColor=white" />
+  <img alt="NSGo v0.6.0" src="https://img.shields.io/badge/NSGo-v0.6.0-4B8BBE?style=flat-square" />
   <img alt="macOS 13+" src="https://img.shields.io/badge/macOS-13%2B-000000?style=flat-square&logo=apple&logoColor=white" />
   <img alt="License Apache 2.0" src="https://img.shields.io/badge/License-Apache%202.0-D22128?style=flat-square" />
   <img alt="版本 2.0.0" src="https://img.shields.io/badge/Version-2.0.0-2F6FEB?style=flat-square" />
@@ -118,7 +118,7 @@ EcoPaste 常驻菜单栏，记住你复制过的内容——纯文本、富文�
 
 ## 从源码构建
 
-需要 macOS 13+、Xcode Command Line Tools、与 `go.mod` 一致的 Go（1.27.4 或更新），以及锁定到同一版本的 NSGo CLI（`v0.5.0`）。项目不使用 CGO。
+需要 macOS 13+、Xcode Command Line Tools、与 `go.mod` 一致的 Go（1.27.5 或更新），以及锁定到同一版本的 NSGo CLI（`v0.6.0`）。项目不使用 CGO。
 
 ```bash
 git clone https://github.com/ayangweb/EcoPaste.git

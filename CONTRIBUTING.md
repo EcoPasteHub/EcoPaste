@@ -14,8 +14,8 @@ Thanks for taking the time to improve EcoPaste. It is a native macOS clipboard m
 
 - macOS 13 Ventura or later.
 - Xcode Command Line Tools (`xcode-select --install`).
-- Go matching `go.mod` — currently **1.27.4 or newer**.
-- NSGo CLI pinned to the same version as `go.mod` — currently **v0.5.0**.
+- Go matching `go.mod` — currently **1.27.5 or newer**.
+- NSGo CLI pinned to the same version as `go.mod` — currently **v0.6.0**.
 - No CGO: every command runs with `CGO_ENABLED=0`.
 
 ## Local development
@@ -24,7 +24,7 @@ Thanks for taking the time to improve EcoPaste. It is a native macOS clipboard m
 git clone https://github.com/ayangweb/EcoPaste.git
 cd EcoPaste
 
-CGO_ENABLED=0 go install github.com/nsgo-dev/nsgo/cmd/nsgo@v0.5.0
+CGO_ENABLED=0 go install github.com/nsgo-dev/nsgo/cmd/nsgo@v0.6.0
 
 make help        # list every target
 make dev         # run the app with the development identity
