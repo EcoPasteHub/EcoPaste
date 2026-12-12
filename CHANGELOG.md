@@ -2,7 +2,7 @@
 
 ## [2.0.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.0.0) (Unreleased)
 
-EcoPaste 2.0.0 is a native macOS rewrite built with Go, NSGo and AppKit. It replaces the Tauri app with native clipboard, window and settings behavior.
+EcoPaste 2.0.0 is a native macOS app built with Go, NSGo and AppKit, with native clipboard, window and settings behavior.
 
 ### ✨ Features
 

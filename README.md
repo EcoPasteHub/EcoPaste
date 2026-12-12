@@ -1,59 +1,173 @@
-# EcoPaste
+<div align="center">
+  <img src="./cmd/ecopaste/assets/Icon.png" alt="EcoPaste" width="96" height="96" />
 
-macOS 优先的本地剪贴板管理器。
+  # EcoPaste
 
-EcoPaste **2.0.0** 使用 **Go + NSGo + AppKit** 全新开发，旧 Tauri 项目仅作功能与实现参考。
+  **A local-first clipboard manager for macOS, built natively with Go, NSGo and AppKit.**
 
-## 当前仓库
+  English | [简体中文](./README.zh-CN.md)
 
-| 路径 | 内容 |
+  <br />
+
+  <img alt="Go 1.27.4+" src="https://img.shields.io/badge/Go-1.27.4%2B-00ADD8?style=flat-square&logo=go&logoColor=white" />
+  <img alt="NSGo v0.5.0" src="https://img.shields.io/badge/NSGo-v0.5.0-4B8BBE?style=flat-square" />
+  <img alt="macOS 13+" src="https://img.shields.io/badge/macOS-13%2B-000000?style=flat-square&logo=apple&logoColor=white" />
+  <img alt="License Apache 2.0" src="https://img.shields.io/badge/License-Apache%202.0-D22128?style=flat-square" />
+  <img alt="Version 2.0.0" src="https://img.shields.io/badge/Version-2.0.0-2F6FEB?style=flat-square" />
+</div>
+
+## About
+
+EcoPaste lives in the menu bar and remembers what you copy — plain and rich text, images, files and folders. Press `⌥C`, search, preview with Space, and paste back with Return. Everything is stored in a local SQLite database: no account, no sync service, no telemetry, and no WebView.
+
+The app is a native macOS program. AppKit draws the panels, popovers, menus and settings window; Go and [NSGo](https://github.com/nsgo-dev/nsgo) handle application structure, state and event wiring. It targets macOS 13 Ventura or later on both Apple Silicon and Intel.
+
+## Features
+
+**Capture**
+
+- Plain text, HTML, RTF, images and file/folder lists from any app.
+- Configurable representation priority, plus size limits for text and images; either limit can be unlimited (`0`).
+- Every entry remembers its source application, with the app icon cached locally.
+- Duplicate copies collapse into a single record; repeated use raises the usage count and refreshes the last-used time.
+- Pause capture, or read the current clipboard on demand, from the menu bar.
+
+**Find and organize**
+
+- Full-text search on SQLite FTS5 trigram indexes, with a `LIKE` fallback for one- and two-character queries, so Chinese words and short tokens still match.
+- Built-in categories for text, images and files, plus user-defined groups.
+- Favorites, pins and notes; writing a note can favorite the entry automatically.
+- Native virtualized history list with paging, keyboard navigation and match highlighting.
+- Retention cleanup by age and by count, always protecting favorites and pinned entries.
+
+**Reuse**
+
+- Paste with Return: the full representation is written back to the pasteboard and `⌘V` is sent to the frontmost app.
+- Copy, copy as plain text, drag text/images/files out, reveal in Finder, open links and mail addresses, save images to disk.
+- Paste one of the first ten visible entries directly with `⌘1`–`⌘0`.
+- Pin the panel open, or let it hide as soon as focus leaves.
+
+**Preview**
+
+- Space opens a native popover anchored to the selected row: rich text keeps bold, explicit colors and lists; images and files get dedicated layouts.
+- Arrow keys keep navigating while the preview stays open.
+
+**Privacy**
+
+- Detects private keys, tokens, AWS keys, JWTs and labeled secrets; entries can be skipped or redacted.
+- Per-app capture rules: never record a given app, ignore the panel shortcut while it is frontmost, or both. macOS password managers are blocked by default.
+- Clipboard contents, passwords and tokens never reach the logs.
+
+**Data and settings**
+
+- Seven settings categories: General, Appearance, Clipboard, Interaction, Data, System, About.
+- Theme `auto` / `light` / `dark`, language `auto` / 简体中文 / English.
+- Custom data directory with live relocation, storage usage breakdown and orphaned cache cleanup.
+- Backup and restore as `.ecopastebak`: plain ZIP or password-protected (Argon2id + XChaCha20-Poly1305), imported by merge or overwrite.
+- Login item, global shortcut recording, permission guidance, log level and folder, and Sparkle updates signed with EdDSA.
+
+## Requirements
+
+- macOS 13 Ventura or later.
+- Apple Silicon or Intel Mac.
+- Accessibility permission to paste into other apps.
+- Full Disk Access only if you want to preview image files that live on disk.
+
+## Install
+
+1. Download the DMG for your architecture from [Releases](https://github.com/ayangweb/EcoPaste/releases).
+2. Drag EcoPaste into `Applications` and launch it — it runs as a menu bar agent, and the Dock icon only appears while the settings window is open.
+3. On the first paste, macOS asks for Accessibility access. Enable EcoPaste under System Settings → Privacy & Security → Accessibility.
+
+## Default shortcuts
+
+| Shortcut | Action |
 | --- | --- |
-| `cmd/ecopaste/` | NSGo 应用入口与打包配置 |
-| `internal/app/` | 应用编排、托盘与快捷键 |
-| `internal/native/macos/` | AppKit 原生视图桥接 |
-| `internal/storage/` | 数据目录与 storage 锚点 |
-| `internal/settings/` | `settings.json` 模型、patch 与持久化 |
-| `docs/nsgo-migration/` | 迁移分析、目标架构、阶段计划、功能对照、风险与清理记录 |
-| `AGENTS.md` | 项目长期开发规范 |
+| `⌥C` (Alt+C) | Open or hide the clipboard panel |
+| `⌥X` (Alt+X) | Open preferences |
+| `↑` / `↓`, Page Up/Down, Home/End | Move through history |
+| Return / `⌘V` | Paste the selected entry |
+| `⌘1`–`⌘0` | Paste one of the first ten visible entries |
+| Space | Preview the selected entry |
+| `⌘C` / `⌥⌘C` | Copy / copy as plain text |
+| `⌘O` | Open link or mail address, or reveal in Finder |
+| `⌘D` / `⌘T` | Favorite / pin |
+| `⌘M` | Edit note |
+| `⌘N` | Create a group |
+| `⌘P` | Pin the panel |
+| `⌘F` | Focus search |
+| `⌘K` | Shortcut reference |
+| `⌫` | Delete the selected entry |
+| Esc | Close the panel or preview |
 
-旧栈源码统一在 [pre-refactor-tauri-v2](https://github.com/ayangweb/EcoPaste/tree/pre-refactor-tauri-v2) 历史分支查阅，当前分支不再保留副本。清理记录见 `docs/nsgo-migration/06-cleanup-report.md`。
+Both global shortcuts can be re-recorded in Settings.
 
-## 目标
+## Data on disk
 
-- 当前阶段只支持 macOS，同时构建 Apple Silicon（arm64）与 Intel（x86_64）。
-- UI 使用 AppKit 原生控件与系统能力。
-- NSGo 负责应用结构、状态、布局和事件编排。
-- 保留剪贴板、历史、搜索、分组、收藏、置顶、备注、图片/文件、备份等核心能力。
-- **2.0.0 是兼容性基线。** 首次运行前请自行清理低于 2.0.0 的配置和数据。应用不会迁移旧数据，也不支持导入旧版备份；后续版本仅评估 2.0.0 起的向后兼容性。
+| Path | Contents |
+| --- | --- |
+| `~/Library/Application Support/com.ayangweb.eco-paste/prod` | Release data root |
+| `~/Library/Application Support/com.ayangweb.eco-paste/dev` | Development build data root |
+| `db/` | SQLite database |
+| `resources/` | Image, app icon and file icon cache |
+| `config/settings.json` | Preferences |
+| `state/` | Panel frame and window state |
+| `logs/` | Rotating logs |
 
-## 开发
+`storage.json` records the active data root, so a custom folder chosen in Settings → Data survives relaunches. Set `ECOPASTE_HOME` to point a development run at an isolated directory.
 
-需要 Go 1.27.4+，NSGo CLI 与 `go.mod` 保持一致（当前为 v0.5.0）：
+## Build from source
+
+Requires macOS 13+, Xcode Command Line Tools, Go matching `go.mod` (1.27.4 or newer), and the NSGo CLI pinned to the same version (`v0.5.0`). CGO is not used.
 
 ```bash
+git clone https://github.com/ayangweb/EcoPaste.git
+cd EcoPaste
+
 CGO_ENABLED=0 go install github.com/nsgo-dev/nsgo/cmd/nsgo@v0.5.0
-nsgo check -target macos_arm64,macos_x64 cmd/ecopaste
-nsgo dev -id com.ayangweb.eco-paste.dev cmd/ecopaste
-nsgo build -id com.ayangweb.eco-paste.dev -output build/dev cmd/ecopaste
+
+make help        # list every target
+make verify      # changelog + gofmt + vet + tests
+make dev         # run with the development identity
+make build-dev   # build build/dev/EcoPaste.app
+make check       # NSGo view/bridge/package checks for arm64 and x64
 ```
 
-也可以优先使用 `make`：`make dev`、`make build-dev`、`make check`，`make help` 查看全部。`make build` 只用于正式身份构建。
+Development builds use bundle ID `com.ayangweb.eco-paste.dev` and only read and write `.../dev`. A development binary started with the release bundle ID exits immediately, so a checkout can never touch a real installation's LaunchServices entry, login item or history.
 
-本地开发构建使用独立 bundle ID `com.ayangweb.eco-paste.dev`，数据写入 `~/Library/Application Support/com.ayangweb.eco-paste/dev`。开发身份优先于 `ECOPASTE_MODE`，即使设置 `ECOPASTE_MODE=prod` 也不会读取正式数据。开发构建如果误用正式 bundle ID 会直接退出，避免与已安装版本共享 LaunchServices、登录项或设置。`ECOPASTE_HOME` 可指向测试用目录。
+`make build` produces a release-identity app for signed distribution; use it for release verification, not daily development.
 
-迁移优先级与验收项见 `docs/nsgo-migration/03-migration-plan.md` 与 `04-feature-parity-checklist.md`。
+## Architecture
 
-## 发布
+| Path | Responsibility |
+| --- | --- |
+| `cmd/ecopaste/` | Entry point and NSGo packaging configuration |
+| `internal/app/` | Application wiring, window lifecycle, service assembly |
+| `internal/ui/` | NSGo views: layout, state, event forwarding |
+| `internal/presentation/` | Pure data contracts shared by app, UI and AppKit views |
+| `internal/native/macos/` | AppKit/CoreGraphics bridge (leaf layer) |
+| `internal/capture/` | Capture types and priority rules |
+| `internal/clipboard/` | Watcher, write-back, deduplication, sensitive content |
+| `internal/database/` | SQLite schema, schema upgrades and repositories |
+| `internal/settings/` | Settings model, patch merging, persistence |
+| `internal/backup/` | `.ecopastebak` export and import |
+| `internal/storage/` | Data roots, image and icon storage |
+| `internal/keystroke/` | Paste injection |
+| `internal/menu/`, `internal/tray/`, `internal/shortcut/` | Menus, status item, global hotkeys |
+| `internal/update/` | Sparkle update integration |
+| `internal/i18n/` | Chinese and English catalogs |
+| `internal/logging/`, `internal/permission/` | Logging and privacy permissions |
 
-正式包通过 `.github/workflows/release.yml` 发布：打 `v<version>` 标签后，工作流会运行检查、构建 Apple Silicon（arm64）与 Intel（x86_64）DMG、为安装包做 EdDSA 签名并生成 appcast，然后创建 GitHub Release。
+Dependency direction is one-way: `cmd` → `app` → domain modules, while `native` stays a leaf and never reads the database, writes settings or drives UI. UI code never touches SQLite, the filesystem or raw AppKit pointers directly.
 
-- 版本与构建号在 `cmd/ecopaste/nsgo.yaml`：`version` 与 `build_number` 必须一起递增。
-- 发布说明由 `CHANGELOG.md` 与 `CHANGELOG.zh-CN.md` 生成，不再维护 `docs/releases/*.md`；发布前把对应版本的 `Unreleased` / `未发布` 改为实际日期。
-- 校验双语条目：`python3 scripts/check-changelog-sync.py`。
-- GitHub Release 正文：`scripts/release-notes.sh --tag v<version> --mode github --assets-dir cmd/ecopaste/build/releases`，双语 Changelog 后会追加实际构建产物的下载区。
-- 本地生成 appcast 更新说明：`scripts/release-notes.sh --tag v<version> --mode appcast`，再运行 `NSGO_UPDATES_KEY=... nsgo build -release-notes build/appcast-notes.md cmd/ecopaste`。
-- Sparkle 私钥只存放在 GitHub Actions secret `NSGO_UPDATES_KEY`，不要写入仓库。
+## Security
+
+Clipboard data is sensitive by nature. If you find a vulnerability, please use GitHub's private security advisory instead of opening a public issue, and avoid attaching real clipboard contents, credentials or backup files to the report.
+
+## Contributing
+
+Read [CONTRIBUTING.md](./CONTRIBUTING.md) before opening a pull request. It covers the toolchain, native UI conventions, the test matrix, commit format and the bilingual changelog workflow.
 
 ## License
 
-[Apache License 2.0](./LICENSE)
+[Apache License 2.0](./LICENSE). Third-party icon attributions are listed in [NOTICE](./NOTICE).

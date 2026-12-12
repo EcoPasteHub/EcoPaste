@@ -2,7 +2,7 @@
 
 ## [2.0.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.0.0) (未发布)
 
-EcoPaste 2.0.0 是使用 Go、NSGo 和 AppKit 开发的原生 macOS 重写版本，以原生剪贴板、窗口和设置行为替代旧 Tauri 应用。
+EcoPaste 2.0.0 是使用 Go、NSGo 和 AppKit 开发的原生 macOS 版本，提供原生剪贴板、窗口与设置体验。
 
 ### ✨ 新功能
 
