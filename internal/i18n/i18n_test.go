@@ -8,10 +8,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
-
-	goi18n "github.com/nicksnyder/go-i18n/v2/i18n"
-	"golang.org/x/text/language"
 )
 
 func TestCatalogsShareEveryKey(t *testing.T) {
@@ -165,17 +163,63 @@ func TestResolveLanguageUsesSystemForAuto(t *testing.T) {
 }
 
 func TestMissingTranslationFallsBackToDefault(t *testing.T) {
-	key := Key("test.default-fallback")
-	loadBundle().MustAddMessages(language.Make(string(LanguageZhCN)), &goi18n.Message{
-		ID:    string(key),
-		Other: "默认语言回退",
-	})
-	t.Cleanup(func() { SetLanguage(string(LanguageZhCN)) })
-
-	SetLanguage(string(LanguageEnUS))
-	if got := T(key); got != "默认语言回退" {
-		t.Fatalf("fallback text = %q", got)
+	catalogs := map[Language]map[Key]string{
+		LanguageZhCN: {"translated": "默认语言回退", "missing": "仅默认语言", "empty": "空译文回退"},
+		LanguageEnUS: {"translated": "Translation", "empty": ""},
 	}
+	for _, test := range []struct {
+		language Language
+		key      Key
+		want     string
+	}{
+		{LanguageEnUS, "translated", "Translation"},
+		{LanguageEnUS, "missing", "仅默认语言"},
+		{LanguageEnUS, "empty", "空译文回退"},
+		{LanguageZhCN, "unknown", "unknown"},
+		{Language("fr-FR"), "translated", "默认语言回退"},
+	} {
+		if got := catalogText(catalogs, test.language, test.key); got != test.want {
+			t.Errorf("%s %s = %q, want %q", test.language, test.key, got, test.want)
+		}
+	}
+}
+
+func TestParseCatalogRejectsInvalidValues(t *testing.T) {
+	for _, data := range []string{
+		`null`,
+		`[]`,
+		`{"message": null}`,
+		`{"message": 1}`,
+		`{"message": true}`,
+		`{"message": []}`,
+		`{"message":`,
+	} {
+		if _, err := parseCatalog([]byte(data)); err == nil {
+			t.Errorf("accepted invalid catalog %s", data)
+		}
+	}
+}
+
+func TestTranslationsSupportConcurrentLanguageChanges(t *testing.T) {
+	t.Cleanup(func() { SetLanguage(string(LanguageZhCN)) })
+	var readers sync.WaitGroup
+	for range 8 {
+		readers.Add(1)
+		go func() {
+			defer readers.Done()
+			for range 200 {
+				if got := T(TrayQuit); got != "Quit EcoPaste" && got != "退出 EcoPaste" {
+					t.Errorf("concurrent translation = %q", got)
+					return
+				}
+			}
+		}()
+	}
+	for range 200 {
+		SetLanguage(string(LanguageEnUS))
+		SetLanguage(string(LanguageZhCN))
+	}
+	readers.Wait()
 }
 
 func TestUnknownKeyReturnsItsName(t *testing.T) {
@@ -292,13 +336,13 @@ func readCatalog(t *testing.T, lang Language) map[string]string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	messages, err := goi18n.ParseMessageBytes(data, json.Unmarshal)
+	texts, err := parseCatalog(data)
 	if err != nil {
 		t.Fatal(err)
 	}
-	catalog := make(map[string]string, len(messages))
-	for _, message := range messages {
-		catalog[message.ID] = message.Other
+	catalog := make(map[string]string, len(texts))
+	for key, text := range texts {
+		catalog[string(key)] = text
 	}
 	return catalog
 }

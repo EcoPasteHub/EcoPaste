@@ -10,10 +10,8 @@ import (
 	"sync"
 	"sync/atomic"
 
-	goi18n "github.com/nicksnyder/go-i18n/v2/i18n"
 	"github.com/nsgo-dev/nsgo/core"
 	nsgoi18n "github.com/nsgo-dev/nsgo/i18n"
-	"golang.org/x/text/language"
 )
 
 // Language is the published appearance.language value. Auto follows the
@@ -36,12 +34,9 @@ type Key string
 var localeFS embed.FS
 
 var (
-	bundleOnce sync.Once
-	bundle     *goi18n.Bundle
-	catalog    = nsgoi18n.NewCatalog(string(LanguageZhCN), string(LanguageEnUS))
-
-	localizerMu sync.Mutex
-	localizers  = map[Language]*goi18n.Localizer{}
+	catalogsOnce sync.Once
+	catalogs     map[Language]map[Key]string
+	catalog      = nsgoi18n.NewCatalog(string(LanguageZhCN), string(LanguageEnUS))
 
 	current atomic.Value
 
@@ -126,31 +121,18 @@ func Watch(cx *core.Scope) Language {
 // T returns the text for key in the active language. Missing translations fall
 // back to Simplified Chinese, then to the key itself.
 func T(key Key) string {
-	cacheKey := translationCacheKey{language: Current(), key: key}
-	if cached, ok := translations.Load(cacheKey); ok {
-		return cached.(string)
-	}
-	localizer := localizerFor(cacheKey.language)
-	text, _ := localizer.Localize(&goi18n.LocalizeConfig{
-		MessageID: string(key),
-		DefaultMessage: &goi18n.Message{
-			ID:    string(key),
-			Other: string(key),
-		},
-	})
-	if text == "" {
-		text = string(key)
-	}
-	translations.Store(cacheKey, text)
-	return text
+	return catalogText(loadCatalogs(), Current(), key)
 }
 
-type translationCacheKey struct {
-	language Language
-	key      Key
+func catalogText(catalogs map[Language]map[Key]string, language Language, key Key) string {
+	if text := catalogs[language][key]; text != "" {
+		return text
+	}
+	if text := catalogs[DefaultLanguage][key]; text != "" {
+		return text
+	}
+	return string(key)
 }
-
-var translations sync.Map
 
 // Error returns an error whose message is the text for key, for user-facing
 // failures that carry no technical detail.
@@ -165,32 +147,52 @@ func Tf(key Key, args ...any) string {
 	return fmt.Sprintf(T(key), args...)
 }
 
-func localizerFor(language Language) *goi18n.Localizer {
-	localizerMu.Lock()
-	defer localizerMu.Unlock()
-	if localizer := localizers[language]; localizer != nil {
-		return localizer
-	}
-	localizer := goi18n.NewLocalizer(loadBundle(), string(language))
-	localizers[language] = localizer
-	return localizer
-}
-
-func loadBundle() *goi18n.Bundle {
-	bundleOnce.Do(func() {
-		bundle = goi18n.NewBundle(language.Make(string(LanguageZhCN)))
-		bundle.RegisterUnmarshalFunc("json", json.Unmarshal)
+func loadCatalogs() map[Language]map[Key]string {
+	catalogsOnce.Do(func() {
+		catalogs = make(map[Language]map[Key]string, 2)
 		for _, lang := range []Language{LanguageZhCN, LanguageEnUS} {
 			data, err := localeFS.ReadFile("locales/" + string(lang) + ".json")
 			if err != nil {
 				panic(fmt.Errorf("i18n: read %s catalog: %w", lang, err))
 			}
-			// go-i18n joins nested JSON object keys with dots, so the
-			// exported Key values and call sites stay flat.
-			if _, err := bundle.ParseMessageFileBytes(data, string(lang)+".json"); err != nil {
+			texts, err := parseCatalog(data)
+			if err != nil {
 				panic(fmt.Errorf("i18n: parse %s catalog: %w", lang, err))
 			}
+			catalogs[lang] = texts
 		}
 	})
-	return bundle
+	return catalogs
+}
+
+func parseCatalog(data []byte) (map[Key]string, error) {
+	var values map[string]any
+	if err := json.Unmarshal(data, &values); err != nil {
+		return nil, err
+	}
+	if values == nil {
+		return nil, errors.New("catalog must be an object")
+	}
+	texts := make(map[Key]string)
+	var flatten func(string, map[string]any) error
+	flatten = func(prefix string, values map[string]any) error {
+		for name, value := range values {
+			key := prefix + name
+			switch value := value.(type) {
+			case string:
+				texts[Key(key)] = value
+			case map[string]any:
+				if err := flatten(key+".", value); err != nil {
+					return err
+				}
+			default:
+				return fmt.Errorf("message %q must be a string or namespace", key)
+			}
+		}
+		return nil
+	}
+	if err := flatten("", values); err != nil {
+		return nil, err
+	}
+	return texts, nil
 }
