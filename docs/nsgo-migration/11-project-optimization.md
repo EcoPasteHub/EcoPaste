@@ -222,11 +222,11 @@ token 前缀检查改为单遍扫描首字节，不再对 9 个前缀各做一�
 | --- | --- | --- |
 | `github.com/ebitengine/purego` | v0.11.3 | 无 |
 | `github.com/google/renameio/v2` | v2.0.2 | 无 |
-| `github.com/nsgo-dev/nsgo` | v0.5.0 | 无 |
+| `github.com/nsgo-dev/nsgo` | v0.6.0 | 无 |
 | `github.com/nsgo-dev/nsgo-icons-kubai` | v0.1.0 | 无 |
 | `github.com/zeebo/blake3` | v0.3.0 | 无 |
-| `golang.org/x/crypto` | v0.60.0 | 无 |
-| `golang.org/x/image` | v0.48.0 | 无 |
+| `golang.org/x/crypto` | v0.61.0 | 无 |
+| `golang.org/x/image` | v0.49.0 | 无 |
 | `gopkg.in/natefinch/lumberjack.v2` | v2.2.1 | 无 |
 | `modernc.org/sqlite` | v1.64.0 | 无 |
 
