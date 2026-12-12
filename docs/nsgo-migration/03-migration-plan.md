@@ -358,7 +358,7 @@ internal/native/macos/
 5. 完成迁移与发布验收：
    - 旧栈参考已于 2026-11-29 按用户决定从当前工作区删除，统一从 `pre-refactor-tauri-v2` 历史分支查阅。
    - 清理目录不代表以下切换门槛通过；剩余功能与发布验收继续按清单推进。
-   - 按实际验收结果更新 README、release 文档和 AGENTS.md。
+   - 按实际验收结果更新 README、CHANGELOG 和 AGENTS.md。
 
 ### 切换门槛
 

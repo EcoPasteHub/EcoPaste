@@ -374,7 +374,42 @@ nsgo build
   - Human Interface Guidelines：<https://developer.apple.com/design/human-interface-guidelines/>
   - Go：<https://go.dev/doc/>
 
-## 9. 通用协作
+## 9. 双语 Changelog 与 Release Notes
+
+### 9.1 文件与版本状态
+
+- `CHANGELOG.md` 是英文源文件，`CHANGELOG.zh-CN.md` 是简体中文镜像；两者必须逐版本、逐章节、逐条目对应。
+- 版本标题统一为 `## [<version>](<url>) (<status>)`：英文状态使用 `Unreleased` 或 `YYYY-MM-DD`，中文使用 `未发布` 或同一日期。
+- 2.0.0 在正式打 tag 前必须保持 `Unreleased` / `未发布`；发布时只把该版本状态改成实际日期，不改动条目内容。
+- 2.0.0 之前的版本记录保留在 `pre-refactor-tauri-v2` 分支，不在当前分支补写或改写。
+- 不再维护 `docs/releases/*.md`；发布说明与 appcast 更新说明统一从两个 Changelog 生成。
+
+### 9.2 条目来源与顺序
+
+- 新条目只能来自实际 Git 提交或 PR：英文使用提交标题，中文做对应翻译，并保留短哈希及完整链接。
+- 只记录 `feat`、`fix`、`perf`、`revert` 等用户可见变更；`docs`、`chore`、`test` 和纯内部重构不进入 Changelog。
+- 章节顺序固定为 `✨ Features`、`🐛 Bug Fixes`、`⚡️ Performance`、`⏪ Reverts`、`⚠️ Upgrade Notice`；中文标题按既有映射翻译。
+- 不得新增、删除、改写或总结 Release Notes 中的条目；Release Notes 必须与对应 Changelog 版本完全一致。
+- 新增版本时先改 `CHANGELOG.md`，再同步 `CHANGELOG.zh-CN.md`，最后运行校验。
+
+### 9.3 校验
+
+```bash
+python3 scripts/check-changelog-sync.py
+```
+
+校验覆盖版本顺序、发布状态、章节数量与顺序、条目数量与类型、每个 Markdown 链接目标；只允许中文翻译不同，版本、提交链接和条目结构必须一致。
+
+### 9.4 Release Notes 生成
+
+- 发布说明由 `scripts/release-notes.sh` 生成，不手写、不另建发布说明文件。
+- GitHub Release 使用 `--mode github --assets-dir cmd/ecopaste/build/releases`：英文 Changelog → 英文下载区 → `<hr>` → 中文 Changelog → 中文下载区。
+- appcast 使用 `--mode appcast`：只输出双语 Changelog，不包含下载区，作为 `nsgo build -release-notes` 的输入。
+- 下载区标题固定为 `Download based on your OS:` / `根据你的操作系统下载：`，使用 `| OS | Download |` 表格，每行只列实际构建出的安装包。
+- 安装包 badge 必须链接到 `https://github.com/<repo>/releases/download/v<version>/<asset>`；不得虚构不存在的安装包、架构或下载链接。
+- 发布工作流在打 tag 后调用脚本；脚本会拒绝仍标记为 `Unreleased` / `未发布` 的版本，必须先更新 Changelog 状态。
+
+## 10. 通用协作
 
 - 尊重 dirty worktree；不要回滚或覆盖非本轮改动。
 - 需要动到已修改文件时先读清楚，再做最小改动。

@@ -57,14 +57,15 @@ jobs:
             exit 1
           }
 
+      - name: Generate appcast notes
+        run: scripts/release-notes.sh --tag "$TAG" --mode appcast
+
       - name: Build release
         env:
           NSGO_UPDATES_KEY: ${{ secrets.NSGO_UPDATES_KEY }}
         run: |
           test -n "$NSGO_UPDATES_KEY" || { echo "NSGO_UPDATES_KEY is not configured"; exit 1; }
-          VERSION="${TAG#v}"
-          test -f "docs/releases/${VERSION}.md" || { echo "missing docs/releases/${VERSION}.md"; exit 1; }
-          nsgo build -release-notes "docs/releases/${VERSION}.md" cmd/ecopaste
+          nsgo build -release-notes build/appcast-notes.md cmd/ecopaste
 
       - name: Verify app localization
         run: |
@@ -77,6 +78,9 @@ jobs:
           test -f cmd/ecopaste/build/releases/appcast-macos_arm64.xml
           grep -q "sparkle:edSignature" cmd/ecopaste/build/releases/appcast-macos_arm64.xml
           ls -lh cmd/ecopaste/build/releases
+
+      - name: Generate release notes
+        run: scripts/release-notes.sh --tag "$TAG" --mode github --assets-dir cmd/ecopaste/build/releases --output release-body.md
 
       - name: Publish GitHub Release
         env:
@@ -93,10 +97,10 @@ jobs:
             gh release upload "$TAG" "${assets[@]}" --clobber
             gh release edit "$TAG" \
               --title "EcoPaste $TAG" \
-              --notes-file "docs/releases/${TAG#v}.md"
+              --notes-file release-body.md
           else
             gh release create "$TAG" \
               --title "EcoPaste $TAG" \
-              --notes-file "docs/releases/${TAG#v}.md" \
+              --notes-file release-body.md \
               "${assets[@]}"
           fi

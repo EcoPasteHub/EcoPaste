@@ -48,8 +48,11 @@ nsgo build -id com.ayangweb.eco-paste.dev -output build/dev cmd/ecopaste
 正式包通过 `.github/workflows/release.yml` 发布：打 `v<version>` 标签后，工作流会运行检查、构建 arm64 DMG、为安装包做 EdDSA 签名并生成 appcast，然后创建 GitHub Release。
 
 - 版本与构建号在 `cmd/ecopaste/nsgo.yaml`：`version` 与 `build_number` 必须一起递增。
+- 发布说明由 `CHANGELOG.md` 与 `CHANGELOG.zh-CN.md` 生成，不再维护 `docs/releases/*.md`；发布前把对应版本的 `Unreleased` / `未发布` 改为实际日期。
+- 校验双语条目：`python3 scripts/check-changelog-sync.py`。
+- GitHub Release 正文：`scripts/release-notes.sh --tag v<version> --mode github --assets-dir cmd/ecopaste/build/releases`，双语 Changelog 后会追加实际构建产物的下载区。
+- 本地生成 appcast 更新说明：`scripts/release-notes.sh --tag v<version> --mode appcast`，再运行 `NSGO_UPDATES_KEY=... nsgo build -release-notes build/appcast-notes.md cmd/ecopaste`。
 - Sparkle 私钥只存放在 GitHub Actions secret `NSGO_UPDATES_KEY`，不要写入仓库。
-- 本地生成 appcast：`NSGO_UPDATES_KEY=... nsgo build -release-notes docs/releases/<version>.md cmd/ecopaste`。
 
 ## License
 

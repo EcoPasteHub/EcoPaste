@@ -1,4 +1,4 @@
-.PHONY: help dev build build-dev check fmt vet test race verify
+.PHONY: help dev build build-dev check fmt vet test race changelog verify
 
 DEV_ID := com.ayangweb.eco-paste.dev
 DEV_OUTPUT := build/dev
@@ -14,7 +14,8 @@ help:
 	@echo "  vet     静态分析"
 	@echo "  test    运行 Go 单元测试"
 	@echo "  race    并发、剪贴板监听、数据库 worker 改动后运行"
-	@echo "  verify  本地提交前完整检查（fmt + vet + test）"
+	@echo "  changelog 校验中英文 Changelog 结构与链接一致"
+	@echo "  verify  本地提交前完整检查（changelog + fmt + vet + test）"
 
 dev:
 	nsgo dev -id $(DEV_ID) cmd/ecopaste
@@ -41,4 +42,7 @@ test:
 race:
 	go test -race ./...
 
-verify: fmt vet test
+changelog:
+	python3 scripts/check-changelog-sync.py
+
+verify: changelog fmt vet test

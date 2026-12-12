@@ -15,6 +15,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
 
+      - name: Check bilingual changelog
+        run: python3 scripts/check-changelog-sync.py
+
       - uses: actions/setup-go@v7.1.0
         with:
           go-version-file: go.mod
