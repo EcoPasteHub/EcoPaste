@@ -6,7 +6,7 @@
 
 ## 1. 执行原则
 
-1. **按新项目交付。** 应用不迁移、导入或清理低于 2.0.0 的数据，用户自行清理旧配置与目录。
+1. **按新项目交付。** 已发布的 1.x 数据由启动时一次性静默导入进入 2.0；2.0 内部开发数据和其他历史格式不迁移、不导入、不清理。详见 [20-legacy-data-migration.md](./20-legacy-data-migration.md)。
 2. **单运行时目标。** 长期架构只保留 Go 进程；不采用 Rust sidecar、Rust staticlib + cgo、或 Tauri 内嵌 NSGo。
 3. **历史可查阅。** 旧工程统一从上述历史分支和 git history 查阅；当前分支只维护 Go/NSGo 构建。
 4. **UI 原生优先。** NSGo 负责窗口结构、状态、布局和事件编排；可见控件与系统交互优先使用 AppKit。
@@ -137,7 +137,7 @@ internal/native/macos/
 3. `internal/database`：
    - `modernc.org/sqlite`，WAL、foreign_keys、busy timeout。
    - 在空数据库中原子初始化基线 schema，用 SQLite `user_version` 标记版本。
-   - 来源应用权限表 `clipboard_app_permissions`（`mode` + `origin`）保存默认与用户选择；启动时只种子写入系统默认权限，不迁移旧 settings 规则，设置列表按权限记录和运行状态过滤。
+   - 来源应用权限表 `clipboard_app_permissions`（`mode` + `origin`）保存默认与用户选择；启动时只种子写入系统默认权限。1.x `filters.excludedAppIds` 由一次性导入写入用户记录，不迁移其他旧 settings 规则；设置列表按权限记录和运行状态过滤。
 4. `internal/keystroke`：
    - `CGEvent` 发送 ⌘V。
    - 粘贴前 hide 或 resign key；固定窗口粘贴后恢复 key。
@@ -279,7 +279,7 @@ internal/native/macos/
    - `.tmp` + rename 原子写。
    - 7 个偏好 Tab 的设置项、搜索、高亮定位。
 2. 引导：
-   - 产品调整：macOS 首版不提供首启引导浮层、旧版导入步骤和 `internal/onboarding` 包，冷启动直接进入日常使用。
+   - 产品调整：macOS 首版不提供首启引导浮层、旧版导入步骤和 `internal/onboarding` 包，冷启动直接进入日常使用；1.x 数据在启动阶段静默迁移，不进入引导 UI。
    - 2.0.0 的设置模型不含 `onboarding` 及相关字段。
    - 权限缺失在粘贴动作与设置“权限”页提示，快捷键/排除应用/备份恢复分别由设置页和备份导入承担。
 3. 权限：
@@ -418,7 +418,7 @@ nsgo build
 
 回滚方式：
 
-1. 保留旧 Tauri 应用与数据目录不动。
+1. 保留 `state/legacy-backup` 中的旧库与 `settings.legacy-*.json`，必要时把 `db-original` 恢复到数据目录。
 2. 删除开发版独立数据目录，重新从夹具开始。
 3. 回退到上一阶段 commit/tag。
 4. 记录失败场景到 `05-risk-register.md` 和对应任务，不靠口头记忆。

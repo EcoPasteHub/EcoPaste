@@ -3,7 +3,7 @@
 > 快照范围：迁移前 `master` 工作区，`package.json` 1.1.0，Tauri v2，Rust 侧约 22,580 行，前端约 20,687 行。
 > 本文只描述代码中已经存在的行为，不把 README 或设计意图当成已实现能力。
 > 本文描述迁移前架构；旧代码路径均相对于 [pre-refactor-tauri-v2](https://github.com/ayangweb/EcoPaste/tree/pre-refactor-tauri-v2) 历史分支，当前工作区不再保留旧栈源码。
-> 历史快照中的数据格式和验收要求仅供参考；2.0.0 不兼容这些格式，当前规则见 [AGENTS.md](../../AGENTS.md#51-版本兼容策略)。
+> 历史快照中的数据格式和验收要求仅供参考；2.0.0 仅对已发布 1.x 提供一次启动导入，其他历史格式不兼容。当前规则见 [AGENTS.md](../../AGENTS.md#51-版本兼容策略)，实现见 [20-legacy-data-migration.md](./20-legacy-data-migration.md)。
 
 ## 1. 总体结构
 
@@ -79,7 +79,7 @@ EcoPaste 当前是典型的 Tauri v2 双进程/多 WebView 结构：
 | `pages/Clipboard/` | 剪贴板主窗口：搜索、分类、分组、虚拟列表、卡片、快捷动作、预览控制 | 视觉与交互参考，代码重写为 AppKit |
 | `pages/Preview/` | 独立预览窗：几何、测量、动画、内容渲染 | 交互参考，重写为 AppKit 面板 |
 | `pages/Preference/` | 偏好设置：schema、搜索、控件、存储、备份、权限、更新、诊断 | 设置项与文案保留为需求，控件重写为 AppKit |
-| `pages/Onboarding/` | 欢迎、权限、快捷键、忽略应用、旧版导入、完成 | 2.0.0 不保留首启引导与旧版导入，仅作历史参考 |
+| `pages/Onboarding/` | 欢迎、权限、快捷键、忽略应用、旧版导入、完成 | 2.0.0 不保留首启引导；1.x 数据改在启动阶段静默导入，不进入引导 UI |
 | `pages/ContextMenu/` | Windows 失焦右键菜单窗 | macOS 不需要，保留参考 |
 | `pages/Update/` | 更新窗口 | 需要重新设计为 Sparkle 交互 |
 | `components/` | 通用 UI 组件、图标、快捷键录制、组图标 | 大部分不复用 |
@@ -150,7 +150,7 @@ EcoPaste 当前是典型的 Tauri v2 双进程/多 WebView 结构：
 | 资源目录 | `core/paths.rs` | `resources/clipboard-images/{origin,thumbnails}`、`app-icons`、`file-icons` |
 | 存储占用 | `get_storage_usage` | total/database/resources/settings 分项 |
 | 缓存清理 | `clean_resource_cache` | 删除未被 DB 引用的图片/应用图标/文件图标 |
-| 旧版数据导入 | `commands/onboarding.rs` | 迁移前的 v0.6 导入实现；2.0.0 不提供旧数据导入 |
+| 旧版数据导入 | `commands/onboarding.rs` | 迁移前的 v0.6 导入实现；2.0.0 改为启动时一次性导入已发布 1.x 数据，见 [20-legacy-data-migration.md](./20-legacy-data-migration.md) |
 
 ### 3.3 内容识别与预览
 
@@ -437,7 +437,7 @@ window://visibility
 7. **macOS panel 的 key window 语义**：粘贴前必须 hide 或 resign key，等 50ms 再发 ⌘V；固定窗口还要 restore key。
 8. **窗口轻量化会销毁 WebView**：偏好/更新等窗口有 pending slot 和重建机制；原生窗口不需要 WebView 重建，但事件时序仍需重新设计。
 9. **右键菜单不是前端组件**：macOS 用 `muda` NSMenu，Windows 用独立 webview 窗；迁移到 NSMenu 后，动作执行仍在业务层。
-10. **备份/设置/数据库是 2.0.0 的数据契约**：不是内部实现细节。发布前直接维护当前定义，不兼容任何 2.0.0 之前的版本；发布后才按实际变更提供迁移或兼容。
+10. **备份/设置/数据库是 2.0.0 的数据契约**：不是内部实现细节。发布前直接维护当前定义；已发布 1.x 通过一次性导入进入 2.0，2.0 内部及之后版本才按实际变更提供迁移或兼容。
 
 ## 7. 迁移视角下的模块优先级
 

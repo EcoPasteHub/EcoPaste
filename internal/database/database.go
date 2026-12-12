@@ -23,8 +23,9 @@ type DB struct {
 	sql *sql.DB
 }
 
-// schemaVersion is the 2.0.0 baseline. Pre-2.0.0 databases are rejected
-// instead of migrated; the initial schema is created complete.
+// schemaVersion is the 2.0.0 baseline. A released 1.x database is imported
+// into a fresh 2.0.0 database at startup; Open itself only accepts an empty
+// database or the current schema.
 const schemaVersion = 2
 
 // Open opens the clipboard database, initializing a new database when empty.

@@ -187,7 +187,7 @@ NSGo 是一个 **Go 原生 UI 引擎**，不是 Tauri 的前端替代品：
 | 拖出 | NSGo 无 | `NSDraggingSession`，文件/图片/文本；保留现有 128pt 预览图策略 |
 | 粘贴模拟 | NSGo 无 | `CGEvent` ⌘V；检查 `AXIsProcessTrustedWithOptions` |
 | 权限检查 | NSGo 无 macOS 权限服务 | `ApplicationServices`（辅助功能）、`NSFileManager`/TCC（完全磁盘访问）、`SMAppService`（自启） |
-| 旧版导入 | 产品调整 | 2.0.0 不导入旧版数据目录或备份 |
+| 旧版导入 | 产品调整 | 2.0.0 启动时一次性静默导入已发布 1.x 的数据库与设置；图片、图标原地复用；旧 `.ecopastebak`、窗口状态不导入 |
 | 备份加密 | Go 标准库可做 | `archive/zip` + `golang.org/x/crypto/argon2` + `chacha20poly1305` |
 | 更新 appcast | Sparkle 使用独立格式 | 新建 2.0.0 发布链路 |
 | 日志 | NSGo 无统一日志 | 标准 `log` bridge + `slog` JSON 结构化输出，默认 Error；支持 All/Error/Warn/Info/Debug 级别；有界异步写入、写入前脱敏、lumberjack 5 MB 轮转压缩并最多保留 20 个归档；内部固定保留 14 天，启动时及每小时清理过期归档和崩溃日志；runtime 崩溃输出独立落到 `<data_root>/logs/ecopaste-crash-*.log`；高级设置支持级别和打开日志目录 |
@@ -441,7 +441,7 @@ SQLite + resources + settings
 
 ### 7.5 状态与持久化边界
 
-- **SQLite**：历史、分组、来源应用元数据、来源应用权限、文件图标缓存。唯一业务数据源。`clipboard_app_permissions` 以 `mode` + `origin` 保存每个已配置应用的处理方式；`origin` 区分应用初始化写入的 `system` 默认与用户主动选择的 `user`，选择「不限制」只更新记录，不删除。启动时写入 macOS 密码管理类默认权限；Settings 不读写来源应用权限，2.0.0 之前写在 `settings.json` 的规则不迁移、不识别。
+- **SQLite**：历史、分组、来源应用元数据、来源应用权限、文件图标缓存。唯一业务数据源。`clipboard_app_permissions` 以 `mode` + `origin` 保存每个已配置应用的处理方式；`origin` 区分应用初始化写入的 `system` 默认与用户主动选择的 `user`，选择「不限制」只更新记录，不删除。启动时写入 macOS 密码管理类默认权限；1.x `filters.excludedAppIds` 通过一次性导入写入用户 `blockCapture` 记录，其他旧设置规则不迁移、不识别。Settings 不读写来源应用权限。
 - **settings.json**：用户偏好。Go struct + JSON patch，保持 camelCase；不再保存来源应用权限。设置列表只展示已有权限记录的应用与当前正在运行的应用（排除 EcoPaste 自身），应用退出且没有保留配置时在下一次刷新中消失。
 - **NSGo signals**：当前窗口的 UI 状态（搜索词、选中项、滚动位置、加载状态）。
 - **`core.Storage`**：只放小型 UI 状态（如上次窗口选择），不要放历史。

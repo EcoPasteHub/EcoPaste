@@ -45,6 +45,7 @@ func loadStorage(app *core.Scope) (*storage.Paths, *settings.Store, *storage.Win
 	} else if applied {
 		slog.Info("imported backup", "module", "app.startup", "items", result.Items)
 	}
+	prepareLegacyStorage(context.Background(), paths)
 	slog.Info("application storage ready", "module", "app.startup")
 
 	var windowState *storage.WindowState
