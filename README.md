@@ -20,7 +20,7 @@ EcoPaste **2.0.0** 使用 **Go + NSGo + AppKit** 全新开发，旧 Tauri 项目
 
 ## 目标
 
-- 当前阶段只支持 macOS。
+- 当前阶段只支持 macOS，同时构建 Apple Silicon（arm64）与 Intel（x86_64）。
 - UI 使用 AppKit 原生控件与系统能力。
 - NSGo 负责应用结构、状态、布局和事件编排。
 - 保留剪贴板、历史、搜索、分组、收藏、置顶、备注、图片/文件、备份等核心能力。
@@ -32,7 +32,7 @@ EcoPaste **2.0.0** 使用 **Go + NSGo + AppKit** 全新开发，旧 Tauri 项目
 
 ```bash
 CGO_ENABLED=0 go install github.com/nsgo-dev/nsgo/cmd/nsgo@v0.5.0
-nsgo check cmd/ecopaste
+nsgo check -target macos_arm64,macos_x64 cmd/ecopaste
 nsgo dev -id com.ayangweb.eco-paste.dev cmd/ecopaste
 nsgo build -id com.ayangweb.eco-paste.dev -output build/dev cmd/ecopaste
 ```
@@ -45,7 +45,7 @@ nsgo build -id com.ayangweb.eco-paste.dev -output build/dev cmd/ecopaste
 
 ## 发布
 
-正式包通过 `.github/workflows/release.yml` 发布：打 `v<version>` 标签后，工作流会运行检查、构建 arm64 DMG、为安装包做 EdDSA 签名并生成 appcast，然后创建 GitHub Release。
+正式包通过 `.github/workflows/release.yml` 发布：打 `v<version>` 标签后，工作流会运行检查、构建 Apple Silicon（arm64）与 Intel（x86_64）DMG、为安装包做 EdDSA 签名并生成 appcast，然后创建 GitHub Release。
 
 - 版本与构建号在 `cmd/ecopaste/nsgo.yaml`：`version` 与 `build_number` 必须一起递增。
 - 发布说明由 `CHANGELOG.md` 与 `CHANGELOG.zh-CN.md` 生成，不再维护 `docs/releases/*.md`；发布前把对应版本的 `Unreleased` / `未发布` 改为实际日期。

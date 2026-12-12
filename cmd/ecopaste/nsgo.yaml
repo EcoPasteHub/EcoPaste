@@ -11,7 +11,7 @@ dev:
 
 build:
   output: build
-  targets: [macos_arm64]
+  targets: [macos_arm64, macos_x64]
 
 release:
   github: ayangweb/EcoPaste

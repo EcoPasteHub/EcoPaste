@@ -27,7 +27,7 @@ build:
 	nsgo build cmd/ecopaste
 
 check:
-	nsgo check cmd/ecopaste
+	nsgo check -target macos_arm64,macos_x64 cmd/ecopaste
 
 fmt:
 	@files="$$(git ls-files --cached --others --exclude-standard '*.go')"; \

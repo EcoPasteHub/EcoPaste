@@ -8,7 +8,7 @@
 
 EcoPaste 2.0.0 是使用 **Go + NSGo + AppKit** 开发的全新 macOS 项目。旧 Tauri/Rust/React 项目仅作功能与实现参考。
 
-- **当前只支持 macOS。** 新架构不新增 Windows/Linux 代码、依赖、构建产物或兼容承诺。
+- **当前只支持 macOS（Apple Silicon 与 Intel）。** 新架构不新增 Windows/Linux 代码、依赖、构建产物或兼容承诺。
 - 仓库不保留旧栈源码；需要参考旧实现时查阅 [pre-refactor-tauri-v2](https://github.com/ayangweb/EcoPaste/tree/pre-refactor-tauri-v2)。
 - 不恢复 `legacy/`、`src/`、`src-tauri/` 或 Cargo/Tauri 配置。
 - 旧行为可从上述历史分支、git history 和迁移文档查阅，不能作为兼容要求。
@@ -242,7 +242,7 @@ internal/i18n/             # 文案目录
 - 引入依赖前评估：
   - 维护活跃度与发布节奏；
   - License 是否允许分发；
-  - macOS/arm64 支持；
+  - macOS Apple Silicon 与 Intel 支持；
   - 是否需要 CGO；
   - 安全记录与传递依赖；
   - 能否被薄封装替换。
@@ -406,6 +406,7 @@ python3 scripts/check-changelog-sync.py
 - GitHub Release 使用 `--mode github --assets-dir cmd/ecopaste/build/releases`：英文 Changelog → 英文下载区 → `<hr>` → 中文 Changelog → 中文下载区。
 - appcast 使用 `--mode appcast`：只输出双语 Changelog，不包含下载区，作为 `nsgo build -release-notes` 的输入。
 - 下载区标题固定为 `Download based on your OS:` / `根据你的操作系统下载：`，表头随语言本地化：`| OS | Download |` / `| 操作系统 | 下载 |`，每行只列实际构建出的安装包。
+- 同一操作系统的多个架构（如 macOS 的 Apple Silicon 与 Intel）在同一行用 `<br>` 并列，不虚构未构建的架构。
 - 安装包 badge 必须链接到 `https://github.com/<repo>/releases/download/v<version>/<asset>`；不得虚构不存在的安装包、架构或下载链接。
 - 发布工作流在打 tag 后调用脚本；脚本会拒绝仍标记为 `Unreleased` / `未发布` 的版本，必须先更新 Changelog 状态。
 

@@ -36,7 +36,7 @@ jobs:
         run: go test ./...
 
       - name: NSGo check
-        run: nsgo check cmd/ecopaste
+        run: nsgo check -target macos_arm64,macos_x64 cmd/ecopaste
 
       - name: Build development app
         run: nsgo build -id com.ayangweb.eco-paste.dev -output build/dev cmd/ecopaste

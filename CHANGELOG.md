@@ -62,7 +62,7 @@ EcoPaste 2.0.0 is a native macOS rewrite built with Go, NSGo and AppKit. It repl
 
 ### ⚠️ Upgrade Notice
 
-* EcoPaste 2.0.0 is macOS only and currently ships as an Apple Silicon (arm64) build.
+* EcoPaste 2.0.0 is macOS only and ships as Apple Silicon (arm64) and Intel (x86_64) builds.
 * 2.0.0 is a new compatibility baseline. It does not migrate settings, databases, window state or backups from earlier versions; clean up old data yourself and back up anything you need before installing.
 * The build is ad-hoc signed and not notarized. If macOS blocks the first launch, allow it in System Settings → Privacy & Security → Open Anyway.
 * Accessibility permission is required for pasting, and Full Disk Access is required for image file previews. Grant them when macOS prompts.
