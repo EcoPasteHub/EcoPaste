@@ -64,7 +64,7 @@ EcoPaste 常驻菜单栏，记住你复制过的内容——纯文本、富文�
 - 主题支持 `auto` / 浅色 / 深色，语言支持 `auto` / 简体中文 / English。
 - 自定义数据目录并热切换，查看存储占用，清理未引用的缓存文件。
 - 通过 `.ecopastebak` 备份与恢复：明文 ZIP 或密码加密（Argon2id + XChaCha20-Poly1305），支持合并导入或覆盖导入。
-- 登录启动、全局快捷键录制、权限引导、日志级别与目录，以及 EdDSA 签名的 Sparkle 更新。
+- 登录启动、全局快捷键录制、权限引导、日志目录与诊断信息，以及 EdDSA 签名的 Sparkle 更新。
 
 ## 系统要求
 
@@ -148,7 +148,7 @@ make check       # 对 arm64 与 x64 运行 NSGo 视图、桥接与打包检查
 | `internal/native/macos/` | AppKit/CoreGraphics 桥接（叶子层） |
 | `internal/capture/` | 采集类型与优先级规则 |
 | `internal/clipboard/` | 监听、写回、去重、敏感内容 |
-| `internal/database/` | SQLite schema、版本升级与仓储 |
+| `internal/database/` | SQLite schema 初始化、版本校验与仓储 |
 | `internal/settings/` | 设置模型、patch 合并与持久化 |
 | `internal/backup/` | `.ecopastebak` 导出与导入 |
 | `internal/storage/` | 数据根、图片与图标存储 |

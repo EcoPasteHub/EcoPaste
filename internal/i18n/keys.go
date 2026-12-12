@@ -50,8 +50,6 @@ const (
 	NoticeBackupMerging        = Key("notice.backupMerging")
 	NoticeStorageMeasuring     = Key("notice.storageMeasuring")
 	NoticeCacheCleaning        = Key("notice.cacheCleaning")
-	NoticeHistoryClearing      = Key("notice.historyClearing")
-	NoticeHistoryCleared       = Key("notice.historyCleared")
 	NoticeClipboardReading     = Key("notice.clipboardReading")
 	NoticeClipboardRead        = Key("notice.clipboardRead")
 	NoticeClipboardReadFailed  = Key("notice.clipboardReadFailed")
@@ -197,7 +195,6 @@ const (
 
 	NoteEditTitle    = Key("note.editTitle")
 	NoteEditBody     = Key("note.editBody")
-	NoteDetail       = Key("note.detail")
 	NoteDetailPrefix = Key("note.detailPrefix")
 
 	PreviewImageLabel = Key("preview.imageLabel")

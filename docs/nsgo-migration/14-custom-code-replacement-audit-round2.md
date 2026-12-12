@@ -18,8 +18,8 @@
 | 应用更新 | NSGo updater / Sparkle 集成 | 已全部使用 NSGo，无自定义替代项 |
 | 数据目录 | 自定义 bootstrap manifest、环境分离、身份文件和迁移逻辑；写入用 `renameio` | 保留。NSGo 标准目录不包含多环境和可迁移数据根的设计 |
 | 图片与图标存储 | `internal/storage` 用 BLAKE3 命名，PNG 规范化，AppKit 负责应用/文件图标 | 保留。哈希命名和图标缓存是业务契约 |
-| 日志 | `log/slog` + `lumberjack` 轮转 + `debug.SetCrashOutput` | 保留。级别包含产品自定义的 `all`，崩溃文件位置是排障约定 |
-| 本地化 | `go-i18n/v2` 文案目录 + NSGo locale/catalog 匹配 | 保留。NSGo i18n 负责区域匹配和数字/日期格式，不负责应用文案翻译 |
+| 日志 | `log/slog` + `lumberjack` 轮转 + `debug.SetCrashOutput` | 保留。固定 `error` 级别，崩溃文件位置是排障约定 |
+| 本地化 | `internal/i18n` 嵌套 JSON 文案目录 + NSGo locale/catalog 匹配 | 保留。NSGo i18n 负责区域匹配和数字/日期格式，应用文案由本地目录解析 |
 | 来源应用策略 | `NSWorkspace` 前台应用 + 运行中应用通知 + 自定义权限策略 | 保留。采集瞬间的前台应用必须同步读取，NSGo 的 tracked 值可能滞后 |
 | 粘贴注入 | `internal/keystroke` 用 CGEvent 发送 Cmd+V | 保留。NSGo 没有同步按键注入能力 |
 

@@ -158,7 +158,7 @@
 | ID | 优先级 | 功能 | 现有实现 | NSGo/AppKit 目标 | 状态 | 验证方式 |
 | --- | --- | --- | --- | --- | --- | --- |
 | I-01 | P1 | 前端文案 | `src/locales/zh-CN`、`en-US` | Go i18n 目录，复用文案内容 | 已通过 | 剪贴板面板和偏好设置七个分类均由共享目录提供中英文文案；设置字段、选项、诊断报告、更新入口和结果提示，以及备份/清除/权限弹窗等文案均已接入；`TestHistoryPresentationFollowsLanguage`、`TestFormatDiagnosticReportInEnglish`、`TestGroupValidationFollowsLanguage`、`TestBackupErrorsFollowLanguage` 覆盖英文；2026-12-09 完成全量中英文文案分批审计，Toast 按具体动作结果区分标题，设置、备份、面板、权限、更新和数据目录文案按实际行为本地化，详见 [国际化文案审计](./16-internationalization-copy-audit.md)
-| I-02 | P1 | Rust 侧文案 | `src-tauri/src/i18n/` | go-i18n 嵌套 JSON 文案目录 | 已通过 | `internal/i18n` 使用 `github.com/nicksnyder/go-i18n/v2` 加载内嵌 `locales/zh-CN.json`、`locales/en-US.json`，翻译键按功能模块组织为多层 JSON，由 go-i18n 展平为点分隔消息 ID；覆盖托盘、列表右键、清除/删除确认、备份/存储/缓存/数据目录提示、剪贴板面板、设置与权限弹窗，并按 `appearance.language` 选择；缺失文案回退 zh-CN；`TestCatalogFilesUseNestedObjects`、`TestCatalogsShareEveryKey`、`TestMissingTranslationFallsBackToDefault`、`TestSetLanguageSelectsCatalog`、`TestTfFormatsArguments` |
+| I-02 | P1 | Rust 侧文案 | `src-tauri/src/i18n/` | 本地嵌套 JSON 文案目录 + NSGo catalog | 已通过 | `internal/i18n` 直接解析内嵌 `locales/zh-CN.json`、`locales/en-US.json`，翻译键按功能模块组织为多层 JSON 并展平为点分隔键；语言标签匹配使用 NSGo catalog，不再依赖 `go-i18n`；覆盖托盘、列表右键、清除/删除确认、备份/存储/缓存/数据目录提示、剪贴板面板、设置与权限弹窗，并按 `appearance.language` 选择；缺失文案回退 zh-CN；`TestCatalogFilesUseNestedObjects`、`TestCatalogsShareEveryKey`、`TestMissingTranslationFallsBackToDefault`、`TestSetLanguageSelectsCatalog`、`TestTfFormatsArguments` |
 | I-03 | P1 | 语言切换 | `appearance.language` | 原生菜单/设置切换，原地响应式更新 | 已通过 | 设置“通用”页语言下拉写入 `appearance.language` 后，通过 NSGo Signal 更新语言状态；设置窗口标题、页签、表单标签/选项、面板工具栏/分类/列表行在原地更新，不关闭或重建窗口；真机中英文与跟随系统往返验证，窗口编号保持不变，托盘菜单、面板、设置与清空/备份弹窗文案同步切换；`TestSettingsModelAppliesLanguage` |
 | I-04 | P2 | 系统本地化 | 部分系统菜单 | AppKit 本地化角色项 + 系统语言识别 | 已通过 | `appearance.language=auto` 为默认值，读取 `NSGlobalDomain` 的 `AppleLanguages`（避免 `NSLocale.preferredLanguages` 带入应用级语言覆盖），无法读取时回退 `NSLocale.systemLocale`；匹配 zh-CN/en-US，无法匹配时回退 zh-CN；`internal/menu` 提供“应用/编辑/窗口”原生菜单与角色项，语言切换时重建菜单栏但不重建窗口；`TestResolveLanguageUsesSystemForAuto`、`TestApplicationBuildsLocalizedMenuBar`、`TestApplicationUsesRoleLabels`、`TestApplicationSettingsItem`；真机中英文往返验证关于/设置/隐藏/退出、撤销/重做/剪切/复制/粘贴/全选、最小化/缩放/全屏/关闭均随系统语言更新，设置项可从菜单打开偏好窗口 |
 
@@ -242,7 +242,7 @@
 | 剪贴板 | 大小限制、表示优先级、来源应用处理模式 |
 | 交互 | 面板打开位置与初始选择、搜索、复制/粘贴操作、预览、右键菜单与快捷键 |
 | 数据 | 排序、历史保留和数量、敏感内容策略、删除规则、数据目录与备份恢复 |
-| 系统 | macOS 权限、诊断信息、日志级别与日志目录 |
+| 系统 | macOS 权限、诊断信息与日志目录 |
 | 关于 | 版本、更新检查、项目链接、设置重置 |
 
 原先混在“通用/界面/高级”的设置按功能场景拆开；应用过滤与采集规则合并到“剪贴板”，历史生命周期及存储/备份归入“数据”。导航仍使用统一的七个图标按钮布局，并为中英文提供一致分类名。`TestEveryScalarSettingBelongsToOneCategory` 覆盖全部原生标量字段的唯一分类，`TestSettingsPagesMatchNavigation` 检查导航和页面一一对应；设置字段的读写路径不变。

@@ -50,8 +50,7 @@ func setRowIconHintDigit(cell objc.ID, digit string) {
 }
 
 // applyRowIconHint shows or hides one cell's digit badge. While shown the app
-// icon is hidden so the badge takes its place, matching the legacy KeyHint
-// overlay.
+// icon is hidden so the badge takes its place.
 func applyRowIconHint(cell objc.ID, active bool) {
 	badge := rowHintBadge(cell)
 	icon := viewWithTag(cell, rowIconTag)

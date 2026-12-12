@@ -88,7 +88,6 @@ const (
 
 // Query filters one page of history.
 type Query struct {
-	Kind     *Kind
 	GroupID  *string
 	Filter   string
 	Favorite *bool
@@ -260,10 +259,6 @@ func filterSQL(q Query) (string, []any) {
 	case "url", "email", "color", "path":
 		clauses = append(clauses, "clipboard_items.kind = ? AND clipboard_items.sub_kind = ?")
 		args = append(args, string(KindText), q.Filter)
-	}
-	if q.Kind != nil {
-		clauses = append(clauses, "clipboard_items.kind = ?")
-		args = append(args, *q.Kind)
 	}
 	if q.GroupID != nil {
 		clauses = append(clauses, "clipboard_items.group_id = ?")

@@ -85,7 +85,7 @@
 
 ### 10. i18n 目录、更新、菜单与托盘
 
-**保留。** `internal/i18n` 的消息目录仍由 `go-i18n` 加载和格式化；本轮只把“语言标签匹配”换成 NSGo CLDR，不替换翻译目录、回退和运行期缓存。`internal/update` 已使用 `core.CheckForUpdates` / `UpdaterStatus`，`internal/menu` 已使用 `desktop.MenuItem` / `locales.In`，`internal/app/tray_setup.go` 已使用 `desktop.TrayOptions`（含 `Template` 模板图）；这些没有重复实现。
+**保留。** `internal/i18n` 直接解析本地嵌套 JSON 文案目录，语言标签匹配使用 NSGo CLDR；`go-i18n` 依赖已移除，不需要额外翻译库。`internal/update` 已使用 `core.CheckForUpdates` / `UpdaterStatus`，`internal/menu` 已使用 `desktop.MenuItem` / `locales.In`，`internal/app/tray_setup.go` 已使用 `desktop.TrayOptions`（含 `Template` 模板图）；这些没有重复实现。
 
 ### 11. 应用编排与 UI 视图
 

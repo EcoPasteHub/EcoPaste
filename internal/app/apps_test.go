@@ -366,8 +366,12 @@ func TestAppRegistryResetRestoresSeededDefaults(t *testing.T) {
 	if len(permissions) != len(sourceapp.Defaults()) {
 		t.Fatalf("permissions after reset = %+v", permissions)
 	}
+	defaultModes := make(map[string]sourceapp.Mode)
+	for _, permission := range sourceapp.Defaults() {
+		defaultModes[permission.AppID] = permission.Mode
+	}
 	for _, permission := range permissions {
-		if permission.Origin != sourceapp.OriginSystem || permission.Mode != sourceapp.DefaultMode(permission.AppID) {
+		if permission.Origin != sourceapp.OriginSystem || permission.Mode != defaultModes[permission.AppID] {
 			t.Errorf("reset permission = %+v", permission)
 		}
 	}

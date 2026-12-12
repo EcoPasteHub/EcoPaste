@@ -44,13 +44,3 @@ func settingsOptionText(option settingsOption) string {
 	}
 	return option.Title
 }
-
-func settingsTextValue(value any) string {
-	switch text := value.(type) {
-	case i18n.Key:
-		return i18n.T(text)
-	case string:
-		return text
-	}
-	return ""
-}

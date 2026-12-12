@@ -6,7 +6,6 @@ import (
 	"io"
 	"log"
 	"log/slog"
-	"math"
 	"os"
 	"path/filepath"
 	"runtime/debug"
@@ -20,20 +19,8 @@ const (
 	maxQueueEntries = 512
 )
 
-// Level is the minimum severity written by the application's structured logger.
-type Level string
-
-const (
-	LevelAll   Level = "all"
-	LevelError Level = "error"
-	LevelWarn  Level = "warn"
-	LevelInfo  Level = "info"
-	LevelDebug Level = "debug"
-)
-
 // Logger owns the application's bounded asynchronous log pipeline.
 type Logger struct {
-	level             *slog.LevelVar
 	rotating          *rotatingWriter
 	async             *asyncWriter
 	previous          *slog.Logger
@@ -51,8 +38,8 @@ var activeLogger struct {
 	active *Logger
 }
 
-// Open starts structured, redacted file logging in dir. The standard log
-
+// Open starts structured, redacted file logging in dir at error level and
+// redirects the standard log package to the same handler.
 func Open(dir string) (*Logger, error) {
 	activeLogger.Lock()
 	if activeLogger.active != nil {
@@ -75,18 +62,6 @@ func Open(dir string) (*Logger, error) {
 	return logger, nil
 }
 
-// Configure updates the active logger when settings change outside the
-// preferences view, such as during a backup merge.
-func Configure(level Level) error {
-	activeLogger.Lock()
-	logger := activeLogger.active
-	activeLogger.Unlock()
-	if logger == nil || logger.level == nil {
-		return nil
-	}
-	return logger.SetLevel(level)
-}
-
 func open(dir string) (*Logger, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return nil, fmt.Errorf("create log directory: %w", err)
@@ -95,12 +70,9 @@ func open(dir string) (*Logger, error) {
 	if err := rotating.configure(); err != nil {
 		return nil, err
 	}
-	level := &slog.LevelVar{}
-	level.Set(slog.LevelError)
 	output := &redactingWriter{dst: bestEffortTee{writers: []io.Writer{os.Stderr, rotating}}}
 	async := newAsyncWriter(maxQueueEntries, output)
 	logger := &Logger{
-		level:             level,
 		rotating:          rotating,
 		async:             async,
 		previous:          slog.Default(),
@@ -113,42 +85,12 @@ func open(dir string) (*Logger, error) {
 		slog.Error("remove expired log files", "module", "logging", "error", err)
 	}
 	logger.rotating.startCleanup()
-	handler := slog.NewJSONHandler(async, &slog.HandlerOptions{Level: level, AddSource: true})
+	handler := slog.NewJSONHandler(async, &slog.HandlerOptions{Level: slog.LevelError, AddSource: true})
 	slog.SetDefault(slog.New(handler))
 	log.SetOutput(standardLogWriter{logger: slog.Default()})
 	log.SetFlags(log.Lshortfile)
 	log.SetPrefix("")
 	return logger, nil
-}
-
-// SetLevel changes the minimum severity immediately.
-func (l *Logger) SetLevel(level Level) error {
-	if l == nil {
-		return errors.New("logger is not available")
-	}
-	value, err := parseLevel(level)
-	if err != nil {
-		return err
-	}
-	l.level.Set(value)
-	return nil
-}
-
-func parseLevel(level Level) (slog.Level, error) {
-	switch level {
-	case LevelAll:
-		return slog.Level(math.MinInt), nil
-	case LevelError:
-		return slog.LevelError, nil
-	case LevelWarn:
-		return slog.LevelWarn, nil
-	case LevelInfo:
-		return slog.LevelInfo, nil
-	case LevelDebug:
-		return slog.LevelDebug, nil
-	default:
-		return 0, fmt.Errorf("invalid log level %q", level)
-	}
 }
 
 // Directory returns the active log directory.

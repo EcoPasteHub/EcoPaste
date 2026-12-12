@@ -62,7 +62,7 @@ EcoPaste 当前是典型的 Tauri v2 双进程/多 WebView 结构：
 | `tray/` | 托盘图标与菜单、暂停监听、检查更新、重启、退出 | 保留行为，改用 NSGo tray/NSMenu |
 | `menu/` | 列表项右键菜单；macOS muda，Windows 独立菜单窗 | 保留菜单结构，改用 NSMenu |
 | `drag_out/` | 文件/图片/文本拖出到外部应用 | 核心系统能力，必须重写为 AppKit `NSDraggingSession` |
-| `backup/` | `.ecopastebak` 明文 ZIP / 加密容器、导入导出 | 核心数据契约，必须字节级兼容 |
+| `backup/` | `.ecopastebak` 明文 ZIP / 加密容器、导入导出 | 当前格式由本仓库唯一维护，只支持 2.0.0 导出包，不读取旧版备份 |
 | `i18n/` | Rust 侧用户可见文案（托盘、菜单、命令 toast） | 迁移为 Go 文案目录 |
 | `autostart/` | macOS LaunchAgent / Windows 注册表与提权 | 保留行为，改用 NSGo `SetLaunchAtLogin` |
 | `keystroke/` | 模拟粘贴（macOS CGEvent / Windows SendInput） | 必须重写为 AppKit/CoreGraphics |
@@ -79,7 +79,7 @@ EcoPaste 当前是典型的 Tauri v2 双进程/多 WebView 结构：
 | `pages/Clipboard/` | 剪贴板主窗口：搜索、分类、分组、虚拟列表、卡片、快捷动作、预览控制 | 视觉与交互参考，代码重写为 AppKit |
 | `pages/Preview/` | 独立预览窗：几何、测量、动画、内容渲染 | 交互参考，重写为 AppKit 面板 |
 | `pages/Preference/` | 偏好设置：schema、搜索、控件、存储、备份、权限、更新、诊断 | 设置项与文案保留为需求，控件重写为 AppKit |
-| `pages/Onboarding/` | 欢迎、权限、快捷键、忽略应用、旧版导入、完成 | 流程保留，UI 重写 |
+| `pages/Onboarding/` | 欢迎、权限、快捷键、忽略应用、旧版导入、完成 | 2.0.0 不保留首启引导与旧版导入，仅作历史参考 |
 | `pages/ContextMenu/` | Windows 失焦右键菜单窗 | macOS 不需要，保留参考 |
 | `pages/Update/` | 更新窗口 | 需要重新设计为 Sparkle 交互 |
 | `components/` | 通用 UI 组件、图标、快捷键录制、组图标 | 大部分不复用 |
@@ -150,7 +150,7 @@ EcoPaste 当前是典型的 Tauri v2 双进程/多 WebView 结构：
 | 资源目录 | `core/paths.rs` | `resources/clipboard-images/{origin,thumbnails}`、`app-icons`、`file-icons` |
 | 存储占用 | `get_storage_usage` | total/database/resources/settings 分项 |
 | 缓存清理 | `clean_resource_cache` | 删除未被 DB 引用的图片/应用图标/文件图标 |
-| 旧版数据导入 | `commands/onboarding.rs` | 扫描 v0.6 `history` 表与 `images/`，按普通/收藏选择性导入 |
+| 旧版数据导入 | `commands/onboarding.rs` | 迁移前的 v0.6 导入实现；2.0.0 不提供旧数据导入 |
 
 ### 3.3 内容识别与预览
 
@@ -460,7 +460,7 @@ window://visibility
 - 前端：`pnpm lint`、`pnpm tsc`；没有前端测试 runner。
 - CI：`.github/workflows/pr-check.yml` 分前端/Rust 两条；release/nightly 走 Tauri 打包。
 - 迁移后必须新增：
-  - 数据兼容测试（用真实 DB 副本打开、查询、写入、FTS、备份导入导出）。
+  - 数据契约测试（用 2.0.0 新建库验证打开、查询、写入、FTS、备份导入导出）。
   - 剪贴板格式矩阵测试（plain/HTML/RTF/image/files + 多格式同时存在）。
   - AppKit 组件测试（`nsgotest` + 人工 UI 验收）。
-  - 备份格式 round-trip（明文/加密，与旧版文件互操作）。
+  - 备份格式 round-trip（明文/加密，在 2.0.0 内往返一致）。

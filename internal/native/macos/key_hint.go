@@ -4,11 +4,10 @@ package macos
 
 import "github.com/ebitengine/purego/objc"
 
-// Command-hold shortcut hints mirror the legacy KeyHint component: while the
-// user holds Command, toolbar icon buttons and the first ten history cards show
-// their Command key on a small dark badge. Each badge is an absolutely placed
-// subview, so it floats over the icon without taking layout space; releasing
-// Command hides it again.
+// Command-hold shortcut hints: while the user holds Command, toolbar icon
+// buttons and the first ten history cards show their Command key on a small
+// dark badge. Each badge is an absolutely placed subview, so it floats over
+// the icon without taking layout space; releasing Command hides it again.
 //
 // The toolbar letters match the panel's own Command shortcuts and the settings
 // menu item (Command-,); history cards show the digits of Command-1..Command-0.

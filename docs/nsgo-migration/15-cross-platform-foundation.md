@@ -30,7 +30,7 @@
 | 设置与存储 | 当前格式、patch/merge、哈希资源路径、图片缩放和清理通用 | 保留；构建身份、系统根目录和文件原子替换另有平台边界，见下文 |
 | 备份 | 标准库 ZIP、x/crypto 加密与应用容器契约，无原生 UI 依赖 | 保留通用格式和流程，文件选择器/密码输入留原生层 |
 | 日志与缓存 | slog/lumberjack、异步队列、保留策略、有界缓存 | 已复用成熟库；其余为产品策略和资源所有权，不为减少行数替换 |
-| 国际化 | go-i18n 消息目录 + NSGo locale/catalog | 已复用成熟方案，保留 |
+| 国际化 | NSGo locale/catalog + 本地嵌套 JSON 文案目录 | 已复用成熟方案，不引入额外翻译库 |
 | 菜单/托盘/主题/更新 | 已接入 NSGo desktop/core 服务，macOS 更新由 Sparkle 负责 | 保留当前接入；平台自己的菜单角色、图标与更新 UI 不提前泛化 |
 | 面板/预览/设置 UI | NSGo 窗口壳 + NSPanel、NSTableView、NSPopover、原生控件、统一 Transition | 保留 macOS 原生渲染；未来 renderer 复用业务和数据契约，不共享 AppKit 视图 |
 | 权限、粘贴注入、音效 | AX/FDA/TCC、CGEvent Command-V、NSSound | 保留 macOS 特性；即时权限复核与输入注入之间不插入异步查询 |

@@ -1,10 +1,8 @@
 package logging
 
 import (
-	"context"
 	"log"
 	"log/slog"
-	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -75,7 +73,7 @@ func TestRotatingWriterStartsNewFileAtSizeLimit(t *testing.T) {
 	}
 }
 
-func TestLoggerFiltersLevels(t *testing.T) {
+func TestLoggerWritesErrorsAndFiltersBelowThreshold(t *testing.T) {
 	dir := t.TempDir()
 	logger, err := Open(dir)
 	if err != nil {
@@ -84,10 +82,7 @@ func TestLoggerFiltersLevels(t *testing.T) {
 	defer logger.Close()
 
 	slog.Info("filtered info")
-	if err := logger.SetLevel(LevelInfo); err != nil {
-		t.Fatal(err)
-	}
-	slog.Info("visible info", "component", "test.module")
+	slog.Error("visible error", "component", "test.module")
 	if err := logger.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -100,31 +95,9 @@ func TestLoggerFiltersLevels(t *testing.T) {
 	if strings.Contains(text, "filtered info") {
 		t.Errorf("below-threshold message was written: %q", text)
 	}
-	if !strings.Contains(text, `"time":`) || !strings.Contains(text, `"level":"INFO"`) ||
+	if !strings.Contains(text, `"time":`) || !strings.Contains(text, `"level":"ERROR"`) ||
 		!strings.Contains(text, `"source":{`) || !strings.Contains(text, `"component":"test.module"`) {
 		t.Errorf("structured record fields missing: %q", text)
-	}
-}
-
-func TestLoggerAllLevelIncludesLevelsBelowDebug(t *testing.T) {
-	dir := t.TempDir()
-	logger, err := Open(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := logger.SetLevel(LevelAll); err != nil {
-		t.Fatal(err)
-	}
-	slog.Log(context.Background(), slog.Level(math.MinInt+1), "visible custom level")
-	if err := logger.Close(); err != nil {
-		t.Fatal(err)
-	}
-	data, err := os.ReadFile(filepath.Join(dir, logFileName))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(data), "visible custom level") {
-		t.Fatalf("all level filtered a record below debug: %q", data)
 	}
 }
 

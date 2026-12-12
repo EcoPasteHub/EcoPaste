@@ -17,8 +17,8 @@ import (
 const (
 	Extension = "ecopastebak"
 
-	// formatVersion 2 is the 2.0.0 baseline. Version 1 belongs to the removed
-	// pre-2.0.0 app; archives with any other version are rejected, not converted.
+	// formatVersion 2 is the current .ecopastebak format. Any other version is
+	// rejected instead of converted.
 	formatVersion = 2
 )
 

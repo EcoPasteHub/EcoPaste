@@ -79,16 +79,3 @@ func Defaults() []Permission {
 		{AppID: passwordsBundleID, Mode: ModeBlockCapture, Origin: OriginSystem},
 	}
 }
-
-// DefaultMode returns the platform mode for an application before any user
-// override. It is used to describe system defaults, not as a runtime fallback
-// for stored records.
-func DefaultMode(id string) Mode {
-	if runtime.GOOS == "darwin" {
-		switch id {
-		case keychainAccessBundleID, passwordsBundleID:
-			return ModeBlockCapture
-		}
-	}
-	return ModeAllowed
-}

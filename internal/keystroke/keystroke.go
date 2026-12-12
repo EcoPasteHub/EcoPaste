@@ -18,10 +18,9 @@ func (permissionError) Error() string { return i18n.T(i18n.ErrorPastePermission)
 var ErrPermission error = permissionError{}
 
 const (
-	keyV                = 0x09
-	eventFlagCommand    = 1 << 20
-	eventSourceHIDState = 1
-	eventTapHID         = 0
+	keyV             = 0x09
+	eventFlagCommand = 1 << 20
+	eventTapHID      = 0
 )
 
 var (

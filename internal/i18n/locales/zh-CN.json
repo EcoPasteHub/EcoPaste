@@ -282,7 +282,6 @@
     "unpin": "取消置顶"
   },
   "note": {
-    "detail": "备注",
     "detailPrefix": "备注：",
     "editBody": "备注会显示在列表中，也可用于搜索。",
     "editTitle": "编辑备注"
@@ -316,8 +315,6 @@
     "groupRenamed": "分组已重命名",
     "help": "悬停可暂停自动关闭，点击关闭按钮可关闭提示。",
     "historyClearFailed": "清除历史失败",
-    "historyCleared": "剪贴板历史已清除",
-    "historyClearing": "正在清除剪贴板历史…",
     "historyLoadFailed": "加载历史记录失败",
     "imageSaveFailed": "存储图片失败",
     "info": "提示",

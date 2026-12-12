@@ -222,15 +222,15 @@ token 前缀检查改为单遍扫描首字节，不再对 9 个前缀各做一�
 | --- | --- | --- |
 | `github.com/ebitengine/purego` | v0.11.3 | 无 |
 | `github.com/google/renameio/v2` | v2.0.2 | 无 |
-| `github.com/nicksnyder/go-i18n/v2` | v2.7.0 | 无 |
 | `github.com/nsgo-dev/nsgo` | v0.5.0 | 无 |
 | `github.com/nsgo-dev/nsgo-icons-kubai` | v0.1.0 | 无 |
 | `github.com/zeebo/blake3` | v0.3.0 | 无 |
 | `golang.org/x/crypto` | v0.60.0 | 无 |
 | `golang.org/x/image` | v0.48.0 | 无 |
-| `golang.org/x/text` | v0.44.0 | 无 |
 | `gopkg.in/natefinch/lumberjack.v2` | v2.2.1 | 无 |
 | `modernc.org/sqlite` | v1.64.0 | 无 |
+
+2026-12-12 清理移除 `go-i18n` 直接依赖，文案目录改由 `internal/i18n` 解析本地 JSON；`golang.org/x/text` 随之变为间接依赖。
 
 `go list -m -u all` 里出现的 `moego`、`moejs`、`goja`、`esbuild`、`modelcontextprotocol` 等更新项都是 nsgo 的传递依赖，本项目不直接使用，不单独升级。本轮不新增、不移除依赖。
 

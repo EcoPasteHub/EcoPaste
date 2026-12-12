@@ -64,7 +64,7 @@ The app is a native macOS program. AppKit draws the panels, popovers, menus and 
 - Theme `auto` / `light` / `dark`, language `auto` / 简体中文 / English.
 - Custom data directory with live relocation, storage usage breakdown and orphaned cache cleanup.
 - Backup and restore as `.ecopastebak`: plain ZIP or password-protected (Argon2id + XChaCha20-Poly1305), imported by merge or overwrite.
-- Login item, global shortcut recording, permission guidance, log level and folder, and Sparkle updates signed with EdDSA.
+- Login item, global shortcut recording, permission guidance, log folder diagnostics, and Sparkle updates signed with EdDSA.
 
 ## Requirements
 
@@ -148,7 +148,7 @@ Development builds use bundle ID `com.ayangweb.eco-paste.dev` and only read and 
 | `internal/native/macos/` | AppKit/CoreGraphics bridge (leaf layer) |
 | `internal/capture/` | Capture types and priority rules |
 | `internal/clipboard/` | Watcher, write-back, deduplication, sensitive content |
-| `internal/database/` | SQLite schema, schema upgrades and repositories |
+| `internal/database/` | SQLite schema initialization, validation and repositories |
 | `internal/settings/` | Settings model, patch merging, persistence |
 | `internal/backup/` | `.ecopastebak` export and import |
 | `internal/storage/` | Data roots, image and icon storage |

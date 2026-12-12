@@ -16,14 +16,6 @@ import (
 // SummaryMaxChars is the list summary's published limit.
 const SummaryMaxChars = 256
 
-// Capture limits protect storage from unusually large snapshots. They are
-// defaults for new installations and fall back values for older or partial
-// settings files.
-const (
-	defaultMaxTextMB  uint32 = 4
-	defaultMaxImageMB uint32 = 100
-)
-
 // capturePolicy is the representation order and size limits used when turning
 // a snapshot into one history row. Tests may override it through Service.policy.
 type capturePolicy struct {
@@ -32,26 +24,16 @@ type capturePolicy struct {
 	maxImageBytes int64
 }
 
-func defaultCapturePolicy() capturePolicy {
-	return capturePolicy{
-		order:         capture.DefaultOrder(),
-		maxTextBytes:  int64(defaultMaxTextMB) << 20,
-		maxImageBytes: int64(defaultMaxImageMB) << 20,
-	}
-}
-
 func capturePolicyFor(cfg settings.Clipboard) capturePolicy {
-	policy := defaultCapturePolicy()
+	order := capture.DefaultOrder()
 	if len(cfg.Capture.Order) > 0 {
-		policy.order = capture.NormalizeOrder(cfg.Capture.Order)
+		order = capture.NormalizeOrder(cfg.Capture.Order)
 	}
-	if cfg.Capture.MaxTextMB > 0 {
-		policy.maxTextBytes = int64(cfg.Capture.MaxTextMB) << 20
+	return capturePolicy{
+		order:         order,
+		maxTextBytes:  int64(cfg.Capture.MaxTextMB) << 20,
+		maxImageBytes: int64(cfg.Capture.MaxImageMB) << 20,
 	}
-	if cfg.Capture.MaxImageMB > 0 {
-		policy.maxImageBytes = int64(cfg.Capture.MaxImageMB) << 20
-	}
-	return policy
 }
 
 // Service turns pasteboard snapshots into history rows.
@@ -90,7 +72,7 @@ func (s *Service) Capture(ctx context.Context, payload Payload, source SourceApp
 
 // CaptureDetailed also reports whether the snapshot reused an existing row.
 func (s *Service) CaptureDetailed(ctx context.Context, payload Payload, source SourceApp) (id string, changed, deduplicated bool, err error) {
-	cfg := settings.Clipboard{Sensitive: settings.Sensitive{Handling: settings.SecretHandlingMask}}
+	cfg := settings.Default().Clipboard
 	if s.Settings != nil {
 		cfg = s.Settings()
 	}

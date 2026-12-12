@@ -282,7 +282,6 @@
     "unpin": "Unpin"
   },
   "note": {
-    "detail": "Note",
     "detailPrefix": "Note: ",
     "editBody": "Notes appear in the list and are included in search.",
     "editTitle": "Edit Note"
@@ -316,8 +315,6 @@
     "groupRenamed": "Group renamed",
     "help": "Hover to pause automatic dismissal. Click the close button to dismiss.",
     "historyClearFailed": "Couldn’t clear history",
-    "historyCleared": "Clipboard history cleared",
-    "historyClearing": "Clearing clipboard history…",
     "historyLoadFailed": "Couldn’t load history",
     "imageSaveFailed": "Couldn’t save image",
     "info": "Info",

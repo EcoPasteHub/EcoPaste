@@ -157,8 +157,7 @@ func TestMergeImport(t *testing.T) {
 	if merged == nil || merged.Note == nil || *merged.Note != note {
 		t.Errorf("duplicate metadata = %+v", merged)
 	}
-	imageKind := database.KindImage
-	images, err := db.Page(context.Background(), database.Query{Kind: &imageKind})
+	images, err := db.Page(context.Background(), database.Query{Filter: "image"})
 	if err != nil {
 		t.Fatal(err)
 	}

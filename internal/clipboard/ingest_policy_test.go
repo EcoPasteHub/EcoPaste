@@ -25,12 +25,6 @@ func TestCapturePolicyUsesConfiguredLimits(t *testing.T) {
 	if policy.maxTextBytes != 8<<20 || policy.maxImageBytes != 200<<20 {
 		t.Errorf("capture limits = %d, %d", policy.maxTextBytes, policy.maxImageBytes)
 	}
-
-	cfg.Capture = settings.Capture{}
-	fallback := capturePolicyFor(cfg)
-	if fallback.maxTextBytes != int64(defaultMaxTextMB)<<20 || fallback.maxImageBytes != int64(defaultMaxImageMB)<<20 {
-		t.Errorf("fallback limits = %d, %d", fallback.maxTextBytes, fallback.maxImageBytes)
-	}
 }
 
 func TestCapturePolicyUsesConfiguredOrder(t *testing.T) {

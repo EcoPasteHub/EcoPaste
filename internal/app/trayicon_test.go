@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-func TestTrayIconDrawsTheLegacyMark(t *testing.T) {
+func TestTrayIconDrawsMark(t *testing.T) {
 	img, err := png.Decode(bytes.NewReader(trayIcon()))
 	if err != nil {
 		t.Fatalf("decode tray icon: %v", err)
