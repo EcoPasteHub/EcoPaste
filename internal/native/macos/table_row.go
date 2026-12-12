@@ -56,6 +56,7 @@ type rowLayout struct {
 	titleMax    int
 	previewMax  int
 	showImage   bool
+	showColor   bool
 	imageSize   CGSize
 	maxImageH   float64
 	files       []presentation.HistoryFile
@@ -111,6 +112,9 @@ func registerHistoryRowViewsClass() error {
 	if err != nil {
 		return err
 	}
+	if err = registerColorSwatchViewClass(); err != nil {
+		return err
+	}
 	historyRowViewClass, err = objc.RegisterClass("EcoPasteHistoryRowView", class("NSTableRowView"), nil, nil,
 		[]objc.MethodDef{
 			{Cmd: sel("drawBackgroundInRect:"), Fn: func(objc.ID, objc.SEL, CGRect) {}},
@@ -127,6 +131,12 @@ func newHistoryRow() objc.ID {
 	icon := newRowImageView(rowIconTag)
 	cell.Send(sel("addSubview:"), icon)
 	icon.Send(sel("release"))
+
+	swatch := newRowColorSwatch()
+	swatch.Send(sel("setHidden:"), true)
+	setRowColorSwatchView(cell, swatch)
+	cell.Send(sel("addSubview:"), swatch)
+	swatch.Send(sel("release"))
 
 	image := newRowImageView(rowImageTag)
 	image.Send(sel("setHidden:"), true)
@@ -306,6 +316,10 @@ func fillHistoryRow(cell objc.ID, row presentation.HistoryRow, display presentat
 	preview.Send(sel("setLineBreakMode:"), int64(0))
 
 	fillFileRows(cell, layout.files)
+	layout.showColor = applyColorSwatch(cell, row, titleText == row.Title)
+	if layout.showColor && layout.measuredWidth > 0 {
+		layout.measuredWidth = max(layout.measuredWidth-rowColorTextInset(), 40)
+	}
 
 	storeRowLayout(cell, layout)
 	applyHistoryRowText(cell, selected)

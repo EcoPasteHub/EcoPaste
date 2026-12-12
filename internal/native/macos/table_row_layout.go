@@ -65,6 +65,28 @@ func fontLineHeight(font objc.ID) float64 {
 	return ascender - descender + leading
 }
 
+// rowColorTextInset is the horizontal space the inline color marker takes
+// from the title column.
+func rowColorTextInset() float64 {
+	return historyRowColorSwatchSize + historyRowColorSwatchGap
+}
+
+// rowTextContentWidth narrows a text column when the row carries a visible
+// color marker. Measurement and layout share this so cached wrapped heights
+// match the frame the marker leaves for the title.
+func rowTextContentWidth(row presentation.HistoryRow, width float64) float64 {
+	if row.SubKind != "color" {
+		return width
+	}
+	if color, ok := parseRowColor(row.Title); !ok || color.Alpha <= 0 {
+		return width
+	}
+	if width -= rowColorTextInset(); width < 40 {
+		width = 40
+	}
+	return width
+}
+
 func layoutHistoryRow(cell objc.ID, size CGSize) {
 	if visible := send[CGRect](cell, sel("visibleRect")); visible.Size.Width > 0 {
 		if available := visible.Origin.X + visible.Size.Width; available < size.Width {
@@ -103,7 +125,11 @@ func layoutHistoryRow(cell objc.ID, size CGSize) {
 		return
 	}
 
-	blockHeight, titleHeight, previewHeight := measureRowContent(layout, width)
+	titleWidth := width
+	if layout.showColor {
+		titleWidth = max(width-rowColorTextInset(), 40)
+	}
+	blockHeight, titleHeight, previewHeight := measureRowContent(layout, titleWidth)
 	y := (size.Height - blockHeight) / 2
 	if y < rowPadY {
 		y = rowPadY
@@ -130,10 +156,18 @@ func layoutHistoryRow(cell objc.ID, size CGSize) {
 	default:
 		titleY := contentBottom
 		if previewHeight > 0 {
-			setFrame(preview, contentLeft, contentBottom, width, previewHeight)
+			setFrame(preview, contentLeft, contentBottom, titleWidth, previewHeight)
 			titleY = contentBottom + previewHeight + previewTitleGap
 		}
-		setFrame(title, contentLeft, titleY, width, titleHeight)
+		titleX := contentLeft
+		if layout.showColor {
+			swatch := rowColorSwatchView(cell)
+			setFrame(swatch, contentLeft,
+				titleY+titleHeight-titleLineHeight+(titleLineHeight-historyRowColorSwatchSize)/2,
+				historyRowColorSwatchSize, historyRowColorSwatchSize)
+			titleX += rowColorTextInset()
+		}
+		setFrame(title, titleX, titleY, titleWidth, titleHeight)
 	}
 }
 
@@ -210,6 +244,7 @@ func measureRowDisplay(row presentation.HistoryRow, display presentation.PanelDi
 		titleHeight := float64(max(lines, 1)) * titleLineHeight
 		return titleHeight + contentDetailGap + detailLineHeight, rowTextHeights{titleHeight: titleHeight, valid: true}
 	}
+	contentWidth = rowTextContentWidth(row, contentWidth)
 	if row.ImagePath != "" {
 		natural := CGSize{Width: float64(row.ImageWidth), Height: float64(row.ImageHeight)}
 		return fitImageSize(natural, contentWidth, layout.maxImageH).Height + contentDetailGap + detailLineHeight, rowTextHeights{}
