@@ -183,14 +183,14 @@ func NewPanel(cx *core.NativeContext) core.NativeComponent {
 	p.empty = objc.ID(classNSTextField).Send(sel("labelWithString:"), nsString(i18n.T(i18n.PanelEmpty)))
 	p.empty.Send(sel("setFont:"), systemFont(13))
 	p.empty.Send(sel("setTextColor:"), objc.ID(classNSColor).Send(sel("secondaryLabelColor")))
-	p.empty.Send(sel("setAlignment:"), int64(1))
+	p.empty.Send(sel("setAlignment:"), textAlignmentCenter)
 	p.empty.Send(sel("setLineBreakMode:"), int64(4))
 	p.empty.Send(sel("setMaximumNumberOfLines:"), int64(1))
 
 	p.emptyDetail = objc.ID(classNSTextField).Send(sel("labelWithString:"), nsString(""))
 	p.emptyDetail.Send(sel("setFont:"), systemFont(11))
 	p.emptyDetail.Send(sel("setTextColor:"), objc.ID(classNSColor).Send(sel("tertiaryLabelColor")))
-	p.emptyDetail.Send(sel("setAlignment:"), int64(1))
+	p.emptyDetail.Send(sel("setAlignment:"), textAlignmentCenter)
 	p.emptyDetail.Send(sel("setLineBreakMode:"), int64(4))
 	p.emptyDetail.Send(sel("setMaximumNumberOfLines:"), int64(1))
 

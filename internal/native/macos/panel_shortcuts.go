@@ -69,7 +69,7 @@ func (p *Panel) buildShortcutHelp() {
 		keys := objc.ID(classNSTextField).Send(sel("labelWithString:"), nsString(""))
 		keys.Send(sel("setFont:"), systemFont(11))
 		keys.Send(sel("setTextColor:"), objc.ID(classNSColor).Send(sel("secondaryLabelColor")))
-		keys.Send(sel("setAlignment:"), int64(2))
+		keys.Send(sel("setAlignment:"), textAlignmentRight)
 		keys.Send(sel("setLineBreakMode:"), int64(4))
 		keys.Send(sel("setMaximumNumberOfLines:"), int64(1))
 		view.Send(sel("addSubview:"), keys)

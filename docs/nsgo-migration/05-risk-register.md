@@ -173,3 +173,11 @@
   - Popover 焦点改在 `popoverDidShow:`（动画结束、窗口 key）执行 `focusOnShow`：先 `makeKeyWindow`，若文本域已是 first responder 则先 `makeFirstResponder:nil` 再重新聚焦（并 `moveToEndOfDocument:`），确保重建编辑会话、插入点几何非零。不再在 `viewDidAppear` 提前聚焦（首次即在此阶段产生零几何）。每次打开用 `noteFocusDone`/`groupFocusDone` 守卫，只执行一次，不使用延时或轮询。
   - `panelWindowBecameKey` 在备注/分组/预览/快捷键 Popover 打开时不再抢 first responder，避免首次激活时把光标从 Popover 抢走。
 - 验证：`gofmt`、`go vet ./...`、`go test ./...`、`go test -race ./internal/native/macos/`、`nsgo check cmd/ecopaste`、`nsgo build -id com.ayangweb.eco-paste.dev` 通过；swift 对照实验确认：`viewDidAppear` 阶段插入点几何为 0（无光标），`popoverDidShow` 后 resign+refocus 使其变为非零（有光标）。真机 Popover 首次打开光标显示待人工回归。
+
+### 6.7 AppKit 文本对齐数值随 CPU 架构不同（2026-12-12）
+
+- 现象：空状态在 Apple silicon 上图标、标题和副标题居中；同一宽度在 Intel Mac 上图标仍在中间，标题与副标题贴到面板右侧。
+- 根因：AppKit 的 `NSTextAlignment` 不是跨架构固定数值。SDK 的 `TargetConditionals.h` 用 `TARGET_ABI_USES_IOS_VALUES` 按目标 CPU 切换：arm64 采用 UIKit 数值（Center=1、Right=2），x86_64 沿用旧 AppKit 数值（Right=1、Center=2）。原生桥原先直接传裸数字给 `setAlignment:`，于是 `1` 在 arm64 表示居中、在 x86_64 表示右对齐。
+- 处理：新增 `text_alignment_arm64.go`、`text_alignment_amd64.go`，按 GOARCH 提供 `textAlignmentCenter` / `textAlignmentRight`；空状态标题与副标题改用居中常量，快捷键面板按键列和设置权限状态改用右对齐常量。`NSImageAlignment` 等其余枚举没有架构分支，不在此列。
+- 测试：`TestTextAlignmentConstantsMatchAppKit` 把标签渲染成位图，用墨迹位置校验居中/右对齐的真实语义，两种架构会各自加载对应常量；`TestPanelLabelsUseNamedAlignment` 断言空状态与快捷键列使用预期常量。
+- 验证：`gofmt -l`、`go vet ./...`、`go test ./...`、`GOOS=darwin GOARCH=amd64 CGO_ENABLED=0 go build ./...`、`nsgo check -target macos_arm64,macos_x64 cmd/ecopaste`、`nsgo build cmd/ecopaste`（arm64 与 x64 均产出）通过；Intel 真机视觉未人工复验。

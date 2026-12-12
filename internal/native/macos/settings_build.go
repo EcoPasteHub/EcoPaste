@@ -36,7 +36,7 @@ func (v *SettingsView) addPermission(content objc.ID, y float64, titleKey, detai
 
 	status := objc.ID(classNSTextField).Send(sel("labelWithString:"), nsString(i18n.T(i18n.SettingsChecking)))
 	status.Send(sel("setFont:"), systemFont(11))
-	status.Send(sel("setAlignment:"), int64(2))
+	status.Send(sel("setAlignment:"), textAlignmentRight)
 	status.Send(sel("setFrame:"), CGRect{
 		Origin: CGPoint{X: statusX, Y: centerY - 9},
 		Size:   CGSize{Width: statusWidth, Height: 18},
