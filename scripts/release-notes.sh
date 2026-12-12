@@ -134,11 +134,17 @@ python3 scripts/check-changelog-sync.py --version "$version" >/dev/null
 download_table() {
   local language="$1"
   local title
+  local header_os
+  local header_download
 
   if [[ "$language" == "zh" ]]; then
     title="根据你的操作系统下载："
+    header_os="操作系统"
+    header_download="下载"
   else
     title="Download based on your OS:"
+    header_os="OS"
+    header_download="Download"
   fi
 
   [[ -n "$assets_dir" ]] || fail "--assets-dir is required for --mode github"
@@ -148,7 +154,7 @@ download_table() {
   local asset base rest arch arch_label badge
 
   printf '%s\n\n' "$title"
-  printf '| OS | Download |\n'
+  printf '| %s | %s |\n' "$header_os" "$header_download"
   printf '| --- | --- |\n'
 
   local badges=""
