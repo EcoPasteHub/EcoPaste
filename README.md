@@ -124,7 +124,7 @@ Requires macOS 13+, Xcode Command Line Tools, Go matching `go.mod` (1.27.4 or ne
 git clone https://github.com/ayangweb/EcoPaste.git
 cd EcoPaste
 
-CGO_ENABLED=0 go install github.com/nsgo-dev/nsgo/cmd/nsgo@v0.5.0
+CGO_ENABLED=0 go install github.com/nsgo-dev/nsgo/cmd/nsgo@v0.6.0
 
 make help        # list every target
 make verify      # changelog + gofmt + vet + tests

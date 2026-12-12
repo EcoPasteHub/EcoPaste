@@ -21,7 +21,7 @@ type noticeHandle interface {
 var (
 	showNotice      = func(n macos.Notice) noticeHandle { return macos.ShowNotice(n) }
 	checkForUpdates = func(cx *core.Scope, done func(core.UpdateCheck)) {
-		cx.CheckForUpdates(false, done)
+		cx.CheckForUpdates(core.UpdateRequest{Background: false}, done)
 	}
 	confirmUpdate = macos.Confirm
 	openUpdateURL = macos.OpenURL

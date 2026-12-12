@@ -1,7 +1,85 @@
 # 07 · NSGo 与依赖升级记录
 
 > 本文件记录依赖升级的依据与结论，按 `AGENTS.md` §4.1 对 NSGo 新 API/新特性做官方能力评估。
-> 当前版本：**NSGo v0.5.0**（2026-12-07 完成升级）。此前的升级记录保留在下方，便于追溯版本与验证依据。
+> 当前版本：**NSGo v0.6.0**（2026-12-12 完成升级）。此前的升级记录保留在下方，便于追溯版本与验证依据。
+
+## 2026-12-12 · NSGo v0.6.0 与全部 Go 依赖升级
+
+### 版本与来源
+
+GitHub Releases 与 Go module 元数据确认最新正式版为 **v0.6.0**，发布于 **2026-12-10**，非预发布。该版本要求 Go **1.27.5**；本地工具链为 `go1.27.5 darwin/arm64`。README、CI 与本地 CLI 已同步到 v0.6.0，仍只使用固定 tag。
+
+评估依据为官方 [v0.6.0 release](https://github.com/nsgo-dev/nsgo/releases/tag/v0.6.0)、[CHANGELOG](https://github.com/nsgo-dev/nsgo/blob/v0.6.0/CHANGELOG.md)、模块 `go.mod` 与已下载的 v0.6.0 源码（[`core/updates.go`](https://github.com/nsgo-dev/nsgo/blob/v0.6.0/core/updates.go)、[`internal/driver/mount.go`](https://github.com/nsgo-dev/nsgo/blob/v0.6.0/internal/driver/mount.go)），不以 main 分支或 nightly 行为作为依据。
+
+### 破坏性变更评估
+
+| 官方变更 | 项目影响 | 处理 |
+| --- | --- | --- |
+| `core.Scope.CheckForUpdates` 由 `(background bool, done)` 改为 `core.UpdateRequest` | 唯一调用在 `internal/update/update.go` 的手动检查 | 改为 `core.UpdateRequest{Background: false}`，保持只在“检查更新”菜单触发、非后台检查，回调与提示流程不变。 |
+| `MountItem.Data` 由字段改为方法 `Data() any` | `internal/ui/settings_notices_test.go` 读取通知负载 | 测试改为 `item.Data()`；生产代码未使用该字段。 |
+| Go 1.27.5 下限 | `go.mod` 的 `go` 指令为 1.27.4 | `go get` 自动升到 1.27.5；CI 使用 `go-version-file` 选取。 |
+| `core.Keyframes`、`RSXform`/`DrawAtlas`、`CanvasMesh`、`KeyLabel` 语言参数 | 项目未使用 canvas 动画、图集、网格与快捷键标签 | 无改动。 |
+| `project.MiniGameSubpackage`/`MatchMiniGameResource` 重命名、`ParseCapabilities` 移除、`WebConfig.Offline` 结构变化 | 项目不读 `project.Config`，也不构建小程序或 web | 无改动。 |
+| TSX 移出独立模块、`ui.Menu` 等移除 `Presentation`、`ui.Switch.Variant` 移除、`ui.SetAdapt` 改为显式启用、`TextSelection.Bounds`、`ShellTab.TestID` 变化 | UI 全部由 AppKit 原生控件构成，不使用 NSGo 视图组件、TSX 或文本选择 | 无改动；不调用 `ui.SetAdapt`，macOS 桌面样式保持。 |
+
+### 相关新能力与行为评估（AGENTS.md §4.1）
+
+| 官方能力或修复 | 评估与决定 |
+| --- | --- |
+| macOS 面板在 `Show()` 前保留显式 `desktop.SetWindowFrame`（#2839） | 本项目面板定位由 AppKit 同步 `setFrameOrigin:` 完成（`internal/native/macos/panel_placement.go`），不经过 NSGo 的 panel frame 命令；保留现有定位路径。 |
+| 托盘 `HideOnBlur` 面板的 blur guard（#2875），点击托盘图标关闭而非重开 | 剪贴板面板由托盘点击切换并失焦隐藏，此修复直接相关；采用框架行为，托盘真机回归。 |
+| macOS `FrameAt` 保持全刷新率、文本/画布 backing store 滚动释放、系统探针延迟、release tree-shaking | 正向性能与内存改进，无应用侧代码改动；构建产物需重新测量体积。 |
+| `desktop.PanelOptions.Frame`/`NoAnimation`、`Window.Frame`、`desktop.Capabilities`、`WatchPointer`、`ScreenPosition` | 新能力，不采用；现有 AppKit 定位、面板动画与窗口状态契约保持不变。 |
+| `updater.SetChannel`、`nsgo build -release-channel`/`-phased-rollout`、`updates.interval`、`updater/updatekey` | 当前只有单渠道自动更新，`nsgo.yaml` 的 `updates.key` 不变；不引入渠道与分段发布。 |
+| macOS `OnDownloadUpdate` 修复、`nsgo sign`/`nsgo publish` 扩展 | 项目使用手动 `CheckNow` 与 Sparkle 原生流程，不新增回调；`nsgo publish` 不在现有发布流程中使用。 |
+| `file_types folders`、`keyboard`、`screencapture`、`attest`、`nativeext`、GPU/游戏服务/TSX 模板 | 不适用；只保留 `.ecopastebak` 文件关联。 |
+| `nsgo keygen` 只打印 update keys、SPDX `MIT-0` 许可证识别 | 项目不运行 keygen（key 已写入 `nsgo.yaml`）；许可证识别增强由 `nsgo build` 验证。 |
+| `NSGO_LOG` 环境变量 | 项目使用自有 `internal/logging`，不采用。 |
+
+### 全部 Go 依赖更新
+
+以 `go get -u ./...` 与 `go mod tidy` 更新：
+
+| 依赖 | 更新前 | 更新后 | 本项目相关变化 |
+| --- | --- | --- | --- |
+| `github.com/nsgo-dev/nsgo` | v0.5.0 | **v0.6.0** | 见上。 |
+| `golang.org/x/crypto` | v0.60.0 | **v0.61.0** | 实际使用的 `argon2`、`chacha20poly1305` 生产源码与 v0.60.0 无差异，备份加密协议与参数不变。 |
+| `golang.org/x/image` | v0.48.0 | **v0.49.0** | 实际使用的 `draw`、`tiff`、`webp` 无差异；`bmp` 读取新增带调色板 24/32bpp 的偏移校验，属图片识别的兼容扩展。 |
+| `golang.org/x/net`（间接） | v0.63.0 | **v0.65.0** | 随 NSGo 模块图。 |
+| `golang.org/x/sys`（间接） | v0.50.0 | **v0.51.0** | 随模块图。 |
+| `golang.org/x/term`（间接） | v0.48.0 | **v0.49.0** | 随模块图。 |
+| `golang.org/x/text`（间接） | v0.44.0 | **v0.45.0** | 随模块图。 |
+| `modernc.org/libc`（间接） | v1.83.0 | **v1.83.2** | 补丁版本；SQLite 上游固定组合的既有例外继续有效。 |
+| `modernc.org/memory`（间接） | v1.13.1 | **v1.13.2** | 补丁版本。 |
+| `github.com/ncruces/go-strftime`（间接） | v1.2.0 | **v1.2.1** | 补丁版本。 |
+
+其余直接依赖（`purego`、`renameio/v2`、`uuid`、`nsgo-icons-kubai`、`nsgo-iconify` 两个图标包、`blake3`、`lumberjack`、`modernc.org/sqlite`）已是各自最新稳定版。模块图 71 项，`go.mod` 30 个 require（12 直接、18 间接）。
+
+`go list -m -u all` 仍列出 9 个非最新模块：`MoeForge/moego`（alpha.3 → alpha.5）、`dop251/goja`（2026-10-27 → 2026-12-12 伪版本）、`google/jsonschema-go` v0.4.3 → v0.4.4、`google/pprof`、`modelcontextprotocol/go-sdk` v1.9.0 → v1.9.1、`zeebo/assert` v1.1.0 → v1.3.1、`golang.org/x/mod` v0.43.0 → v0.44.0、`golang.org/x/tools` v0.53.0 → v0.54.0、`modernc.org/gc/v3` v3.2.0 → v3.2.1。`go list -deps -test ./...` 对它们全部 0 命中，说明不进入 Darwin 应用与测试的包闭包；它们由上游 build/test 边或 NSGo 的预发布依赖声明保留，不为它们新增根 require。
+
+### 验证结果
+
+本机 Go 1.27.5 / darwin-arm64，模块与本地 CLI 均为 NSGo v0.6.0：
+
+```text
+gofmt -l $(git ls-files --cached --others --exclude-standard '*.go')   # 通过
+git diff --check                                                        # 通过
+CGO_ENABLED=0 go vet ./...                                              # 通过
+CGO_ENABLED=0 go test ./... -count=1                                    # 通过
+CGO_ENABLED=1 go test -race ./... -count=1                              # 通过
+CGO_ENABLED=0 go build ./...                                            # 通过
+staticcheck ./...                                                       # 通过
+go mod verify                                                           # all modules verified
+go mod tidy -diff                                                       # 无差异
+govulncheck ./...                                                       # No vulnerabilities found
+nsgo check -target macos_arm64,macos_x64 cmd/ecopaste                   # 通过
+nsgo test cmd/ecopaste                                                  # 0 个场景
+nsgo build -id com.ayangweb.eco-paste.dev -output <tmp> cmd/ecopaste    # 双架构通过
+```
+
+开发构建产出 arm64 19.8 MB、x64 21.2 MB 的应用与 DMG，Bundle ID 均为 `com.ayangweb.eco-paste.dev`；未提供 `NSGO_UPDATES_KEY` 的 appcast 警告与历次开发构建一致，不属于构建失败。
+
+自动检查与构建已验证 API 适配和打包；面板/托盘点击切换、失焦隐藏、全局快捷键、真实剪贴板读写、Sparkle 手动检查更新与签名发布仍需按 `AGENTS.md` §6.2 在 macOS 真机复核。
 
 ## 2026-12-07 · NSGo v0.5.0 与 Toast 官方能力评估
 

@@ -30,8 +30,8 @@ github.com/mattn/go-isatty v0.0.24 h1:tGZZoVgT/KiqK1c8ocVLeDS8BSWMRd47J3Lbz7vsRe
 github.com/mattn/go-isatty v0.0.24/go.mod h1:nMCL3Zebbrt45jsMDgnfIwz6ydEQApk5oEI3HqDio6A=
 github.com/ncruces/go-strftime v1.2.0 h1:YoXY6lZj7fKOGvyMS1pMFKFURdu6wXvnx5LYjyqTScQ=
 github.com/ncruces/go-strftime v1.2.0/go.mod h1:yVaq7iwCN09vHRrKBrrflXT0M9tTMG2KmZ9Fj7xeG/g=
-github.com/nsgo-dev/nsgo v0.5.0 h1:gRD9VV5gO6QC7gZ6JETbzo0E4GD3stZ8AZagPRRPdJo=
-github.com/nsgo-dev/nsgo v0.5.0/go.mod h1:weK7ObZRZGoiy/bZRJuEcVEtz9Za5IJC5/t7jvJ6up0=
+github.com/nsgo-dev/nsgo v0.6.0 h1:5Yins+aMqBAfI7XCwpuHEIJqXAaijKQ9fpfmUsVCpZg=
+github.com/nsgo-dev/nsgo v0.6.0/go.mod h1:UjrZlVCNQITmBbplBdn3MW2hMjW5Ye43NNdP6ZXR4m8=
 github.com/nsgo-dev/nsgo-icons-kubai v0.1.0 h1:gy2YytnDXcFrr9BbliUhXpWi4aFkpbP0oej2VIc8Gjo=
 github.com/nsgo-dev/nsgo-icons-kubai v0.1.0/go.mod h1:iAwrUy+kX3nMPpOfI8fcPL0aWHBdZaBD617ATxBphsk=
 github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec h1:W09IVJc94icq4NjY3clb7Lk8O1qJ8BdBEF8z0ibU0rE=

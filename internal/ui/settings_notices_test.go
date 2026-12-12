@@ -50,7 +50,7 @@ func TestSettingsFailureRestoresControlsAndPreservesRepeatedNotices(t *testing.T
 		for _, item := range batch.Items {
 			commands = append(commands, item.Value)
 			if item.Value == "notice" {
-				notices = append(notices, item.Data.(macos.Notice))
+				notices = append(notices, item.Data().(macos.Notice))
 			}
 		}
 		if !slices.Contains(commands, "settingsRejected") || !slices.Contains(commands, "shortcutRejected") {
@@ -101,7 +101,7 @@ func TestSettingsCanceledChangeShowsNoError(t *testing.T) {
 	}
 	for _, item := range batch.Items {
 		if item.Value == "notice" {
-			t.Fatalf("canceled setting displayed notice: %+v", item.Data)
+			t.Fatalf("canceled setting displayed notice: %+v", item.Data())
 		}
 	}
 }

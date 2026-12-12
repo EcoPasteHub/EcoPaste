@@ -124,7 +124,7 @@ EcoPaste 常驻菜单栏，记住你复制过的内容——纯文本、富文�
 git clone https://github.com/ayangweb/EcoPaste.git
 cd EcoPaste
 
-CGO_ENABLED=0 go install github.com/nsgo-dev/nsgo/cmd/nsgo@v0.5.0
+CGO_ENABLED=0 go install github.com/nsgo-dev/nsgo/cmd/nsgo@v0.6.0
 
 make help        # 查看全部目标
 make verify      # Changelog + gofmt + vet + 测试
